@@ -23,12 +23,12 @@ async function setCookies(cookiesJar: Map<string, string>) {
   }
 }
 
-export function ok<T, E extends object>(
+export async function ok<T, E extends object>(
   data?: E,
   options: BaseOptions = {}
-): ActionReturn<T, E> {
+): Promise<ActionReturn<T, E>> {
   if (options.cookiesJar) {
-    setCookies(options.cookiesJar)
+    await setCookies(options.cookiesJar)
   }
   return {
     status: ResponseCode.OK,
@@ -43,13 +43,13 @@ type NOkProps<T, E> = {
   data?: E
 }
 
-export function nok<T, E extends object>(
+export async function nok<T, E extends object>(
   status: ResponseCode,
   args: NOkProps<T, E> = {},
   options: BaseOptions = {}
-): ActionReturn<T, E> {
+): Promise<ActionReturn<T, E>> {
   if (options.cookiesJar) {
-    setCookies(options.cookiesJar)
+    await setCookies(options.cookiesJar)
   }
   return {
     status,

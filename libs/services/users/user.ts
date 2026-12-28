@@ -44,7 +44,8 @@ export async function loginByEmail(
 ): Promise<User | null> {
   const user = await prisma.user.findFirst({
     where: {
-      email
+      email,
+      deletedAt: null
     }
   })
   if (!user) return null

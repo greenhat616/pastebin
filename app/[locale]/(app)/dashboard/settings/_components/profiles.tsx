@@ -7,8 +7,13 @@ import type { User } from '@prisma/client'
 import { SSOButton } from './button'
 import { ProfileForm } from './form'
 import { ChangePasswordModal, ManagePasskeysModal } from './modal'
+export type SafeUserProfile = Pick<
+  User,
+  'id' | 'email' | 'name' | 'avatar' | 'website' | 'bio'
+>
+
 type ProfilesProps = {
-  user: User
+  user: SafeUserProfile
   ssos: ((typeof providers)[0] & { connected: boolean })[]
 }
 

@@ -19,8 +19,9 @@ import {
   SignInWithPasswordSchema
 } from '@/libs/validation/auth'
 import { UserProfileSchema } from '@/libs/validation/user'
-import { ActionReturn } from '@/utils/actions'
-import { checkTwiceSignedCookie } from '@/utils/cookies'
+import { ActionReturn, nok, ok } from '@/utils/actions'
+import { checkTwiceSignedCookie, getCookie, setCookie } from '@/utils/cookies'
+import { wrapTranslationKey } from '@/utils/strings'
 import md5 from 'md5'
 import { z } from 'zod'
 
@@ -46,6 +47,14 @@ export async function modifyProfileAction<T>(preState: T, formData: FormData) {
       bio: result.data.bio || null,
       website: result.data.website || null,
       name: result.data.name
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      avatar: true,
+      website: true,
+      bio: true
     }
   })
   return ok({
@@ -71,7 +80,7 @@ export async function requestTwiceConfirmationTokenAction({
     where: { userId: session.user.id }
   })
   // Set signed token, to prevent CSRF
-  setCookie('user.twice_confirmed_id', md5(result.data), {
+  await setCookie('user.twice_confirmed_id', md5(result.data), {
     httpOnly: true,
     maxAge: 60 * 15, // 15 minutes,
     sign: true,
@@ -89,11 +98,10 @@ export async function requestTwiceConfirmationTokenAction({
   }
 }
 
-export async function confirmTwiceAction<T>(
+export async function confirmTwiceAction(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   input: Record<string, any>
 ) {
-  // console.log(input)
   const session = await auth()
   if (!session) return nok(ResponseCode.NotAuthorized)
   let authType
@@ -112,8 +120,7 @@ export async function confirmTwiceAction<T>(
     })
     if (!signedToken || md5(token) !== signedToken.value)
       throw new Error('Invalid token')
-  } catch (e) {
-    // console.log(e)
+  } catch {
     return nok(ResponseCode.ValidationFailed, {
       error: wrapTranslationKey('actions.user.confirm_twice.invalid_ctx')
     })
@@ -161,12 +168,16 @@ export async function confirmTwiceAction<T>(
         })
       break
   }
-  setCookie('user.twice_confirmed', `${token}.${Date.now()}`, {
-    httpOnly: true,
-    maxAge: 60 * 15, // 15 minutes,
-    sign: true,
-    sameSite: 'strict'
-  })
+  await setCookie(
+    'user.twice_confirmed',
+    `${token}.${Date.now()}.${session.user.id}`,
+    {
+      httpOnly: true,
+      maxAge: 60 * 15, // 15 minutes,
+      sign: true,
+      sameSite: 'strict'
+    }
+  )
   return ok()
 }
 
@@ -183,7 +194,7 @@ export async function modifyPasswordAction(
     })
   // Check twice confirmation
   try {
-    checkTwiceSignedCookie()
+    await checkTwiceSignedCookie(session.user.id)
   } catch (e) {
     return nok(ResponseCode.NotAuthorized, {
       error: (e as Error).message
@@ -218,8 +229,8 @@ export async function modifyAuthenticatorName(
     })
   // Check twice confirmation
   try {
-    checkTwiceSignedCookie()
-  } catch (e) {
+    await checkTwiceSignedCookie(session.user.id)
+  } catch {
     return nok(ResponseCode.NotAuthorized)
   }
 
@@ -250,8 +261,8 @@ export async function removeAuthenticatorAction({
   if (!session) return nok(ResponseCode.NotAuthorized)
   // Check twice confirmation
   try {
-    checkTwiceSignedCookie()
-  } catch (e) {
+    await checkTwiceSignedCookie(session.user.id)
+  } catch {
     return nok(ResponseCode.NotAuthorized)
   }
   // Only remove one

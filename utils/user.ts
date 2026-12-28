@@ -3,9 +3,13 @@ import { User } from '@prisma/client'
 import md5 from 'md5'
 import { type Session } from 'next-auth'
 
-export function getUserAvatar(session: Session | User | undefined | null) {
-  const user: Partial<Pick<Session['user'], 'email' | 'avatar'>> =
-    (session as Session)?.user || (session as User) || undefined
+export function getUserAvatar(
+  session: Session | Partial<Pick<User, 'email' | 'avatar'>> | undefined | null
+) {
+  const user: Partial<Pick<Session['user'], 'email' | 'avatar'>> | undefined =
+    (session as Session)?.user ||
+    (session as Partial<Pick<User, 'email' | 'avatar'>>) ||
+    undefined
   // console.log(user)
   return (
     user?.avatar ??

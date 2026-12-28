@@ -1,4 +1,6 @@
+import { env } from '@/env.mjs'
 import { auth } from '@/libs/auth'
+import { sanitizeCallbackUrl } from '@/utils/url'
 import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { headers } from 'next/headers'
@@ -28,9 +30,12 @@ export default async function AuthLayout(props: Props) {
   const session = await auth()
   // console.log(session)
   if (session) {
-    // if user is logged in, redirect to callback url or home
+    // if user is logged in, redirect to safe in-app callback url or home
     const urlParams = new URLSearchParams(header.get('x-search-params') || '')
-    const callbackUrl = urlParams.get('callbackUrl') || '/'
+    const callbackUrl = sanitizeCallbackUrl(
+      urlParams.get('callbackUrl'),
+      env.NEXT_PUBLIC_APP_URL
+    )
     redirect(callbackUrl)
   }
 

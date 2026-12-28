@@ -1,3 +1,4 @@
+import { wrapTranslationKey } from '@/utils/strings'
 import { z } from 'zod'
 
 export const UserProfileSchema = z.object({

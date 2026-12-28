@@ -1,12 +1,21 @@
 import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
+import {
+  verifyUserAuthentication,
+  verifyUserRegistration
+} from '@/libs/auth/webauthn'
 import prisma from '@/libs/prisma/client'
 import {
   createUser,
   findUserById,
   loginByEmail
 } from '@/libs/services/users/user'
-import { SignInWithPasswordSchema } from '@/libs/validation/auth'
+import {
+  SignInWithPasswordSchema,
+  VerifySignInWithWebAuthnSchema,
+  VerifySignUpWithWebAuthnSchema
+} from '@/libs/validation/auth'
+import { deleteCookie, getCookie } from '@/utils/cookies'
 import { PrismaAdapter } from '@auth/prisma-adapter'
 import { merge, uniqueId } from 'lodash-es'
 import CredentialsProvider from 'next-auth/providers/credentials'
@@ -16,6 +25,93 @@ import crypto from 'node:crypto'
 // import 'server-only'
 import { NextAuthConfig } from 'next-auth'
 import { authConfig as edgeConfig } from './edge'
+
+export async function authorizeWebAuthnCredentials(
+  credentials: Partial<Record<string, unknown>>
+) {
+  const mode = credentials?.mode
+  const rawResponse = credentials?.response
+  if (
+    (mode !== 'authentication' && mode !== 'registration') ||
+    typeof rawResponse !== 'string' ||
+    !rawResponse
+  ) {
+    return null
+  }
+
+  let parsedResponse: unknown
+  try {
+    parsedResponse = JSON.parse(rawResponse)
+  } catch {
+    return null
+  }
+
+  if (mode === 'authentication') {
+    const emailCookie = await getCookie('next-auth.login_email', {
+      signed: true
+    })
+    await deleteCookie('next-auth.login_email')
+
+    const parsed = VerifySignInWithWebAuthnSchema.safeParse({
+      email: emailCookie?.value,
+      ctx: parsedResponse
+    })
+    if (!parsed.success) return null
+
+    const user = await prisma.user.findFirst({
+      where: {
+        email: parsed.data.email,
+        deletedAt: null
+      }
+    })
+    if (!user || user.isSuspend) return null
+
+    try {
+      const verification = await verifyUserAuthentication(user, parsed.data.ctx)
+      if (!verification.verified) return null
+    } catch {
+      return null
+    }
+
+    return user
+  }
+
+  const emailCookie = await getCookie('next-auth.reg_email', { signed: true })
+  const nameCookie = await getCookie('next-auth.reg_name', { signed: true })
+  await deleteCookie('next-auth.reg_email')
+  await deleteCookie('next-auth.reg_name')
+
+  const parsed = VerifySignUpWithWebAuthnSchema.safeParse({
+    email: emailCookie?.value,
+    name: nameCookie?.value,
+    ctx: parsedResponse
+  })
+  if (!parsed.success) return null
+
+  const existingUser = await prisma.user.findFirst({
+    where: {
+      email: parsed.data.email
+    }
+  })
+  if (existingUser) return null
+
+  try {
+    const verification = await verifyUserRegistration(
+      {
+        email: parsed.data.email,
+        name: parsed.data.name
+      },
+      parsed.data.ctx
+    )
+    if (!verification.verified) return null
+    const user = await findUserById(verification.userID)
+    if (!user || user.isSuspend || user.deletedAt) return null
+    return user
+  } catch {
+    return null
+  }
+}
+
 const adapter = PrismaAdapter(prisma)
 export const authConfig = merge(edgeConfig, {
   providers: [
@@ -28,17 +124,9 @@ export const authConfig = merge(edgeConfig, {
       clientSecret: env.AUTH_GOOGLE_SECRET
     }),
     CredentialsProvider({
-      // id: 'passwordCredentials',
-      // TODO: split this into two providers, waiting for upstream fix
       id: 'credentials',
       name: 'Credentials',
       credentials: {
-        // id: {
-        //   label: 'ID',
-        //   type: 'text',
-        //   placeholder: 'UserID'
-        // },
-        // token: { label: 'token', type: 'password' },
         email: {
           label: 'Email',
           type: 'text',
@@ -47,61 +135,22 @@ export const authConfig = merge(edgeConfig, {
         password: { label: 'Password', type: 'password' }
       },
       async authorize(credentials) {
-        // console.log(credentials)
-        // if ('id' in credentials) {
-        //   const id = credentials.id as string
-        //   const token = credentials.token as string
-
-        //   const authenticator = await prisma.authenticator.findFirst({
-        //     where: {
-        //       userId: id,
-        //       credentialID: token
-        //     }
-        //   })
-        //   if (!authenticator) return null
-        //   const user = await findUserById(id)
-        //   return user
-        // } else if ('email' in credentials) {
         const result =
           await SignInWithPasswordSchema.safeParseAsync(credentials)
         if (!result.success) return null
-        const user = await loginByEmail(
-          credentials.email as string,
-          credentials.password as string
-        )
+        const user = await loginByEmail(result.data.email, result.data.password)
         if (!user) return null
-        // throw new Error(
-        //   wrapTranslationKey('auth.signin.credentials.feedback.invalid')
-        // )
         return user
-        // }
-
-        return null
       }
     }),
     CredentialsProvider({
-      // Note that: it must be called in the server side
       id: 'webauthnCredentials',
       name: 'WebAuthn',
       credentials: {
-        id: { label: 'id', type: 'text' },
-        token: { label: 'token', type: 'password' }
+        mode: { label: 'mode', type: 'text' },
+        response: { label: 'response', type: 'text' }
       },
-      async authorize(credentials) {
-        // console.log(credentials)
-        const id = credentials.id! as string
-        const token = credentials.token! as string
-
-        const authenticator = await prisma.authenticator.findFirst({
-          where: {
-            userId: id,
-            credentialID: token
-          }
-        })
-        if (!authenticator) return null
-        const user = await findUserById(id)
-        return user
-      }
+      authorize: authorizeWebAuthnCredentials
     })
   ],
   callbacks: {
