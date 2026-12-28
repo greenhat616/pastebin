@@ -1,39 +1,22 @@
-import { auth } from '@/libs/auth'
 import { providers } from '@/libs/auth/providers'
-import client from '@/libs/prisma/client'
-import Profiles, { type SafeUserProfile } from './profiles'
-
-async function getSSOs(userID: string) {
-  const accounts = await client.account.findMany({
-    where: {
-      userId: userID
-    }
-  })
-  return providers.map((provider) => {
-    return {
-      ...provider,
-      connected: accounts.some((account) => account.provider === provider.id)
-    }
-  })
-}
+import { getCurrentSession } from '@/libs/dal/auth'
+import {
+  getSafeUserProfileDTO,
+  getUserLinkedAccountProviders
+} from '@/libs/dal/user'
+import Profiles from './profiles'
 
 export default async function ProfileSection() {
-  const session = await auth()
+  const session = await getCurrentSession()
   if (!session) return null
-  const user: SafeUserProfile | null = await client.user.findUnique({
-    where: {
-      id: session.user.id
-    },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      avatar: true,
-      website: true,
-      bio: true
-    }
-  })
+  const [user, linkedProviders] = await Promise.all([
+    getSafeUserProfileDTO(session.user.id),
+    getUserLinkedAccountProviders(session.user.id)
+  ])
   if (!user) return null
-  const ssos = await getSSOs(session.user.id)
+  const ssos = providers.map((provider) => ({
+    ...provider,
+    connected: linkedProviders.includes(provider.id)
+  }))
   return <Profiles user={user} ssos={ssos} />
 }

@@ -1,95 +1,40 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+'use client'
+
 import {
   renderPastePreviewAction,
   submitPasteNormalAction
 } from '@/actions/paste'
-import { ResponseCode } from '@/enums/response'
-import { useSubmitForm } from '@/hooks/actions'
 import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
-import { CreateNormalSnippetForm } from '@/libs/validation/paste'
+import { getFieldError } from '@/libs/validation/messages'
+import { CreateNormalSnippetClientFormSchema } from '@/libs/validation/paste'
 import { classNames } from '@/utils/helper'
-import { translateIfKey } from '@/utils/strings'
-import { ReducerDispatcher } from '@/utils/types'
 import { Box, Card, Flex, Input, Textarea } from '@chakra-ui/react'
+import { useForm, useStore } from '@tanstack/react-form'
+import { Select } from 'chakra-react-select'
+import { useTranslations } from 'next-intl'
+import { useAction } from 'next-safe-action/hooks'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
-import { Select } from 'chakra-react-select'
-import 'client-only'
-import { useTranslations } from 'next-intl'
-import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-
-import { useFormStatus } from 'react-dom'
 import { toaster } from './ui/toaster'
 
 type Props = {
   defaultNickname?: string
   className?: string
-  onSuccess?: (pasteID: string) => void // If it exists,it will prevent auto redirect, and call onSuccess instead.
+  onSuccess?: (pasteID: string) => void // If it exists, it prevents auto redirect and calls onSuccess instead.
+}
+
+type SelectOption<T> = {
+  label: string
+  value: T
 }
 
 const syntaxes = getShikiAllSupportedLanguages()
 
-// Form states
-type FormState = {
-  poster: string
-  syntax: string | null
-  expiration: number | null
-  content: string
-}
-
-type FormStateActions = 'update' | 'reset'
-
-const initialFormState: FormState = {
-  poster: '',
-  syntax: 'text',
-  expiration: 60 * 30, // 30 minutes
-  content: ''
-}
-
-const formStateReducer: ReducerDispatcher<FormState, FormStateActions> = (
-  state,
-  action
-) => {
-  switch (action.type) {
-    case 'update':
-      return {
-        ...state,
-        [action.field]: action.value
-      }
-    case 'reset':
-      return initialFormState
-    default:
-      throw new Error()
-  }
-}
-
-export function SubmitButton({
-  loadingText,
-  children
-}: {
-  loadingText: string
-  children: React.ReactNode
-}) {
-  const { pending } = useFormStatus()
-  return (
-    <Button
-      colorScheme="blue"
-      variant="solid"
-      type="submit"
-      loading={pending}
-      disabled={pending}
-      loadingText={loadingText}
-    >
-      {children}
-    </Button>
-  )
-}
-
 export function CreateNormalSnippet(props: Props) {
   const t = useTranslations()
 
-  // Generates Options with i18n
-  const syntaxOptions = useMemo(
+  const syntaxOptions = useMemo<SelectOption<string>[]>(
     () => [
       {
         label: t('components.code_form.form.syntax.plain_text'),
@@ -102,101 +47,121 @@ export function CreateNormalSnippet(props: Props) {
     ],
     [t]
   )
-  const expirationOptions = [
-    {
-      label: t('components.code_form.form.expiration.options.none'),
-      value: -1
-    },
-    {
-      label: t('components.code_form.form.expiration.options.thirty_minutes'),
-      value: 60 * 30
-    },
-    {
-      label: t('components.code_form.form.expiration.options.one_hour'),
-      value: 60 * 60
-    },
-    {
-      label: t('components.code_form.form.expiration.options.one_day'),
-      value: 60 * 60 * 24
-    },
-    {
-      label: t('components.code_form.form.expiration.options.one_week'),
-      value: 60 * 60 * 24 * 7
-    },
-    {
-      label: t('components.code_form.form.expiration.options.one_month'),
-      value: 60 * 60 * 24 * 30
-    },
-    {
-      label: t('components.code_form.form.expiration.options.one_year'),
-      value: 60 * 60 * 24 * 365
-    }
-  ]
+
+  const expirationOptions = useMemo<SelectOption<number>[]>(
+    () => [
+      {
+        label: t('components.code_form.form.expiration.options.none'),
+        value: -1
+      },
+      {
+        label: t('components.code_form.form.expiration.options.thirty_minutes'),
+        value: 60 * 30
+      },
+      {
+        label: t('components.code_form.form.expiration.options.one_hour'),
+        value: 60 * 60
+      },
+      {
+        label: t('components.code_form.form.expiration.options.one_day'),
+        value: 60 * 60 * 24
+      },
+      {
+        label: t('components.code_form.form.expiration.options.one_week'),
+        value: 60 * 60 * 24 * 7
+      },
+      {
+        label: t('components.code_form.form.expiration.options.one_month'),
+        value: 60 * 60 * 24 * 30
+      },
+      {
+        label: t('components.code_form.form.expiration.options.one_year'),
+        value: 60 * 60 * 24 * 365
+      }
+    ],
+    [t]
+  )
 
   const [isPreview, setPreview] = useState(false)
   const [previewState, setPreviewState] = useState<{
     key: string
     html: string
   }>({ key: '', html: '' })
-  const [formState, formStateDispatch] = useReducer(formStateReducer, {
-    ...initialFormState,
-    poster: props.defaultNickname || ''
-  } as FormState)
-  const { state, action } = useSubmitForm<
-    CreateNormalSnippetForm,
-    { id: string }
-  >(submitPasteNormalAction, {
-    onError(state) {
-      toaster.create({
-        title: t('components.code_form.feedback.fail.title'),
-        description: t('components.code_form.feedback.fail.description', {
-          error: translateIfKey(t, state.error || 'unknown_error')
-        }),
-        type: 'error'
-      })
-    },
-    onSuccess(state) {
-      if (props.onSuccess) {
-        props.onSuccess(state!.data!.id)
-      }
-    }
-  })
-  const msgs = state?.issues?.reduce(
-    (acc, cur) => {
-      for (const path of cur.path) {
-        if (!acc[path as keyof typeof acc])
-          acc[path as keyof typeof acc] = translateIfKey(t, cur.message)
-      }
-      return acc
-    },
+
+  const { executeAsync, isPending, result } = useAction(
+    submitPasteNormalAction,
     {
-      poster: undefined as string | undefined,
-      syntax: undefined as string | undefined,
-      expiration: undefined as string | undefined,
-      content: undefined as string | undefined
+      onSuccess({ data }) {
+        if (props.onSuccess && data?.id) {
+          props.onSuccess(data.id)
+        }
+      },
+      onError({ error }) {
+        const message =
+          error.serverError?.message ??
+          (error.validationErrors
+            ? t('components.code_form.feedback.validation_failed')
+            : 'Unknown error')
+        toaster.create({
+          title: t('components.code_form.feedback.fail.title'),
+          description: t('components.code_form.feedback.fail.description', {
+            error: message
+          }),
+          type: 'error'
+        })
+      }
     }
   )
 
+  const form = useForm({
+    defaultValues: {
+      poster: props.defaultNickname || '',
+      syntax: 'text',
+      expiration: 60 * 30,
+      content: '',
+      redirect: !props.onSuccess
+    },
+    validators: {
+      onSubmit: CreateNormalSnippetClientFormSchema
+    },
+    onSubmit: async ({ value }) => {
+      await executeAsync({
+        poster: value.poster,
+        syntax: value.syntax,
+        expiration: value.expiration,
+        content: value.content,
+        redirect: !props.onSuccess
+      })
+    }
+  })
+
+  const serverFieldErrors = result.validationErrors?.fieldErrors
   const contentRef = useRef<HTMLTextAreaElement>(null)
   const previewSeqRef = useRef(0)
-  const previewKey = `${formState.syntax || 'text'}:${formState.content}`
+
+  const currentContent = useStore(form.store, (state) => state.values.content)
+  const currentSyntax = useStore(
+    form.store,
+    (state) => state.values.syntax || 'text'
+  )
+  const previewKey = `${currentSyntax}:${currentContent}`
   const contentPreview =
     previewState.key === previewKey ? previewState.html : 'Rendering...'
-  // On-demand server-side render preview (only when preview panel is open)
+
   useEffect(() => {
     if (!isPreview) return
     const seq = ++previewSeqRef.current
-    const currentKey = `${formState.syntax || 'text'}:${formState.content}`
+    const currentKey = `${currentSyntax}:${currentContent}`
     void renderPastePreviewAction({
-      content: formState.content,
-      syntax: formState.syntax || 'text'
+      content: currentContent,
+      syntax: currentSyntax
     })
       .then((res) => {
         if (seq !== previewSeqRef.current) return
-        if (res.status !== ResponseCode.OK || !res.data) {
+        if (!res?.data) {
           setPreviewState({
             key: currentKey,
-            html: `Rendering Error: ${res.error || 'Unknown error'}.`
+            html: `Rendering Error: ${res?.serverError?.message || 'Unknown error'}.`
           })
           return
         }
@@ -212,130 +177,198 @@ export function CreateNormalSnippet(props: Props) {
           }. You can see the error in the console.`
         })
       })
-  }, [isPreview, formState.content, formState.syntax])
+  }, [isPreview, currentContent, currentSyntax])
 
   return (
-    <form className={props.className} action={action}>
+    <form
+      className={props.className}
+      onSubmit={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        void form.handleSubmit()
+      }}
+    >
       <Flex gap={4} direction={{ base: 'column', md: 'row' }}>
-        <Field
-          w={{ base: '100%', md: '33.3333%' }}
-          invalid={!!msgs?.poster}
-          label={t('components.code_form.form.poster.label')}
-          errorText={msgs?.poster}
-          helperText={t('components.code_form.form.poster.helper_text')}
-        >
-          <Input
-            name="poster"
-            type="text"
-            placeholder={t('components.code_form.form.poster.placeholder')}
-            value={formState.poster}
-            onChange={(e) =>
-              formStateDispatch({
-                type: 'update',
-                field: 'poster',
-                value: e.target.value
-              })
-            }
-          />
-        </Field>
-        <Field
-          w={{ base: '100%', md: '33.3333%' }}
-          invalid={!!msgs?.syntax}
-          label={t('components.code_form.form.syntax.label')}
-          errorText={msgs?.syntax}
-        >
-          <Select
-            instanceId="syntax"
-            name="syntax"
-            className="cursor-text"
-            options={syntaxOptions}
-            placeholder={t('components.code_form.form.syntax.placeholder')}
-            value={syntaxOptions.find((o) => o.value === formState.syntax)}
-            onChange={(e: any) => {
-              formStateDispatch({
-                type: 'update',
-                field: 'syntax',
-                value: e ? e.value : e
-              })
-            }}
-          ></Select>
-        </Field>
-        <Field
-          w={{ base: '100%', md: '33.3333%' }}
-          invalid={!!msgs?.expiration}
-          label={t('components.code_form.form.expiration.label')}
-          errorText={msgs?.expiration}
-          helperText={t('components.code_form.form.expiration.helper_text')}
-        >
-          <Select
-            instanceId="expiration"
-            name="expiration"
-            className="cursor-text"
-            options={expirationOptions}
-            placeholder={t('components.code_form.form.expiration.placeholder')}
-            value={expirationOptions.find(
-              (o) => o.value === formState.expiration
-            )}
-            onChange={(e: any) => {
-              formStateDispatch({
-                type: 'update',
-                field: 'expiration',
-                value: e ? e.value : e
-              })
-            }}
-          ></Select>
-        </Field>
-        <input
-          name="redirect"
-          className="hidden"
-          type="hidden"
-          value={!!props.onSuccess ? 0 : 1}
-        />
+        <form.Field name="poster">
+          {(field) => {
+            const errorText = getFieldError(
+              field.state.meta.errors,
+              serverFieldErrors?.poster,
+              t
+            )
+            return (
+              <Field
+                w={{ base: '100%', md: '33.3333%' }}
+                invalid={!!errorText}
+                label={t('components.code_form.form.poster.label')}
+                errorText={errorText}
+                helperText={t('components.code_form.form.poster.helper_text')}
+              >
+                <Input
+                  name={field.name}
+                  type="text"
+                  placeholder={t(
+                    'components.code_form.form.poster.placeholder'
+                  )}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )
+          }}
+        </form.Field>
+
+        <form.Field name="syntax">
+          {(field) => {
+            const errorText = getFieldError(
+              field.state.meta.errors,
+              serverFieldErrors?.syntax,
+              t
+            )
+            return (
+              <Field
+                w={{ base: '100%', md: '33.3333%' }}
+                invalid={!!errorText}
+                label={t('components.code_form.form.syntax.label')}
+                errorText={errorText}
+              >
+                <Select<SelectOption<string>, false>
+                  instanceId="syntax"
+                  name={field.name}
+                  className="cursor-text"
+                  options={syntaxOptions}
+                  placeholder={t(
+                    'components.code_form.form.syntax.placeholder'
+                  )}
+                  value={
+                    syntaxOptions.find((o) => o.value === field.state.value) ??
+                    null
+                  }
+                  onChange={(option) => {
+                    field.handleChange(option ? option.value : '')
+                  }}
+                />
+              </Field>
+            )
+          }}
+        </form.Field>
+
+        <form.Field name="expiration">
+          {(field) => {
+            const errorText = getFieldError(
+              field.state.meta.errors,
+              serverFieldErrors?.expiration,
+              t
+            )
+            return (
+              <Field
+                w={{ base: '100%', md: '33.3333%' }}
+                invalid={!!errorText}
+                label={t('components.code_form.form.expiration.label')}
+                errorText={errorText}
+                helperText={t(
+                  'components.code_form.form.expiration.helper_text'
+                )}
+              >
+                <Select<SelectOption<number>, false>
+                  instanceId="expiration"
+                  name={field.name}
+                  className="cursor-text"
+                  options={expirationOptions}
+                  placeholder={t(
+                    'components.code_form.form.expiration.placeholder'
+                  )}
+                  value={
+                    expirationOptions.find(
+                      (o) => o.value === field.state.value
+                    ) ?? null
+                  }
+                  onChange={(option) => {
+                    field.handleChange(option ? option.value : -1)
+                  }}
+                />
+              </Field>
+            )
+          }}
+        </form.Field>
       </Flex>
 
       <Box className="mt-4">
-        <Field
-          invalid={!!msgs?.content}
-          label={t('components.code_form.form.content.label')}
-          errorText={msgs?.content}
-        >
-          <Card.Root variant="outline" height="md" p={0} hidden={!isPreview}>
-            <Card.Body
-              paddingX="1em"
-              paddingY="0.5em"
-              lineHeight="short"
-              dangerouslySetInnerHTML={{ __html: contentPreview }}
-              className="overflow-y-auto"
-              onClick={() => {
-                setPreview((s) => !s)
-                contentRef?.current?.focus()
-              }}
-            />
-          </Card.Root>
+        <form.Field name="content">
+          {(field) => {
+            const errorText = getFieldError(
+              field.state.meta.errors,
+              serverFieldErrors?.content,
+              t
+            )
+            return (
+              <Field
+                invalid={!!errorText}
+                label={t('components.code_form.form.content.label')}
+                errorText={errorText}
+              >
+                <Card.Root
+                  variant="outline"
+                  height="md"
+                  p={0}
+                  hidden={!isPreview}
+                >
+                  <Card.Body
+                    paddingX="1em"
+                    paddingY="0.5em"
+                    lineHeight="short"
+                    dangerouslySetInnerHTML={{ __html: contentPreview }}
+                    className="overflow-y-auto"
+                    onClick={() => {
+                      setPreview((s) => !s)
+                      contentRef.current?.focus()
+                    }}
+                  />
+                </Card.Root>
 
-          <Textarea
-            ref={contentRef}
-            className={classNames('font-mono', isPreview && 'hidden')}
-            name="content"
-            placeholder={t('components.code_form.form.content.placeholder')}
-            height="md"
-            value={formState.content}
-            onChange={(e) =>
-              formStateDispatch({
-                type: 'update',
-                field: 'content',
-                value: e.target.value
-              })
-            }
-            resize="none"
-          />
-        </Field>
+                <Textarea
+                  ref={contentRef}
+                  className={classNames('font-mono', isPreview && 'hidden')}
+                  name={field.name}
+                  placeholder={t(
+                    'components.code_form.form.content.placeholder'
+                  )}
+                  height="md"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  resize="none"
+                />
+              </Field>
+            )
+          }}
+        </form.Field>
       </Box>
+
       <Flex className="mt-4 md:mt-6" justify="flex-end" gap={4}>
-        <SubmitButton loadingText={t('components.code_form.form.submitting')}>
-          {t('components.code_form.form.actions.submit')}
-        </SubmitButton>
-        <Button variant="outline" onClick={() => setPreview((s) => !s)}>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => {
+            const loading = isSubmitting || isPending
+            return (
+              <Button
+                colorScheme="blue"
+                variant="solid"
+                type="submit"
+                loading={loading}
+                disabled={loading}
+                loadingText={t('components.code_form.form.submitting')}
+              >
+                {t('components.code_form.form.actions.submit')}
+              </Button>
+            )
+          }}
+        </form.Subscribe>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setPreview((s) => !s)}
+        >
           {t('components.code_form.form.actions.preview')}
         </Button>
       </Flex>

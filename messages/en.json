@@ -30,7 +30,77 @@
       }
     }
   },
+  "errors": {
+    "unauthorized": "Authentication required",
+    "account_suspended": "Your account has been suspended",
+    "step_up_required": "Additional verification is required",
+    "validation_failed": "Please check your input",
+    "internal_error": "Something went wrong while executing the operation",
+    "not_found": "Requested resource was not found",
+    "operation_failed": "Operation failed"
+  },
+  "validation": {
+    "user": {
+      "name_too_short": "Nickname is required",
+      "name_too_long": "Nickname is too long (maximum is 64 characters)",
+      "website_invalid": "Please enter a valid website URL",
+      "bio_too_long": "Bio is too long (maximum is 500 characters)"
+    }
+  },
+  "actions": {
+    "user": {
+      "request_twice_confirmation": {
+        "invalid_token": "Invalid confirmation token",
+        "no_authenticator_found": "No passkey found for this account",
+        "failed": "Verification failed",
+        "not_allowed_error": "Verification was cancelled or timed out"
+      },
+      "confirm_twice": {
+        "invalid_ctx": "Invalid verification context",
+        "invalid_password": "Incorrect password",
+        "invalid_authentication_response": "Invalid passkey authentication response"
+      },
+      "modify_password": {
+        "invalid_password": "Invalid password"
+      },
+      "modify_authenticator_name": {
+        "invalid_input": "Invalid passkey name",
+        "no_authenticator_found": "Passkey not found"
+      },
+      "remove_authenticator": {
+        "no_authenticator_found": "Passkey not found",
+        "last_auth_method": "Cannot remove your last remaining sign-in method"
+      },
+      "link_account": {
+        "account_already_linked": "This account is already linked",
+        "unsupported_provider": "Unsupported SSO provider"
+      },
+      "unlink_account": {
+        "account_not_linked": "This account is not linked",
+        "last_auth_method": "Cannot unlink your last remaining sign-in method"
+      }
+    }
+  },
   "components": {
+    "profile_form": {
+      "feedback": {
+        "validation_failed": "Please check your profile details",
+        "success": "Profile updated.",
+        "failed": "Profile update failed."
+      }
+    },
+    "change_password_form": {
+      "feedback": {
+        "password": {
+          "required": "Password is required",
+          "too_short": "Password must be at least 1 character"
+        },
+        "password_confirmation": {
+          "required": "Password confirmation is required",
+          "mismatch": "Passwords do not match"
+        }
+      }
+    },
     "code_form": {
       "feedback": {
         "validation_failed": "Please check your input",
@@ -51,6 +121,9 @@
         "expiration": {
           "required": "Expiration is required",
           "invalid": "Expiration is invalid"
+        },
+        "filename": {
+          "required": "Filename is required"
         },
         "content": {
           "required": "Content is required",
@@ -128,11 +201,41 @@
     }
   },
   "auth": {
+    "type": {
+      "credentials": "Password",
+      "sso": "SSO",
+      "webauthn": "Passkey"
+    },
     "buttons": {
       "back": "Go Back"
     },
+    "credentials": {
+      "auth_type": {
+        "invalid": "Invalid authentication type"
+      },
+      "feedback": {
+        "webauthn_registration": {
+          "invalid": "Invalid passkey registration payload"
+        },
+        "webauthn_authentication": {
+          "invalid": "Invalid passkey authentication payload"
+        }
+      }
+    },
     "signin": {
       "title": "Sign In",
+      "form": {
+        "feedback": {
+          "error": {
+            "not_allowed_error": "Passkey verification was cancelled or timed out"
+          }
+        }
+      },
+      "webauthn": {
+        "feedback": {
+          "auth_invalid": "Passkey verification failed"
+        }
+      },
       "credentials": {
         "placeholder": {
           "email": "Email",
@@ -146,6 +249,7 @@
           "password": {
             "required": "Password is required"
           },
+          "no_authenticator": "No passkey found, please sign in with password",
           "invalid": "Invalid credentials",
           "error": {
             "title": "Failed to sign in",
@@ -163,6 +267,80 @@
       "signup": "Register Now",
       "divider": "OR",
       "sso": "Sign In With {provider}"
+    },
+    "signup": {
+      "title": "Sign Up",
+      "form": {
+        "placeholder": {
+          "email": "Email",
+          "nickname": "Nickname",
+          "password": "Password",
+          "password_confirmation": "Confirm Password"
+        },
+        "feedback": {
+          "validation_failed": "Please check your input",
+          "email": {
+            "required": "Email is required",
+            "invalid": "Invalid email"
+          },
+          "nickname": {
+            "required": "Nickname is required"
+          },
+          "password": {
+            "required": "Password is required",
+            "mismatch": "Passwords do not match"
+          },
+          "password_confirmation": {
+            "required": "Password confirmation is required",
+            "mismatch": "Passwords do not match"
+          },
+          "remote": {
+            "email": "Email has already been taken"
+          },
+          "error": {
+            "title": "Failed to sign up",
+            "description": "Cause: {error}.",
+            "not_allowed_error": "Passkey registration was cancelled or timed out",
+            "invalid_state_error": "This authenticator is already registered"
+          },
+          "success": {
+            "title": "Signed up successfully",
+            "description": "We will redirect you to the previous page right away."
+          }
+        },
+        "buttons": {
+          "submit": "Sign Up",
+          "toggle": "Sign up with {auth_type}",
+          "back": "Go Back"
+        },
+        "loading": "Signing Up..."
+      }
+    },
+    "forgot_password": {
+      "form": {
+        "feedback": {
+          "email": {
+            "invalid": "Invalid email"
+          }
+        }
+      }
+    },
+    "reset_password": {
+      "form": {
+        "feedback": {
+          "token": {
+            "required": "Reset token is required",
+            "invalid": "Invalid reset token"
+          },
+          "password": {
+            "required": "Password is required"
+          },
+          "password_confirmation": {
+            "required": "Password confirmation is required",
+            "mismatch": "Passwords do not match"
+          }
+        }
+      }
     },
     "form": {
       "title": "Sign Up",

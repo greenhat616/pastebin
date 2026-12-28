@@ -1,108 +1,85 @@
 'use server'
 
 import { PasteType } from '@/enums/paste'
-import { ResponseCode } from '@/enums/response'
-import { auth } from '@/libs/auth'
+import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
 import client from '@/libs/prisma/client'
+import { ActionError, publicActionClient } from '@/libs/safe-action'
 import { codeToHTML } from '@/libs/shiki'
-import { isSupportedShikiLanguage } from '@/libs/shiki/languages'
 import {
   Content,
   CreateNormalSnippetFormSchema,
-  type CreateNormalSnippetForm
+  RenderPastePreviewSchema
 } from '@/libs/validation/paste'
-import { nok, ok, type ActionReturn } from '@/utils/actions'
-import { wrapTranslationKey } from '@/utils/strings'
-import type { Session } from 'next-auth'
-import { isRedirectError } from 'next/dist/client/components/redirect-error'
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
-const RenderPastePreviewSchema = z.object({
-  content: z.string().max(65535),
-  syntax: z
-    .string()
-    .default('text')
-    .refine((syntax) => syntax === 'text' || isSupportedShikiLanguage(syntax))
-})
-
-export async function renderPastePreviewAction(input: {
-  content: string
-  syntax: string
-}): Promise<ActionReturn<never, { html: string }>> {
-  const parsed = RenderPastePreviewSchema.safeParse(input)
-  if (!parsed.success) {
-    return nok(ResponseCode.ValidationFailed, {
-      error: 'Invalid preview parameters'
+export const renderPastePreviewAction = publicActionClient
+  .metadata({ actionName: 'renderPastePreview' })
+  .inputSchema(RenderPastePreviewSchema)
+  .outputSchema(z.object({ html: z.string() }))
+  .action(async ({ parsedInput }) => {
+    const html = await codeToHTML(parsedInput.content, {
+      lang: parsedInput.syntax
     })
-  }
-  try {
-    const html = await codeToHTML(parsed.data.content, {
-      lang: parsed.data.syntax
-    })
-    return ok({ html })
-  } catch (error) {
-    console.error(error)
-    return nok(ResponseCode.OperationFailed, {
-      error: (error as Error).message
-    })
-  }
-}
-
-// Type: normal
-export async function submitPasteNormalAction<T>(
-  prevState: T,
-  formData: FormData
-): Promise<ActionReturn<CreateNormalSnippetForm, { id: string }>> {
-  const result = await CreateNormalSnippetFormSchema.safeParseAsync({
-    syntax: formData.get('syntax'),
-    content: formData.get('content'),
-    expiration: formData.get('expiration'),
-    poster: formData.get('poster'),
-    redirect: formData.get('redirect')
+    return { html }
   })
-  if (!result.success)
-    return nok(ResponseCode.ValidationFailed, {
-      error: wrapTranslationKey(
-        'components.code_form.feedback.validation_failed'
-      ),
-      issues: result.error.issues
-    })
-  const content = [
-    {
-      type: PasteType.Normal,
-      syntax: result.data.syntax,
-      filename: '',
-      content: result.data.content
+
+export const submitPasteNormalAction = publicActionClient
+  .metadata({ actionName: 'submitPasteNormal' })
+  .inputSchema(CreateNormalSnippetFormSchema)
+  .outputSchema(z.object({ id: z.string() }))
+  .action(async ({ parsedInput }) => {
+    const session = await getCurrentSession()
+    let userId: string | null = null
+
+    if (session?.user?.id) {
+      const user = await getCurrentUserAuthRecord()
+      if (!user || user.deletedAt) {
+        throw new ActionError('UNAUTHORIZED', 'errors.unauthorized', {
+          fallbackMessage: 'Authentication required.'
+        })
+      }
+      if (user.isSuspend) {
+        throw new ActionError('ACCOUNT_SUSPENDED', 'errors.account_suspended', {
+          fallbackMessage: 'Your account has been suspended.'
+        })
+      }
+      userId = user.id
     }
-  ] as Content[]
-  const session = await auth()
-  try {
+
+    const content: Content[] = [
+      {
+        type: PasteType.Normal,
+        syntax: parsedInput.syntax,
+        filename: '',
+        content: parsedInput.content
+      }
+    ]
+
     const newPaste = await client.paste.create({
       data: {
         title: '',
         description: '',
-        syntax: result.data.syntax,
+        syntax: parsedInput.syntax,
         type: PasteType.Normal,
         content,
-        poster: result.data.poster,
-        // TODO: remove this force cast, waiting for next-auth update
-        userId: session ? (session as unknown as Session).user.id : null,
+        poster: parsedInput.poster,
+        userId,
         expiredAt:
-          result.data.expiration === -1 // -1 means never expired
+          parsedInput.expiration === -1
             ? null
-            : new Date(Date.now() + result.data.expiration * 1000)
+            : new Date(Date.now() + parsedInput.expiration * 1000)
+      },
+      select: {
+        id: true
       }
     })
-    if (result.data.redirect) redirect(`/v/${newPaste.id}`)
-    return ok({
-      id: newPaste.id
-    })
-  } catch (error) {
-    if (isRedirectError(error)) throw error
-    console.error(error)
-    return nok(ResponseCode.OperationFailed, {
-      error: (error as Error).message
-    })
-  }
-}
+
+    if (parsedInput.redirect) {
+      redirect(`/v/${newPaste.id}`)
+    }
+
+    revalidatePath('/dashboard/snippets')
+    return { id: newPaste.id }
+  })

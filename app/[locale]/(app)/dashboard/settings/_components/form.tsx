@@ -1,114 +1,180 @@
+'use client'
+
 import { modifyProfileAction } from '@/actions/user'
-import { useSubmitForm } from '@/hooks/actions'
-import { Input, Textarea } from '@chakra-ui/react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-
-import { useFormStatus } from 'react-dom'
 import { toaster } from '@/components/ui/toaster'
+import { getFieldError } from '@/libs/validation/messages'
+import { UserProfileFormSchema } from '@/libs/validation/user'
+import { Input, Textarea } from '@chakra-ui/react'
+import { useForm } from '@tanstack/react-form'
+import { useTranslations } from 'next-intl'
+import { useAction } from 'next-safe-action/hooks'
 
 export type ProfileFormProps = {
   defaultValues: {
-    nickname: string
+    name: string
     email: string
     website?: string
     bio?: string
   }
 }
 
-function ProfileSubmitButton() {
-  const { pending } = useFormStatus()
-  return (
-    <Button
-      colorScheme="blue"
-      type="submit"
-      disabled={pending}
-      loadingText="Saving"
-      loading={pending}
-    >
-      Save
-    </Button>
-  )
-}
-
 export function ProfileForm({ defaultValues }: ProfileFormProps) {
-  const { state, action } = useSubmitForm(modifyProfileAction, {
+  const t = useTranslations()
+
+  const { executeAsync, isPending, result } = useAction(modifyProfileAction, {
     onSuccess: () => {
       toaster.create({
-        title: 'Profile updated.',
+        title: t('components.profile_form.feedback.success'),
         type: 'success',
         duration: 5000
       })
     },
-    onError: (state) => {
+    onError: ({ error }) => {
       toaster.create({
-        title: 'Profile update failed.',
-        description: state.error!,
+        title: t('components.profile_form.feedback.failed'),
+        description:
+          error.serverError?.message ??
+          t('components.profile_form.feedback.validation_failed'),
         type: 'error',
         duration: 5000
       })
     }
   })
 
-  const msgs = state.issues?.reduce(
-    (acc, issue) => {
-      for (const path of issue.path) {
-        if (!acc[path as keyof typeof acc])
-          acc[path as keyof typeof acc] = issue.message
-        // acc[path as keyof typeof acc] = translateIfKey(t, issue.message)
-      }
-      return acc
+  const form = useForm({
+    defaultValues: {
+      name: defaultValues.name,
+      website: defaultValues.website ?? '',
+      bio: defaultValues.bio ?? ''
     },
-    {
-      nickname: undefined as string | undefined,
-      website: undefined as string | undefined,
-      bio: undefined as string | undefined
+    validators: {
+      onSubmit: UserProfileFormSchema
+    },
+    onSubmit: async ({ value }) => {
+      await executeAsync({
+        name: value.name,
+        website: value.website,
+        bio: value.bio
+      })
     }
-  )
+  })
+
+  const serverFieldErrors = result.validationErrors?.fieldErrors
+
   return (
-    <form className="grid gap-4" action={action}>
-      <Field
-        label="Nickname"
-        helperText="This is how your name will be displayed in the account."
-        invalid={!!msgs?.nickname}
-      >
-        <Input
-          type="text"
-          defaultValue={defaultValues.nickname}
-          name="nickname"
-        />
-      </Field>
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        void form.handleSubmit()
+      }}
+    >
+      <form.Field name="name">
+        {(field) => {
+          const errorText = getFieldError(
+            field.state.meta.errors,
+            serverFieldErrors?.name,
+            t
+          )
+          return (
+            <Field
+              label="Nickname"
+              helperText="This is how your name will be displayed in the account."
+              invalid={!!errorText}
+              errorText={errorText}
+            >
+              <Input
+                type="text"
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )
+        }}
+      </form.Field>
+
       <Field
         label="Email address"
         helperText="We'll never share your email with anyone else."
       >
         <Input type="email" disabled value={defaultValues.email} />
       </Field>
-      <Field
-        label="Website"
-        helperText="Your personal website, blog, or portfolio."
-        invalid={!!msgs?.website}
-      >
-        <Input
-          name="website"
-          type="text"
-          placeholder="https://"
-          defaultValue={defaultValues.website || undefined}
-        />
-      </Field>
-      <Field
-        label="Bio"
-        helperText="Tell us a little bit about yourself."
-        invalid={!!msgs?.bio}
-      >
-        <Textarea
-          name="bio"
-          placeholder="Bio..."
-          defaultValue={defaultValues.bio || undefined}
-        />
-      </Field>
+
+      <form.Field name="website">
+        {(field) => {
+          const errorText = getFieldError(
+            field.state.meta.errors,
+            serverFieldErrors?.website,
+            t
+          )
+          return (
+            <Field
+              label="Website"
+              helperText="Your personal website, blog, or portfolio."
+              invalid={!!errorText}
+              errorText={errorText}
+            >
+              <Input
+                name={field.name}
+                type="text"
+                placeholder="https://"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )
+        }}
+      </form.Field>
+
+      <form.Field name="bio">
+        {(field) => {
+          const errorText = getFieldError(
+            field.state.meta.errors,
+            serverFieldErrors?.bio,
+            t
+          )
+          return (
+            <Field
+              label="Bio"
+              helperText="Tell us a little bit about yourself."
+              invalid={!!errorText}
+              errorText={errorText}
+            >
+              <Textarea
+                name={field.name}
+                placeholder="Bio..."
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )
+        }}
+      </form.Field>
+
       <div className="flex justify-start">
-        <ProfileSubmitButton />
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => {
+            const loading = isSubmitting || isPending
+            return (
+              <Button
+                colorScheme="blue"
+                type="submit"
+                disabled={loading}
+                loadingText="Saving"
+                loading={loading}
+              >
+                Save
+              </Button>
+            )
+          }}
+        </form.Subscribe>
       </div>
     </form>
   )

@@ -18,49 +18,47 @@ import {
   CredentialsAuthTypeSchema,
   SignInWithPasswordSchema
 } from '@/libs/validation/auth'
+import { authActionClient } from '@/libs/safe-action'
 import { UserProfileSchema } from '@/libs/validation/user'
 import { ActionReturn, nok, ok } from '@/utils/actions'
 import { checkTwiceSignedCookie, getCookie, setCookie } from '@/utils/cookies'
 import { wrapTranslationKey } from '@/utils/strings'
 import md5 from 'md5'
+import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
-export async function modifyProfileAction<T>(preState: T, formData: FormData) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  const result = UserProfileSchema.safeParse({
-    bio: formData.get('bio') || undefined,
-    website: formData.get('website') || undefined,
-    name: formData.get('nickname')
-  })
-  if (!result.success)
-    return nok(ResponseCode.ValidationFailed, {
-      error: wrapTranslationKey(
-        'components.profile_form.feedback.validation_failed'
-      ),
-      issues: result.error.issues
+const SafeProfileOutputSchema = z.object({
+  name: z.string(),
+  website: z.string().nullable(),
+  bio: z.string().nullable()
+})
+
+export const modifyProfileAction = authActionClient
+  .metadata({ actionName: 'modifyProfile' })
+  .inputSchema(UserProfileSchema)
+  .outputSchema(SafeProfileOutputSchema)
+  .action(async ({ parsedInput, ctx }) => {
+    const updated = await client.user.update({
+      where: { id: ctx.user.id },
+      data: {
+        name: parsedInput.name,
+        website: parsedInput.website ? parsedInput.website : null,
+        bio: parsedInput.bio ? parsedInput.bio : null
+      },
+      select: {
+        name: true,
+        website: true,
+        bio: true
+      }
     })
 
-  const user = await client.user.update({
-    where: { id: session.user.id },
-    data: {
-      bio: result.data.bio || null,
-      website: result.data.website || null,
-      name: result.data.name
-    },
-    select: {
-      id: true,
-      email: true,
-      name: true,
-      avatar: true,
-      website: true,
-      bio: true
+    revalidatePath('/dashboard/settings')
+    return {
+      name: updated.name ?? parsedInput.name,
+      website: updated.website,
+      bio: updated.bio
     }
   })
-  return ok({
-    user
-  })
-}
 
 export async function requestTwiceConfirmationTokenAction({
   token

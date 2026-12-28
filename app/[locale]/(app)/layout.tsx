@@ -1,5 +1,5 @@
 import { IntlClientProvider } from '@/components/server-provider'
-import { auth } from '@/libs/auth'
+import { getCurrentSession } from '@/libs/dal/auth'
 import { omit, pick } from 'lodash-es'
 import type { Session } from 'next-auth'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
@@ -24,7 +24,7 @@ function HeaderIntlProvider({ children }: Props) {
 }
 
 export default async function AppLayout({ children }: Props) {
-  const session = await auth()
+  const session = await getCurrentSession()
   // console.log(session)
   return (
     <>

@@ -41,6 +41,7 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
         }
         isOpen={isManagePasskeysModalOpen}
         onClose={onManagePasskeysModalClose}
+        userId={user.id}
       />
       <ChangePasswordModal
         key={
@@ -60,7 +61,7 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
             <ProfileForm
               defaultValues={{
-                nickname: user.name!,
+                name: user.name || '',
                 email: user.email!,
                 website: user.website || undefined,
                 bio: user.bio || undefined

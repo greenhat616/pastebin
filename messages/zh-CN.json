@@ -30,7 +30,77 @@
       }
     }
   },
+  "errors": {
+    "unauthorized": "请先登录",
+    "account_suspended": "您的账户已被停用",
+    "step_up_required": "需要重新验证身份后才能继续操作",
+    "validation_failed": "请检查您的输入",
+    "internal_error": "操作执行失败，请稍后重试",
+    "not_found": "请求的资源不存在",
+    "operation_failed": "操作失败"
+  },
+  "validation": {
+    "user": {
+      "name_too_short": "昵称不能为空",
+      "name_too_long": "昵称太长（最多 64 个字符）",
+      "website_invalid": "请输入有效的网站链接",
+      "bio_too_long": "个人简介太长（最多 500 个字符）"
+    }
+  },
+  "actions": {
+    "user": {
+      "request_twice_confirmation": {
+        "invalid_token": "无效的验证令牌",
+        "no_authenticator_found": "当前账户未绑定通行密钥",
+        "failed": "二次验证失败",
+        "not_allowed_error": "用户主动取消或验证超时"
+      },
+      "confirm_twice": {
+        "invalid_ctx": "无效的验证上下文",
+        "invalid_password": "密码不正确",
+        "invalid_authentication_response": "通行密钥验证响应无效"
+      },
+      "modify_password": {
+        "invalid_password": "无效的密码"
+      },
+      "modify_authenticator_name": {
+        "invalid_input": "无效的通行密钥名称",
+        "no_authenticator_found": "未找到对应的通行密钥"
+      },
+      "remove_authenticator": {
+        "no_authenticator_found": "未找到对应的通行密钥",
+        "last_auth_method": "无法移除最后一个可用的登录方式"
+      },
+      "link_account": {
+        "account_already_linked": "该第三方账号已绑定",
+        "unsupported_provider": "不支持的第三方登录方式"
+      },
+      "unlink_account": {
+        "account_not_linked": "该第三方账号尚未绑定",
+        "last_auth_method": "无法解绑最后一个可用的登录方式"
+      }
+    }
+  },
   "components": {
+    "profile_form": {
+      "feedback": {
+        "validation_failed": "请检查您的个人资料输入",
+        "success": "个人资料已更新。",
+        "failed": "个人资料更新失败。"
+      }
+    },
+    "change_password_form": {
+      "feedback": {
+        "password": {
+          "required": "密码是必填项",
+          "too_short": "密码不能为空"
+        },
+        "password_confirmation": {
+          "required": "确认密码是必填项",
+          "mismatch": "两次输入的密码不一致"
+        }
+      }
+    },
     "code_form": {
       "feedback": {
         "validation_failed": "请检查您的输入",
@@ -51,6 +121,9 @@
         "expiration": {
           "required": "失效时间是必填项",
           "invalid": "不支持的失效时间"
+        },
+        "filename": {
+          "required": "文件名是必填项"
         },
         "content": {
           "required": "内容是必填项",
@@ -136,8 +209,33 @@
     "buttons": {
       "back": "返回"
     },
+    "credentials": {
+      "auth_type": {
+        "invalid": "无效的认证方式"
+      },
+      "feedback": {
+        "webauthn_registration": {
+          "invalid": "无效的通行密钥注册响应"
+        },
+        "webauthn_authentication": {
+          "invalid": "无效的通行密钥验证响应"
+        }
+      }
+    },
     "signin": {
       "title": "登录",
+      "form": {
+        "feedback": {
+          "error": {
+            "not_allowed_error": "用户主动取消或验证超时。"
+          }
+        }
+      },
+      "webauthn": {
+        "feedback": {
+          "auth_invalid": "通行密钥验证失败"
+        }
+      },
       "credentials": {
         "placeholder": {
           "email": "邮箱",
@@ -151,6 +249,7 @@
           "password": {
             "required": "密码是必填项"
           },
+          "no_authenticator": "未找到通行密钥，请使用密码登录",
           "invalid": "邮箱或密码错误",
           "error": {
             "title": "登录失败",
@@ -202,7 +301,9 @@
           },
           "error": {
             "title": "注册失败",
-            "description": "原因：{error}。"
+            "description": "原因：{error}。",
+            "not_allowed_error": "用户主动取消或验证超时。",
+            "invalid_state_error": "验证器已被用户注册。"
           },
           "success": {
             "title": "注册成功",
@@ -215,6 +316,32 @@
           "back": "返回"
         },
         "loading": "注册中..."
+      }
+    },
+    "forgot_password": {
+      "form": {
+        "feedback": {
+          "email": {
+            "invalid": "无效的邮箱"
+          }
+        }
+      }
+    },
+    "reset_password": {
+      "form": {
+        "feedback": {
+          "token": {
+            "required": "重置令牌是必填项",
+            "invalid": "无效的重置令牌"
+          },
+          "password": {
+            "required": "密码是必填项"
+          },
+          "password_confirmation": {
+            "required": "确认密码是必填项",
+            "mismatch": "两次输入的密码不一致"
+          }
+        }
       }
     }
   }

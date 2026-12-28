@@ -1,8 +1,7 @@
 import { IntlClientProvider } from '@/components/server-provider'
-import { auth } from '@/libs/auth'
-import client from '@/libs/prisma/client'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import { type Paste } from '@/generated/prisma/client'
+import { getCurrentSession } from '@/libs/dal/auth'
+import { getUserVisibleSnippets } from '@/libs/dal/paste'
 import { pick } from 'lodash-es'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
 import { getLocale, getTimeZone } from 'next-intl/server'
@@ -11,27 +10,6 @@ import Header from '../_components/header'
 import Shell from '../_components/shell'
 import { AddButton } from './_components/button'
 import Snippet from './_components/snippet'
-function getSnippets(userID: string) {
-  return client.paste.findMany({
-    where: {
-      userId: userID,
-      ...visiblePasteWhere()
-    },
-    orderBy: {
-      createdAt: 'desc'
-    },
-    select: {
-      id: true,
-      title: true,
-      createdAt: true,
-      expiredAt: true,
-      description: true,
-      syntax: true,
-      type: true,
-      content: false
-    }
-  })
-}
 
 function AddButtonIntlProvider({ children }: { children: React.ReactNode }) {
   const locale = useLocale()
@@ -49,8 +27,8 @@ function AddButtonIntlProvider({ children }: { children: React.ReactNode }) {
 export default async function SnippetsPage() {
   const locale = await getLocale()
   const timeZone = await getTimeZone({ locale })
-  const session = await auth()
-  const snippets = await getSnippets(session!.user.id)
+  const session = await getCurrentSession()
+  const snippets = session ? await getUserVisibleSnippets(session.user.id) : []
 
   return (
     <Shell>

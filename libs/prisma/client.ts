@@ -1,3 +1,4 @@
+import { env } from '@/env.mjs'
 import { PrismaClient } from '@/generated/prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
@@ -7,11 +8,10 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 function createPrismaClient() {
-  const connectionString =
-    process.env.PG_URL ?? 'postgresql://localhost:5432/pastebin'
+  const connectionString = env.PG_URL ?? 'postgresql://localhost:5432/pastebin'
   const pool = new Pool({
     connectionString,
-    max: Number(process.env.PG_POOL_MAX ?? 10)
+    max: env.PG_POOL_MAX
   })
   const adapter = new PrismaPg(pool)
   return new PrismaClient({ adapter })
@@ -25,7 +25,7 @@ function createPrismaClient() {
  */
 const client = globalForPrisma.prisma ?? createPrismaClient()
 
-if (process.env.NODE_ENV !== 'production') {
+if (env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = client
 }
 

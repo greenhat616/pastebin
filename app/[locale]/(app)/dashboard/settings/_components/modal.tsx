@@ -42,7 +42,11 @@ type ModalProps = {
   onClose: () => void
 }
 
-export function ManagePasskeysModal({ isOpen, onClose }: ModalProps) {
+export function ManagePasskeysModal({
+  isOpen,
+  onClose,
+  userId
+}: ModalProps & { userId?: string }) {
   function EditableAuthenticatorName({
     name,
     credentialID,
@@ -160,7 +164,7 @@ export function ManagePasskeysModal({ isOpen, onClose }: ModalProps) {
     status: fetchAuthenticatorsStatus,
     isPending: isPendingAuthenticators,
     refetch: refetchAuthenticators
-  } = useUserAuthenticatorsQuery({
+  } = useUserAuthenticatorsQuery(userId, {
     enabled: false
   })
   const onTwiceConfirmationSuccess = useMemoizedFn(() => {

@@ -1,5 +1,4 @@
-import client from '@/libs/prisma/client'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import { getVisiblePasteById } from '@/libs/dal/paste'
 import { codeToHTMLWithTransformers } from '@/libs/shiki'
 import { Content } from '@/libs/validation/paste'
 import { formatDateTime, newDayjs } from '@/utils/formatter'
@@ -25,22 +24,7 @@ import CodePreviewIntlProvider from './_components/CodePreviewIntlProvider'
 // }
 
 async function getPasteData(cuid: string) {
-  return client.paste.findFirst({
-    where: {
-      id: cuid,
-      ...visiblePasteWhere()
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          avatar: true
-        }
-      }
-    }
-  })
+  return getVisiblePasteById(cuid)
 }
 
 type Props = {

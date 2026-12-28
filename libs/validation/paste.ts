@@ -1,8 +1,6 @@
-import { z } from 'zod'
-
 import { PasteType } from '@/enums/paste'
 import { isSupportedShikiLanguage } from '@/libs/shiki/languages'
-import { wrapTranslationKey } from '@/utils/strings'
+import { z } from 'zod'
 
 export const CreateSnippetSupportedExpiration = [
   -1, // never
@@ -14,85 +12,129 @@ export const CreateSnippetSupportedExpiration = [
   60 * 60 * 24 * 365 // 1 year
 ]
 
-export const CreateNormalSnippetFormSchema = z.object({
-  poster: z.string().min(1, {
-    error: wrapTranslationKey('components.code_form.validation.poster.required')
-  }),
+export const CreateNormalSnippetClientFormSchema = z.object({
+  poster: z
+    .string()
+    .trim()
+    .min(1, {
+      error: 'components.code_form.validation.poster.required'
+    })
+    .max(20, {
+      error: 'components.code_form.validation.poster.too_long'
+    }),
   syntax: z
     .string()
     .min(1, {
-      error: wrapTranslationKey(
-        'components.code_form.validation.syntax.required'
-      )
+      error: 'components.code_form.validation.syntax.required'
     })
     .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
-      error: wrapTranslationKey(
-        'components.code_form.validation.syntax.invalid'
-      )
+      error: 'components.code_form.validation.syntax.invalid'
+    }),
+  expiration: z
+    .number()
+    .int()
+    .refine(
+      (expiration) => CreateSnippetSupportedExpiration.includes(expiration),
+      {
+        error: 'components.code_form.validation.expiration.invalid'
+      }
+    ),
+  content: z
+    .string()
+    .min(1, {
+      error: 'components.code_form.validation.content.required'
+    })
+    .max(65535, {
+      error: 'components.code_form.validation.content.too_long'
+    }),
+  redirect: z.boolean()
+})
+
+export const CreateNormalSnippetFormSchema = z.object({
+  poster: z
+    .string()
+    .trim()
+    .min(1, {
+      error: 'components.code_form.validation.poster.required'
+    })
+    .max(20, {
+      error: 'components.code_form.validation.poster.too_long'
+    }),
+  syntax: z
+    .string()
+    .min(1, {
+      error: 'components.code_form.validation.syntax.required'
+    })
+    .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
+      error: 'components.code_form.validation.syntax.invalid'
     }),
   expiration: z.preprocess(
-    (x) => Number(x),
+    (x) => (typeof x === 'number' ? x : Number(x)),
     z
       .number()
       .int()
       .refine(
         (expiration) => CreateSnippetSupportedExpiration.includes(expiration),
         {
-          error: wrapTranslationKey(
-            'components.code_form.validation.expiration.invalid'
-          )
+          error: 'components.code_form.validation.expiration.invalid'
         }
       )
   ),
   content: z
     .string()
     .min(1, {
-      error: wrapTranslationKey(
-        'components.code_form.validation.content.required'
-      )
+      error: 'components.code_form.validation.content.required'
     })
     .max(65535, {
-      error: wrapTranslationKey(
-        'components.code_form.validation.content.too_long'
-      )
+      error: 'components.code_form.validation.content.too_long'
     }),
-  redirect: z.preprocess((x) => Number(x) === 1, z.boolean()).default(true)
+  redirect: z
+    .preprocess((val) => {
+      if (val === undefined || val === null || val === '') return undefined
+      if (typeof val === 'boolean') return val
+      if (val === 1 || val === '1' || val === 'true') return true
+      if (val === 0 || val === '0' || val === 'false') return false
+      return val
+    }, z.boolean().default(true))
+    .optional()
+    .transform((val) => val ?? true)
 })
 
-export type CreateNormalSnippetForm = z.infer<
+export type CreateNormalSnippetFormInput = z.input<
   typeof CreateNormalSnippetFormSchema
 >
+export type CreateNormalSnippetForm = z.output<
+  typeof CreateNormalSnippetFormSchema
+>
+
+export const RenderPastePreviewSchema = z.object({
+  content: z.string().max(65535),
+  syntax: z
+    .string()
+    .default('text')
+    .refine((syntax) => syntax === 'text' || isSupportedShikiLanguage(syntax))
+})
 
 export const ContentSchema = z.object({
   type: z.enum(PasteType).default(PasteType.Normal),
   syntax: z
     .string()
     .min(1, {
-      error: wrapTranslationKey(
-        'components.code_form.validation.syntax.required'
-      )
+      error: 'components.code_form.validation.syntax.required'
     })
     .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
-      error: wrapTranslationKey(
-        'components.code_form.validation.syntax.invalid'
-      )
+      error: 'components.code_form.validation.syntax.invalid'
     }),
   filename: z.string().min(1, {
-    error: wrapTranslationKey(
-      'components.code_form.validation.filename.required' // Filename is required
-    )
+    error: 'components.code_form.validation.filename.required'
   }),
   content: z
     .string()
     .min(1, {
-      error: wrapTranslationKey(
-        'components.code_form.validation.content.required' // Content is required
-      )
+      error: 'components.code_form.validation.content.required'
     })
     .max(65535, {
-      error: wrapTranslationKey(
-        'components.code_form.validation.content.too_long' // Content is too long
-      )
+      error: 'components.code_form.validation.content.too_long'
     })
 })
 

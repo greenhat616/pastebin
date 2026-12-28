@@ -88,6 +88,16 @@ vi.mock('next/headers', () => ({
 vi.mock('next/navigation', () => ({
   redirect: mockRedirect
 }))
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn()
+}))
+vi.mock('next-intl/server', () => ({
+  getTranslations: vi.fn(async () => {
+    const t = (key: string) => key
+    t.has = () => false
+    return t
+  })
+}))
 vi.mock('@/libs/auth', () => ({
   auth: mockAuth,
   signIn: mockSignIn
@@ -341,28 +351,36 @@ describe('P0 Security Regression Tests', () => {
       mockAuth.mockResolvedValue({
         user: { id: 'user-1', email: 'alice@example.com' }
       })
-      mockPrisma.user.update.mockResolvedValue({
+      mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
         email: 'alice@example.com',
         name: 'Alice',
         avatar: null,
+        website: null,
+        bio: null,
+        role: Role.User,
+        isSuspend: false,
+        deletedAt: null
+      })
+      mockPrisma.user.update.mockResolvedValue({
+        name: 'Alice',
         website: 'https://example.com',
         bio: 'Hello'
       })
 
-      const formData = new FormData()
-      formData.set('nickname', 'Alice')
-      formData.set('website', 'https://example.com')
-      formData.set('bio', 'Hello')
-
-      const res = await modifyProfileAction({}, formData)
-      expect(res.status).toBe(ResponseCode.OK)
+      const res = await modifyProfileAction({
+        name: 'Alice',
+        website: 'https://example.com',
+        bio: 'Hello'
+      })
+      expect(res?.data).toEqual({
+        name: 'Alice',
+        website: 'https://example.com',
+        bio: 'Hello'
+      })
       const updateArg = mockPrisma.user.update.mock.calls[0][0]
       expect(updateArg.select).toEqual({
-        id: true,
-        email: true,
         name: true,
-        avatar: true,
         website: true,
         bio: true
       })
