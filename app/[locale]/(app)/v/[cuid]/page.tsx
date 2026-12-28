@@ -2,7 +2,6 @@ import { getVisiblePasteById } from '@/libs/dal/paste'
 import { codeToHTMLWithTransformers } from '@/libs/shiki'
 import { Content } from '@/libs/validation/paste'
 import { formatDateTime, newDayjs } from '@/utils/formatter'
-import { getUserAvatar } from '@/utils/user'
 import { Flex, Text } from '@chakra-ui/react'
 import { Avatar } from '@/components/ui/avatar'
 import { useTranslations } from 'next-intl'
@@ -48,7 +47,7 @@ function PosterInfo({
   // })
   // const format = useFormatter()
 
-  const avatarUrl = getUserAvatar(data?.user)
+  const avatarUrl = data?.authorAvatarUrl ?? ''
   return (
     <Flex
       className="mt-3 mb-5 justify-center md:justify-start items-center"

@@ -48,7 +48,7 @@ vi.mock('@/env.mjs', () => ({
   }
 }))
 vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
-vi.mock('@/libs/auth', () => ({ auth: mockAuth }))
+vi.mock('@/libs/auth', () => ({ getServerSession: mockAuth }))
 vi.mock('@/libs/shiki', () => ({
   codeToHTMLWithTransformers: mockCodeToHTMLWithTransformers
 }))
@@ -303,7 +303,10 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
     })
 
     it('filters dashboard/snippets queries with visiblePasteWhere', async () => {
-      mockAuth.mockResolvedValue({ user: { id: 'user-1', name: 'Alice' } })
+      mockAuth.mockResolvedValue({
+        session: { id: 'sess-1', createdAt: FIXED_NOW },
+        user: { id: 'user-1', name: 'Alice' }
+      })
       mockPrisma.paste.findMany.mockResolvedValue([
         {
           id: 'p1',

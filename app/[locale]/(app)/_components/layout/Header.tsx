@@ -8,12 +8,11 @@ import {
   MenuTrigger
 } from '@/components/ui/menu'
 import { toaster } from '@/components/ui/toaster'
+import { authClient } from '@/libs/auth/client'
+import type { HeaderSessionDTO } from '@/libs/dal/auth'
 import { useRouter } from '@/libs/navigation'
 import { classNames } from '@/utils/helper'
-import { getUserAvatar } from '@/utils/user'
 import { Box, Link } from '@chakra-ui/react'
-import { type Session } from 'next-auth'
-import { signOut } from 'next-auth/react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import {
@@ -27,7 +26,7 @@ import Navigation from './header/Navigation'
 
 type Props = {
   className?: string
-  session: Partial<Session> | null
+  session: HeaderSessionDTO | null
 }
 
 export function Header(props: Props) {
@@ -40,7 +39,6 @@ export function Header(props: Props) {
       <Box className={styles['header-container']}>
         <Box className={styles['header']}>
           <Box className={styles['hamburger-menu-container']}>
-            {/* Mobile menu button */}
             <button
               type="button"
               className={styles['hamburger-menu']}
@@ -107,15 +105,14 @@ export function Header(props: Props) {
                 >
                   <HiOutlineBell className="h-6 w-6" aria-hidden="true" />
                 </button>
-                {/* Profile dropdown */}
                 <Box className={styles.user}>
                   <MenuRoot positioning={{ placement: 'bottom-end' }}>
                     <MenuTrigger asChild>
                       <button type="button" className={styles.avatar}>
                         <Avatar
                           size="sm"
-                          src={getUserAvatar(props.session as Session)}
-                          name={props.session?.user?.name || undefined}
+                          src={props.session.user.avatarUrl}
+                          name={props.session.user.name || undefined}
                         />
                       </button>
                     </MenuTrigger>
@@ -144,8 +141,8 @@ export function Header(props: Props) {
                       <MenuItem
                         value="sign-out"
                         className={classNames(styles.item, 'cursor-pointer')}
-                        onClick={() =>
-                          signOut().then(() => {
+                        onClick={() => {
+                          void authClient.signOut().then(() => {
                             toaster.create({
                               title: t(
                                 'app.nav.accounts.sign_out.toast.success.title'
@@ -156,11 +153,9 @@ export function Header(props: Props) {
                               type: 'success',
                               duration: 3000
                             })
-                            setTimeout(() => {
-                              router.refresh()
-                            }, 2000)
+                            router.refresh()
                           })
-                        }
+                        }}
                       >
                         {t('app.nav.accounts.sign_out.label')}
                       </MenuItem>

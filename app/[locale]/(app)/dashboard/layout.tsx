@@ -1,5 +1,5 @@
 import { dashboardConfig } from '@/config/dashboard'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { redirect } from '@/libs/navigation'
 import { Box, Flex } from '@chakra-ui/react'
 import { getLocale } from 'next-intl/server'
@@ -10,8 +10,8 @@ type DashboardLayoutProps = {
 }
 
 export default async function DashboardLayout(props: DashboardLayoutProps) {
-  const session = await getCurrentSession()
-  if (!session) {
+  const user = await getCurrentActiveUser()
+  if (!user) {
     const locale = await getLocale()
     redirect({ href: '/auth/signin', locale })
   }

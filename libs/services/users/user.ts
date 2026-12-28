@@ -69,7 +69,7 @@ export async function loginByEmail(
       deletedAt: null
     }
   })
-  if (!user) return null
+  if (!user || !user.password) return null
   const isValid = await verifyPassword(password, user.password)
   if (!isValid) return null
   if (user.isSuspend) throw new UserIsSuspendedError()

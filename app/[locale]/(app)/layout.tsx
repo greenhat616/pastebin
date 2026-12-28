@@ -1,7 +1,6 @@
 import { IntlClientProvider } from '@/components/server-provider'
-import { getCurrentSession } from '@/libs/dal/auth'
-import { omit, pick } from 'lodash-es'
-import type { Session } from 'next-auth'
+import { getHeaderSessionDTO } from '@/libs/dal/auth'
+import { pick } from 'lodash-es'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
 import { ReactNode } from 'react'
 import { Header } from './_components/layout/Header'
@@ -24,22 +23,11 @@ function HeaderIntlProvider({ children }: Props) {
 }
 
 export default async function AppLayout({ children }: Props) {
-  const session = await getCurrentSession()
-  // console.log(session)
+  const session = await getHeaderSessionDTO()
   return (
     <>
       <HeaderIntlProvider>
-        <Header
-          session={
-            session
-              ? (omit(session, [
-                  'user.jti',
-                  'user.exp',
-                  'user.iat'
-                ]) as Partial<Session>)
-              : null
-          }
-        />
+        <Header session={session} />
       </HeaderIntlProvider>
       <main>
         <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 lg:px-8">

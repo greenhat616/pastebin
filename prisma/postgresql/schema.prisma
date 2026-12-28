@@ -8,31 +8,34 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  emailVerified DateTime? @map("email_verified")
-  name          String?
-  password      String
-  avatar        String?
-  website       String?
-  bio           String?
-  role          Int       @default(1)
-  isSuspend     Boolean   @default(false) @map("is_suspend")
-  extraFields   Json      @default("{}") @map("extra_fields")
-  deletedAt     DateTime? @map("deleted_at")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id              String    @id @default(cuid())
+  email           String    @unique
+  emailVerified   Boolean   @default(false) @map("email_verified")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  name            String?
+  password        String?
+  avatar          String?
+  website         String?
+  bio             String?
+  role            Int       @default(1)
+  isSuspend       Boolean   @default(false) @map("is_suspend")
+  extraFields     Json      @default("{}") @map("extra_fields")
+  deletedAt       DateTime? @map("deleted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  account          Account[]
-  authenticator    Authenticator[]
-  comment          Comment[]
-  paste            Paste[]
+  accounts         Account[]
+  authenticators   Authenticator[]
+  passkeys         Passkey[]
+  comments         Comment[]
+  pastes           Paste[]
   userVerification UserVerification[]
-  session          Session[]
+  sessions         Session[]
 
   @@map("users")
 }
 
+/// Legacy Auth.js / SimpleWebAuthn table retained read-only during Expand-Verify-Contract.
 model Authenticator {
   id                   BigInt   @id @unique @default(autoincrement())
   name                 String?  @map("name")
@@ -52,6 +55,26 @@ model Authenticator {
   @@index([credentialID], map: "credential_id")
   @@index([userId], map: "user_id")
   @@map("authenticators")
+}
+
+model Passkey {
+  id           String   @id @default(cuid())
+  name         String?
+  publicKey    String   @map("public_key") @db.Text
+  userId       String   @map("user_id")
+  credentialID String   @unique @map("credential_id")
+  counter      Int      @default(0)
+  deviceType   String   @map("device_type")
+  backedUp     Boolean  @map("backed_up")
+  transports   String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  aaguid       String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "passkeys_user_id_idx")
+  @@index([credentialID], map: "passkeys_credential_id_idx")
+  @@map("passkeys")
 }
 
 model UserVerification {
@@ -133,35 +156,65 @@ model Comment {
 }
 
 model Account {
-  id                String  @id @default(cuid())
-  userId            String  @map("user_id")
-  type              String
-  provider          String
-  providerAccountId String  @map("provider_account_id")
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  id                    String    @id @default(cuid())
+  userId                String    @map("user_id")
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token") @db.Text
+  refreshToken          String?   @map("refresh_token") @db.Text
+  idToken               String?   @map("id_token") @db.Text
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  /// Legacy Auth.js columns retained nullable during Expand-Verify-Contract.
+  type              String?
+  provider          String?
+  providerAccountId String? @map("provider_account_id")
   expires_at        Int?
   token_type        String?
-  scope             String?
-  id_token          String? @db.Text
   session_state     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([providerId, accountId], map: "accounts_provider_id_account_id_key")
   @@unique([provider, providerAccountId])
+  @@index([userId], map: "accounts_user_id_idx")
   @@map("accounts")
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique @map("session_token")
-  userId       String   @map("user_id")
-  expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "sessions_user_id_idx")
   @@map("sessions")
 }
 
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String   @db.Text
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier], map: "verifications_identifier_idx")
+  @@map("verifications")
+}
+
+/// Legacy Auth.js verification table retained during Expand-Verify-Contract.
 model VerificationToken {
   identifier String
   token      String   @unique

@@ -1,14 +1,6 @@
 'use client'
 
-import {
-  requestAddWebAuthnAction,
-  verifyAddWebAuthnAction
-} from '@/actions/auth'
-import {
-  modifyAuthenticatorName,
-  modifyPasswordAction,
-  removeAuthenticatorAction
-} from '@/actions/user'
+import { modifyPasswordAction } from '@/actions/user'
 import { TwiceConfirmation } from '@/components/confirmation'
 import { EmptyPlaceholder } from '@/components/status'
 import { Button } from '@/components/ui/button'
@@ -17,7 +9,8 @@ import { DialogRoot } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useUserAuthenticatorsQuery } from '@/hooks/requests/user'
+import { authClient } from '@/libs/auth/client'
+import type { SafePasskeyDTO } from '@/libs/dal/user'
 import { getFieldError } from '@/libs/validation/messages'
 import { ChangePasswordSchema } from '@/libs/validation/user'
 import { formatDateTime, newDayjs } from '@/utils/formatter'
@@ -30,75 +23,76 @@ import {
   Flex,
   Input
 } from '@chakra-ui/react'
-import { startRegistration } from '@simplewebauthn/browser'
 import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { useCallback, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  Suspense,
+  use,
+  useCallback,
+  useOptimistic,
+  useState,
+  useTransition
+} from 'react'
 import { HiShieldCheck } from 'react-icons/hi2'
 import { BlockButtonSkeleton } from '../../_components/skeleton'
 
 type ModalProps = {
   isOpen: boolean
   onClose: () => void
+  userEmail: string
 }
 
-function EditableAuthenticatorName({
-  name,
-  credentialID,
-  onSuccessfulChange
-}: {
-  name: string
-  credentialID: string
-  onSuccessfulChange?: () => void
-}) {
-  const [nameState, setNameState] = useState(name)
-  const [preName, setPreName] = useState(name)
+type OptimisticPasskeyAction =
+  | { type: 'rename'; id: string; name: string }
+  | { type: 'delete'; id: string }
 
-  if (preName !== name) {
-    setPreName(name)
-    setNameState(name)
+function reduceOptimisticPasskeys(
+  state: SafePasskeyDTO[],
+  action: OptimisticPasskeyAction
+): SafePasskeyDTO[] {
+  switch (action.type) {
+    case 'rename':
+      return state.map((item) =>
+        item.id === action.id ? { ...item, name: action.name } : item
+      )
+    case 'delete':
+      return state.filter((item) => item.id !== action.id)
   }
+}
 
-  const { executeAsync, isPending } = useAction(modifyAuthenticatorName, {
-    onSuccess() {
-      toaster.success({
-        title: 'Passkey name changed.',
-        description: 'Your passkey name has been changed.',
-        duration: 5000
-      })
-      onSuccessfulChange?.()
-    },
-    onError({ error }) {
-      setNameState(preName)
-      toaster.error({
-        title: 'Failed to change passkey name.',
-        description: error.serverError?.message ?? 'Unknown error',
-        duration: 5000
-      })
-    }
-  })
+function EditablePasskeyName({
+  passkey,
+  onRename
+}: {
+  passkey: SafePasskeyDTO
+  onRename: (id: string, nextName: string) => void
+}) {
+  const displayName = passkey.name || 'Unnamed passkey'
+  const [nameState, setNameState] = useState(displayName)
+  const [prevSynced, setPrevSynced] = useState(displayName)
 
-  const onSubmit = useCallback(
-    (nextName: string) => {
-      if (nextName === preName) return
-      void executeAsync({
-        name: nextName,
-        credentialID
-      })
-    },
-    [credentialID, executeAsync, preName]
-  )
+  if (prevSynced !== displayName) {
+    setPrevSynced(displayName)
+    setNameState(displayName)
+  }
 
   return (
     <Editable.Root
       as={Flex}
-      defaultValue={name || 'Unnamed passkey'}
+      defaultValue={displayName}
       m="0"
       p="0"
-      onValueCommit={(details) => onSubmit(details.value)}
+      onValueCommit={(details) => {
+        const trimmed = details.value.trim()
+        if (!trimmed || trimmed === prevSynced) {
+          setNameState(prevSynced)
+          return
+        }
+        onRename(passkey.id, trimmed)
+      }}
       value={nameState}
-      disabled={isPending}
       onValueChange={(e) => setNameState(e.value)}
     >
       <Editable.Preview className="!py-0 !text-sm !font-medium !truncate" />
@@ -112,120 +106,152 @@ function EditableAuthenticatorName({
   )
 }
 
-function DeleteButton({
-  credentialID,
-  onSuccessfulDelete
+function PasskeysListContent({
+  passkeysPromise
 }: {
-  credentialID: string
-  onSuccessfulDelete?: () => void
+  passkeysPromise: Promise<SafePasskeyDTO[]>
 }) {
-  const { executeAsync, isPending } = useAction(removeAuthenticatorAction, {
-    onSuccess() {
+  const router = useRouter()
+  const passkeys = use(passkeysPromise)
+  const [optimisticPasskeys, applyOptimistic] = useOptimistic(
+    passkeys,
+    reduceOptimisticPasskeys
+  )
+  const [isMutating, startTransition] = useTransition()
+  const [adding, setAdding] = useState(false)
+
+  const onAddPasskey = useCallback(async () => {
+    setAdding(true)
+    try {
+      const res = await authClient.passkey.addPasskey()
+      if (res?.error) {
+        toaster.error({
+          title: 'Failed to add passkey.',
+          description: res.error.message ?? 'Unknown error',
+          duration: 5000
+        })
+        return
+      }
       toaster.success({
-        title: 'Passkey removed.',
-        description: 'Your passkey has been removed.',
+        title: 'Passkey added.',
+        description: 'Your passkey has been added.',
         duration: 5000
       })
-      onSuccessfulDelete?.()
-    },
-    onError({ error }) {
-      toaster.error({
-        title: 'Failed to remove passkey.',
-        description: error.serverError?.message ?? 'Unknown error',
-        duration: 5000
-      })
+      router.refresh()
+    } finally {
+      setAdding(false)
     }
-  })
+  }, [router])
+
+  const onRename = useCallback(
+    (id: string, nextName: string) => {
+      startTransition(async () => {
+        applyOptimistic({ type: 'rename', id, name: nextName })
+        const res = await authClient.passkey.updatePasskey({
+          id,
+          name: nextName
+        })
+        if (res?.error) {
+          toaster.error({
+            title: 'Failed to change passkey name.',
+            description: res.error.message ?? 'Unknown error',
+            duration: 5000
+          })
+          return
+        }
+        toaster.success({
+          title: 'Passkey name changed.',
+          description: 'Your passkey name has been changed.',
+          duration: 5000
+        })
+        router.refresh()
+      })
+    },
+    [applyOptimistic, router]
+  )
+
+  const onDelete = useCallback(
+    (id: string) => {
+      startTransition(async () => {
+        applyOptimistic({ type: 'delete', id })
+        const res = await authClient.passkey.deletePasskey({ id })
+        if (res?.error) {
+          toaster.error({
+            title: 'Failed to remove passkey.',
+            description: res.error.message ?? 'Unknown error',
+            duration: 5000
+          })
+          return
+        }
+        toaster.success({
+          title: 'Passkey removed.',
+          description: 'Your passkey has been removed.',
+          duration: 5000
+        })
+        router.refresh()
+      })
+    },
+    [applyOptimistic, router]
+  )
 
   return (
-    <Button
-      size="sm"
-      loading={isPending}
-      loadingText="Removing"
-      disabled={isPending}
-      onClick={() => void executeAsync({ credentialID })}
-    >
-      Remove
-    </Button>
+    <div className="flex flex-col gap-3">
+      <Button
+        width="100%"
+        onClick={() => void onAddPasskey()}
+        loading={adding}
+        loadingText="Adding Passkey"
+        disabled={adding}
+      >
+        Add Passkey
+      </Button>
+      {!optimisticPasskeys.length ? (
+        <EmptyPlaceholder className="pb-10" text="No passkey found." />
+      ) : (
+        <div className="flex flex-col mt-2">
+          {optimisticPasskeys.map((passkey) => (
+            <div
+              key={passkey.id}
+              className="py-3 flex gap-4 w-full items-center"
+            >
+              <div className="flex flex-1 min-w-[33.6%] items-center gap-3">
+                <HiShieldCheck className="w-8 h-8" />
+                <div className="flex-1 flex flex-col gap-1">
+                  <EditablePasskeyName passkey={passkey} onRename={onRename} />
+                  <Tooltip
+                    content={`Created at: ${formatDateTime(passkey.createdAt)}`}
+                  >
+                    <p className="text-xs">
+                      Added: {newDayjs(passkey.createdAt).fromNow()}
+                    </p>
+                  </Tooltip>
+                </div>
+              </div>
+
+              <Button
+                size="sm"
+                loading={isMutating}
+                loadingText="Removing"
+                disabled={isMutating}
+                onClick={() => onDelete(passkey.id)}
+              >
+                Remove
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
 export function ManagePasskeysModal({
   isOpen,
   onClose,
-  userId
-}: ModalProps & { userId?: string }) {
+  userEmail,
+  passkeysPromise
+}: ModalProps & { passkeysPromise: Promise<SafePasskeyDTO[]> }) {
   const [finishTwiceConfirmation, setFinishTwiceConfirmation] = useState(false)
-  const {
-    data: authenticators,
-    status: fetchAuthenticatorsStatus,
-    isPending: isPendingAuthenticators,
-    refetch: refetchAuthenticators
-  } = useUserAuthenticatorsQuery(userId, {
-    enabled: false
-  })
-
-  const onTwiceConfirmationSuccess = useCallback(() => {
-    setFinishTwiceConfirmation(true)
-    void refetchAuthenticators()
-  }, [refetchAuthenticators])
-
-  const [addAuthenticatorPending, setAddAuthenticatorPending] = useState(false)
-  const { executeAsync: requestAddWebAuthn } = useAction(
-    requestAddWebAuthnAction
-  )
-  const { executeAsync: verifyAddWebAuthn } = useAction(verifyAddWebAuthnAction)
-
-  const onAddAuthenticator = useCallback(async () => {
-    setAddAuthenticatorPending(true)
-    try {
-      const challengeRes = await requestAddWebAuthn()
-      if (!challengeRes?.data) {
-        toaster.error({
-          title: 'Failed to request challenge.',
-          description: challengeRes?.serverError?.message ?? 'Unknown error',
-          duration: 5000
-        })
-        return
-      }
-
-      let authResp
-      try {
-        authResp = await startRegistration(challengeRes.data)
-      } catch (e) {
-        toaster.error({
-          title: 'Failed to request authenticator.',
-          description:
-            e instanceof Error
-              ? e.name === 'NotAllowedError'
-                ? 'User cancelled or timeout'
-                : e.message
-              : 'Unknown error',
-          duration: 5000
-        })
-        return
-      }
-
-      const verifyRes = await verifyAddWebAuthn({ ctx: authResp })
-      if (!verifyRes?.data?.verified) {
-        toaster.error({
-          title: 'Failed to add passkey.',
-          description: verifyRes?.serverError?.message ?? 'Unknown error',
-          duration: 5000
-        })
-        return
-      }
-
-      toaster.success({
-        title: 'Passkey added.',
-        description: 'Your passkey has been added.',
-        duration: 5000
-      })
-      void refetchAuthenticators()
-    } finally {
-      setAddAuthenticatorPending(false)
-    }
-  }, [refetchAuthenticators, requestAddWebAuthn, verifyAddWebAuthn])
 
   return (
     <DialogRoot
@@ -243,69 +269,21 @@ export function ManagePasskeysModal({
         <DialogBody>
           {!finishTwiceConfirmation ? (
             <TwiceConfirmation
-              purpose="manage_passkeys"
-              onSuccess={onTwiceConfirmationSuccess}
+              userEmail={userEmail}
+              onSuccess={() => setFinishTwiceConfirmation(true)}
             />
           ) : (
-            <div className="flex flex-col gap-3">
-              <Button
-                width="100%"
-                onClick={onAddAuthenticator}
-                loading={addAuthenticatorPending}
-                loadingText="Adding Passkey"
-                disabled={addAuthenticatorPending}
-              >
-                Add Passkey
-              </Button>
-              {isPendingAuthenticators ? (
+            <Suspense
+              fallback={
                 <div className="flex mt-2 flex-col gap-4">
                   <BlockButtonSkeleton />
                   <BlockButtonSkeleton />
                   <BlockButtonSkeleton />
                 </div>
-              ) : fetchAuthenticatorsStatus === 'error' ? (
-                'Error'
-              ) : !authenticators || !authenticators.data?.length ? (
-                <EmptyPlaceholder className="pb-10" text="No passkey found." />
-              ) : (
-                <div className="flex flex-col mt-2">
-                  {authenticators.data.map((authenticator) => (
-                    <div
-                      key={authenticator.credentialID}
-                      className="py-3 flex gap-4 w-full items-center"
-                    >
-                      <div className="flex flex-1 min-w-[33.6%] items-center gap-3">
-                        <HiShieldCheck className="w-8 h-8" />
-                        <div className="flex-1 flex flex-col gap-1">
-                          <EditableAuthenticatorName
-                            name={authenticator.name || 'Unnamed passkey'}
-                            credentialID={authenticator.credentialID}
-                            onSuccessfulChange={() =>
-                              void refetchAuthenticators()
-                            }
-                          />
-                          <Tooltip
-                            content={`Created at: ${formatDateTime(
-                              authenticator.createdAt
-                            )}`}
-                          >
-                            <p className="text-xs">
-                              Last used:{' '}
-                              {newDayjs(authenticator.updatedAt).fromNow()}
-                            </p>
-                          </Tooltip>
-                        </div>
-                      </div>
-
-                      <DeleteButton
-                        credentialID={authenticator.credentialID}
-                        onSuccessfulDelete={() => void refetchAuthenticators()}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+              }
+            >
+              <PasskeysListContent passkeysPromise={passkeysPromise} />
+            </Suspense>
           )}
         </DialogBody>
       </DialogContent>
@@ -313,7 +291,11 @@ export function ManagePasskeysModal({
   )
 }
 
-export function ChangePasswordModal({ isOpen, onClose }: ModalProps) {
+export function ChangePasswordModal({
+  isOpen,
+  onClose,
+  userEmail
+}: ModalProps) {
   const t = useTranslations()
   const [finishTwiceConfirmation, setFinishTwiceConfirmation] = useState(false)
 
@@ -366,7 +348,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ModalProps) {
         <DialogBody pt="0">
           {!finishTwiceConfirmation ? (
             <TwiceConfirmation
-              purpose="modify_password"
+              userEmail={userEmail}
               onSuccess={() => setFinishTwiceConfirmation(true)}
             />
           ) : (

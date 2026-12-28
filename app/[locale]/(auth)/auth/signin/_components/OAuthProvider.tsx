@@ -1,14 +1,18 @@
 'use client'
 
-import { Stack } from '@chakra-ui/react'
 import { Button } from '@/components/ui/button'
-import { signIn } from 'next-auth/react'
+import { toaster } from '@/components/ui/toaster'
+import { authClient } from '@/libs/auth/client'
+import type { SupportedOAuthProvider } from '@/libs/validation/user'
+import { sanitizeCallbackUrl } from '@/utils/url'
+import { Stack } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
-import React from 'react'
+import { useSearchParams } from 'next/navigation'
+import React, { useState } from 'react'
 
 type OAuthProviderProps = {
   providers: Array<{
-    id: string
+    id: SupportedOAuthProvider
     name: string
     icon: React.ReactElement
   }>
@@ -16,6 +20,33 @@ type OAuthProviderProps = {
 
 export default function OAuthProvider(props: OAuthProviderProps) {
   const t = useTranslations()
+  const searchParams = useSearchParams()
+  const [loadingProvider, setLoadingProvider] =
+    useState<SupportedOAuthProvider | null>(null)
+
+  const handleSocialSignIn = async (providerId: SupportedOAuthProvider) => {
+    setLoadingProvider(providerId)
+    try {
+      const callbackURL = sanitizeCallbackUrl(
+        searchParams.get('callbackUrl'),
+        window.location.origin
+      )
+      const res = await authClient.signIn.social({
+        provider: providerId,
+        callbackURL
+      })
+      if (res?.error) {
+        toaster.error({
+          title: t('auth.signin.credentials.feedback.error.title'),
+          description: res.error.message ?? 'OAuth sign-in failed',
+          duration: 5000
+        })
+      }
+    } finally {
+      setLoadingProvider(null)
+    }
+  }
+
   return (
     <Stack gap={4}>
       {props.providers.map((provider) => {
@@ -25,7 +56,9 @@ export default function OAuthProvider(props: OAuthProviderProps) {
             colorScheme="gray"
             size="lg"
             rounded="xl"
-            onClick={() => signIn(provider.id)}
+            loading={loadingProvider === provider.id}
+            disabled={loadingProvider !== null}
+            onClick={() => void handleSocialSignIn(provider.id)}
           >
             {provider.icon}
             {t('auth.signin.sso', {

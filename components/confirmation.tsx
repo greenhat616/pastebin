@@ -1,39 +1,26 @@
 'use client'
 
-import {
-  confirmTwiceAction,
-  requestTwiceConfirmationTokenAction
-} from '@/actions/user'
-import { CredentialsAuthType } from '@/enums/app'
-import type { StepUpPurpose } from '@/libs/auth/step-up-types'
+import { authClient } from '@/libs/auth/client'
 import { Input } from '@chakra-ui/react'
-import { startAuthentication } from '@simplewebauthn/browser'
 import { useTranslations } from 'next-intl'
-import { useAction } from 'next-safe-action/hooks'
-import { useCallback, useReducer, useRef } from 'react'
+import { useCallback, useReducer } from 'react'
 import { HiShieldCheck } from 'react-icons/hi2'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
 import { toaster } from './ui/toaster'
 
 type State = {
-  phase:
-    | 'idle'
-    | 'requesting'
-    | 'awaiting_webauthn'
-    | 'password_fallback'
-    | 'submitting'
+  phase: 'idle' | 'authenticating' | 'password_fallback' | 'submitting_password'
   password: string
 }
 
 type Action =
-  | { type: 'start_request' }
-  | { type: 'await_webauthn' }
-  | { type: 'fallback_password' }
-  | { type: 'start_submit' }
+  | { type: 'start_passkey' }
+  | { type: 'switch_password' }
+  | { type: 'start_password' }
   | { type: 'set_password'; password: string }
-  | { type: 'reset_to_idle' }
-  | { type: 'reset_to_password' }
+  | { type: 'reset_idle' }
+  | { type: 'reset_password' }
 
 const initialState: State = {
   phase: 'idle',
@@ -42,186 +29,131 @@ const initialState: State = {
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case 'start_request':
-      return { ...state, phase: 'requesting' }
-    case 'await_webauthn':
-      return { ...state, phase: 'awaiting_webauthn' }
-    case 'fallback_password':
+    case 'start_passkey':
+      return { ...state, phase: 'authenticating' }
+    case 'switch_password':
       return { ...state, phase: 'password_fallback' }
-    case 'start_submit':
-      return { ...state, phase: 'submitting' }
+    case 'start_password':
+      return { ...state, phase: 'submitting_password' }
     case 'set_password':
       return { ...state, password: action.password }
-    case 'reset_to_idle':
+    case 'reset_idle':
       return { ...state, phase: 'idle' }
-    case 'reset_to_password':
+    case 'reset_password':
       return { ...state, phase: 'password_fallback' }
   }
 }
 
+/**
+ * In-place step-up re-authentication backed by Better Auth's native `freshAge`.
+ * Re-authenticating with a Passkey or Password issues a fresh session so
+ * `stepUpActionClient` and Better Auth sensitive endpoints succeed immediately.
+ */
 export function TwiceConfirmation({
   onSuccess,
-  purpose = 'general'
+  userEmail
 }: {
   onSuccess: () => void
-  purpose?: StepUpPurpose
+  userEmail: string
 }) {
   const t = useTranslations()
   const [state, dispatch] = useReducer(reducer, initialState)
-  const tokenRef = useRef('')
-  const seqRef = useRef(0)
 
-  const { executeAsync: requestToken } = useAction(
-    requestTwiceConfirmationTokenAction
-  )
-  const { executeAsync: confirmTwice } = useAction(confirmTwiceAction)
-
-  const requestTwiceConfirmation = useCallback(async () => {
-    const seq = ++seqRef.current
-    const token = crypto.randomUUID()
-    tokenRef.current = token
-    dispatch({ type: 'start_request' })
-
-    const requestRes = await requestToken({ token, purpose })
-    if (seq !== seqRef.current) return
-
-    if (!requestRes?.data) {
+  const onPasskeyConfirm = useCallback(async () => {
+    dispatch({ type: 'start_passkey' })
+    const res = await authClient.signIn.passkey()
+    if (res?.error) {
       toaster.create({
         title: t('actions.user.request_twice_confirmation.failed'),
-        description: requestRes?.serverError?.message ?? 'Unknown Error',
+        description: res.error.message ?? 'Passkey verification failed',
         type: 'error',
         duration: 5000
       })
-      dispatch({ type: 'reset_to_idle' })
+      dispatch({ type: 'reset_idle' })
       return
     }
-
-    if (requestRes.data.mode === 'password') {
-      dispatch({ type: 'fallback_password' })
-      return
-    }
-
-    dispatch({ type: 'await_webauthn' })
-    let authResp
-    try {
-      authResp = await startAuthentication(requestRes.data.options)
-    } catch (error) {
-      if (seq !== seqRef.current) return
-      console.error(error)
-      toaster.create({
-        title: t('actions.user.request_twice_confirmation.failed'),
-        description:
-          error instanceof Error && error.name === 'NotAllowedError'
-            ? t('actions.user.request_twice_confirmation.not_allowed_error')
-            : 'Unknown Error',
-        type: 'error',
-        duration: 5000
-      })
-      dispatch({ type: 'reset_to_idle' })
-      return
-    }
-
-    dispatch({ type: 'start_submit' })
-    const finishRes = await confirmTwice({
-      authType: CredentialsAuthType.WebAuthn,
-      token: tokenRef.current,
-      purpose,
-      ctx: authResp
-    })
-    if (seq !== seqRef.current) return
-
-    if (!finishRes?.data?.confirmed) {
-      toaster.create({
-        title: t('actions.user.request_twice_confirmation.failed'),
-        description: finishRes?.serverError?.message ?? 'Unknown Error',
-        type: 'error',
-        duration: 5000
-      })
-      dispatch({ type: 'reset_to_idle' })
-      return
-    }
-
     onSuccess()
-  }, [confirmTwice, onSuccess, purpose, requestToken, t])
+  }, [onSuccess, t])
 
   const onPasswordConfirm = useCallback(async () => {
-    const seq = ++seqRef.current
-    dispatch({ type: 'start_submit' })
-
-    const finishRes = await confirmTwice({
-      authType: CredentialsAuthType.Password,
-      token: tokenRef.current,
-      purpose,
+    if (!state.password) return
+    dispatch({ type: 'start_password' })
+    const res = await authClient.signIn.email({
+      email: userEmail,
       password: state.password
     })
-    if (seq !== seqRef.current) return
-
-    if (!finishRes?.data?.confirmed) {
+    if (res?.error) {
       toaster.create({
         title: t('actions.user.request_twice_confirmation.failed'),
         description:
-          finishRes?.serverError?.message ??
-          finishRes?.validationErrors?.formErrors?.[0] ??
-          t('actions.user.confirm_twice.invalid_password'),
+          res.error.message ?? t('actions.user.confirm_twice.invalid_password'),
         type: 'error',
         duration: 5000
       })
-      dispatch({ type: 'reset_to_password' })
+      dispatch({ type: 'reset_password' })
       return
     }
-
     onSuccess()
-  }, [confirmTwice, onSuccess, purpose, state.password, t])
+  }, [onSuccess, state.password, t, userEmail])
 
-  const isPasswordFlow =
-    state.phase === 'password_fallback' ||
-    (state.phase === 'submitting' && state.password.length > 0)
-  const isBusy =
-    state.phase === 'requesting' ||
-    state.phase === 'awaiting_webauthn' ||
-    state.phase === 'submitting'
+  const isPasswordMode =
+    state.phase === 'password_fallback' || state.phase === 'submitting_password'
 
-  if (!isPasswordFlow) {
+  if (!isPasswordMode) {
     return (
-      <div className="flex flex-col gap-8 py-5 items-center w-full justify-center">
+      <div className="flex flex-col gap-4 py-5 items-center w-full justify-center">
         <HiShieldCheck className="w-20 h-20" />
         <h1 className="text-lg font-medium">Confirm Your identity</h1>
         <Button
           width="100%"
-          loading={isBusy}
-          disabled={isBusy}
-          loadingText="Pending"
-          onClick={() => void requestTwiceConfirmation()}
+          loading={state.phase === 'authenticating'}
+          disabled={state.phase === 'authenticating'}
+          loadingText="Verifying"
+          onClick={() => void onPasskeyConfirm()}
         >
-          Start
+          Verify with Passkey
+        </Button>
+        <Button
+          width="100%"
+          variant="outline"
+          disabled={state.phase === 'authenticating'}
+          onClick={() => dispatch({ type: 'switch_password' })}
+        >
+          Use Password Instead
         </Button>
       </div>
     )
   }
 
   return (
-    <div>
-      <div className="flex flex-col gap-8 pt-5 items-center w-full justify-center">
-        <Field>
-          <Input
-            type="password"
-            placeholder="Password"
-            value={state.password}
-            onChange={(e) =>
-              dispatch({ type: 'set_password', password: e.target.value })
-            }
-          />
-        </Field>
-        <Button
-          onClick={() => void onPasswordConfirm()}
-          width="100%"
-          loading={state.phase === 'submitting'}
-          disabled={state.phase === 'submitting'}
-          loadingText="Confirming"
-        >
-          Confirm
-        </Button>
-      </div>
+    <div className="flex flex-col gap-4 pt-5 items-center w-full justify-center">
+      <Field>
+        <Input
+          type="password"
+          placeholder="Current password"
+          value={state.password}
+          onChange={(e) =>
+            dispatch({ type: 'set_password', password: e.target.value })
+          }
+        />
+      </Field>
+      <Button
+        onClick={() => void onPasswordConfirm()}
+        width="100%"
+        loading={state.phase === 'submitting_password'}
+        disabled={state.phase === 'submitting_password'}
+        loadingText="Confirming"
+      >
+        Confirm
+      </Button>
+      <Button
+        width="100%"
+        variant="ghost"
+        disabled={state.phase === 'submitting_password'}
+        onClick={() => dispatch({ type: 'reset_idle' })}
+      >
+        Use Passkey Instead
+      </Button>
     </div>
   )
 }

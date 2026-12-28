@@ -1,11 +1,11 @@
 import { Role } from '@/enums/user'
-import { auth } from '@/libs/auth'
+import { getServerSession, type AuthSession } from '@/libs/auth'
+import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import client from '@/libs/prisma/client'
-import type { Session } from 'next-auth'
-import { cookies } from 'next/headers'
-import crypto from 'node:crypto'
 import { cache } from 'react'
 import 'server-only'
+
+export const SESSION_FRESH_AGE_MS = 15 * 60 * 1000 // 15 minutes
 
 export const ACTIVE_USER_SELECT = {
   id: true,
@@ -31,14 +31,28 @@ export type ActiveUserRecord = {
   deletedAt: Date | null
 }
 
-export type ActiveUserDTO = Omit<ActiveUserRecord, 'deletedAt'>
+export type ActiveUserDTO = Omit<ActiveUserRecord, 'deletedAt'> & {
+  avatarUrl: string
+}
+
+export type HeaderSessionDTO = {
+  user: {
+    id: string
+    name: string | null
+    email: string
+    avatarUrl: string
+    role: Role
+  }
+}
 
 /**
- * Deduplicates `auth()` within a single React server request lifecycle.
+ * Deduplicates Better Auth `getSession()` within a single React server request lifecycle.
  */
-export const getCurrentSession = cache(async (): Promise<Session | null> => {
-  return auth()
-})
+export const getCurrentSession = cache(
+  async (): Promise<AuthSession | null> => {
+    return getServerSession()
+  }
+)
 
 /**
  * Fetches the current user's live DB status with an explicit non-sensitive
@@ -74,6 +88,7 @@ export const getCurrentActiveUser = cache(
       email: user.email,
       name: user.name,
       avatar: user.avatar,
+      avatarUrl: buildUserAvatarUrl(user.email, user.avatar),
       website: user.website,
       bio: user.bio,
       role: user.role,
@@ -82,27 +97,39 @@ export const getCurrentActiveUser = cache(
   }
 )
 
-const AUTH_SESSION_COOKIE_NAMES = [
-  '__Secure-authjs.session-token',
-  'authjs.session-token',
-  '__Secure-next-auth.session-token',
-  'next-auth.session-token'
-] as const
-
 /**
- * Derives a stable, opaque session identifier bound to the current Auth.js
- * session cookie for step-up JWE binding.
+ * Returns a minimal client-safe session DTO for Header rendering (no raw token/secret fields).
  */
-export async function getCurrentSessionId(userId: string): Promise<string> {
-  const cookieStore = await cookies()
-  for (const name of AUTH_SESSION_COOKIE_NAMES) {
-    const token = cookieStore.get(name)?.value
-    if (token) {
-      return crypto
-        .createHash('sha256')
-        .update(`${userId}:${token}`)
-        .digest('base64url')
+export const getHeaderSessionDTO = cache(
+  async (): Promise<HeaderSessionDTO | null> => {
+    const user = await getCurrentActiveUser()
+    if (!user) return null
+    return {
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        avatarUrl: user.avatarUrl,
+        role: user.role
+      }
     }
   }
-  return `session:${userId}`
+)
+
+/**
+ * Checks whether a Better Auth session was freshly created/re-authenticated
+ * within `SESSION_FRESH_AGE_MS` (15 minutes).
+ */
+export function isSessionFresh(
+  session: AuthSession | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  const createdAt = session?.session?.createdAt
+  if (!createdAt) return false
+  const issuedMs =
+    createdAt instanceof Date
+      ? createdAt.getTime()
+      : Date.parse(String(createdAt))
+  if (!Number.isFinite(issuedMs)) return false
+  return nowMs - issuedMs <= SESSION_FRESH_AGE_MS
 }

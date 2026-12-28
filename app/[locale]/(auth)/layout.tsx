@@ -1,4 +1,4 @@
-import { auth } from '@/libs/auth'
+import { getCurrentSession } from '@/libs/dal/auth'
 import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { redirect } from 'next/navigation'
@@ -22,7 +22,7 @@ function GoBack() {
 }
 
 export default async function AuthLayout(props: Props) {
-  const session = await auth()
+  const session = await getCurrentSession()
   if (session) {
     redirect('/')
   }

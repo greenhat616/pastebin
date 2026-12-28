@@ -1,3 +1,4 @@
+import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import client from '@/libs/prisma/client'
 import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import { cache } from 'react'
@@ -11,10 +12,11 @@ export const SAFE_PASTE_AUTHOR_SELECT = {
 } as const
 
 /**
- * Fetches a single visible paste for `/v/[cuid]` with a safe author DTO.
+ * Fetches a single visible paste for `/v/[cuid]` with a safe author DTO
+ * and server-computed `avatarUrl`.
  */
 export const getVisiblePasteById = cache(async (cuid: string) => {
-  return client.paste.findFirst({
+  const paste = await client.paste.findFirst({
     where: {
       id: cuid,
       ...visiblePasteWhere()
@@ -25,6 +27,11 @@ export const getVisiblePasteById = cache(async (cuid: string) => {
       }
     }
   })
+  if (!paste) return null
+  return {
+    ...paste,
+    authorAvatarUrl: buildUserAvatarUrl(paste.user?.email, paste.user?.avatar)
+  }
 })
 
 /**
