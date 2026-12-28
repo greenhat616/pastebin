@@ -24,6 +24,7 @@ async function HomeContent() {
       >
         <CreateSnippetForm
           nickname={session ? session.user.name || undefined : undefined}
+          isAuthenticated={Boolean(session?.user?.id)}
         />
       </IntlClientProvider>
     </div>

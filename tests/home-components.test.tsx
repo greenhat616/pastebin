@@ -26,6 +26,7 @@ const {
 
 vi.mock('@/actions/paste', () => ({
   submitPasteNormalAction: mockSubmitPasteNormalAction,
+  createGistAction: vi.fn(),
   renderPastePreviewAction: mockRenderPastePreviewAction
 }))
 

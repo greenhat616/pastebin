@@ -8,6 +8,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import 'client-only'
+import { useTranslations } from 'next-intl'
 
 type ModalProps = {
   open: boolean
@@ -25,6 +26,8 @@ export function CreateSnippetModal({
   nickname,
   onSuccess
 }: CreateSnippetModalProps) {
+  const t = useTranslations('dashboard.snippets')
+
   return (
     <DialogRoot
       onOpenChange={(e) => {
@@ -42,18 +45,20 @@ export function CreateSnippetModal({
         shadow="xl"
         maxWidth={{
           sm: '90%',
-          md: '66.6%',
-          lg: '50%'
+          md: '72%',
+          lg: '56%'
         }}
       >
         <DialogHeader>
-          <DialogTitle>Create snippet</DialogTitle>
+          <DialogTitle>{t('create_button')}</DialogTitle>
         </DialogHeader>
         <DialogCloseTrigger />
         <DialogBody>
           <CreateNormalSnippet
             variant="plain"
             defaultNickname={nickname}
+            isAuthenticated
+            enableDraftPersistence={false}
             onSuccess={onSuccess}
           />
         </DialogBody>

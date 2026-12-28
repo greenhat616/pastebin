@@ -13,7 +13,9 @@ export default function CodePreviewIntlProvider(props: Props) {
 
   return (
     <IntlClientProvider
-      messages={pick(messages, 'code-preview') as AbstractIntlMessages}
+      messages={
+        pick(messages, 'code-preview', 'components') as AbstractIntlMessages
+      }
       locale={locale}
     >
       {props.children}

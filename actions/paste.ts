@@ -3,6 +3,11 @@
 import { PasteType } from '@/enums/paste'
 import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
 import { invalidatePasteCache } from '@/libs/dal/paste'
+import {
+  computeExcerpt,
+  normalizeDescription,
+  normalizeTitle
+} from '@/libs/paste-helpers'
 import client from '@/libs/prisma/client'
 import {
   ActionError,
@@ -11,13 +16,34 @@ import {
 } from '@/libs/safe-action'
 import { codeToHTML } from '@/libs/shiki'
 import {
+  CommitPasteRevisionSchema,
   Content,
+  CreateGistFormSchema,
   CreateNormalSnippetFormSchema,
-  RenderPastePreviewSchema
+  RenderPastePreviewSchema,
+  RevertPasteRevisionSchema,
+  UpgradePasteToGistSchema
 } from '@/libs/validation/paste'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import crypto from 'node:crypto'
 import { z } from 'zod'
+
+function generateShortHash(seed: {
+  pasteId?: string
+  version: number
+  title: string
+  syntax: string
+  content: string
+}): string {
+  return crypto
+    .createHash('sha256')
+    .update(
+      `${seed.pasteId ?? 'new'}:${seed.version}:${seed.title}:${seed.syntax}:${seed.content}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`
+    )
+    .digest('hex')
+    .slice(0, 6)
+}
 
 export const renderPastePreviewAction = publicActionClient
   .metadata({ actionName: 'renderPastePreview' })
@@ -62,12 +88,18 @@ export const submitPasteNormalAction = publicActionClient
       }
     ]
 
+    const title = normalizeTitle(parsedInput.title)
+    const description = normalizeDescription(parsedInput.description)
+    const excerpt = computeExcerpt(parsedInput.content)
+
     const newPaste = await client.paste.create({
       data: {
-        title: '',
-        description: '',
+        title,
+        description,
+        excerpt,
         syntax: parsedInput.syntax,
         type: PasteType.Normal,
+        currentVersion: 1,
         content,
         poster: parsedInput.poster,
         userId,
@@ -87,6 +119,433 @@ export const submitPasteNormalAction = publicActionClient
 
     revalidatePath('/dashboard/snippets')
     return { id: newPaste.id }
+  })
+
+export const createGistAction = authActionClient
+  .metadata({ actionName: 'createGist' })
+  .inputSchema(CreateGistFormSchema)
+  .outputSchema(z.object({ id: z.string() }))
+  .action(async ({ parsedInput, ctx }) => {
+    const title = normalizeTitle(parsedInput.title)
+    const description = normalizeDescription(parsedInput.description)
+    const excerpt = computeExcerpt(parsedInput.content)
+    const poster =
+      parsedInput.poster?.trim() || ctx.user.name?.trim() || 'Anonymous'
+    const commitMessage = parsedInput.commitMessage?.trim() || 'Initial commit'
+
+    const content: Content[] = [
+      {
+        type: PasteType.Gist,
+        syntax: parsedInput.syntax,
+        filename: '',
+        content: parsedInput.content
+      }
+    ]
+
+    const expiredAt =
+      parsedInput.expiration === -1
+        ? null
+        : new Date(Date.now() + parsedInput.expiration * 1000)
+
+    const newPaste = await client.$transaction(async (tx) => {
+      const created = await tx.paste.create({
+        data: {
+          title,
+          description,
+          excerpt,
+          syntax: parsedInput.syntax,
+          type: PasteType.Gist,
+          currentVersion: 1,
+          content,
+          poster,
+          userId: ctx.user.id,
+          expiredAt
+        },
+        select: { id: true }
+      })
+
+      const shortHash = generateShortHash({
+        pasteId: created.id,
+        version: 1,
+        title,
+        syntax: parsedInput.syntax,
+        content: parsedInput.content
+      })
+
+      await tx.pasteRevision.create({
+        data: {
+          pasteId: created.id,
+          version: 1,
+          shortHash,
+          message: commitMessage,
+          title,
+          description,
+          syntax: parsedInput.syntax,
+          content,
+          authorId: ctx.user.id
+        }
+      })
+
+      return created
+    })
+
+    if (parsedInput.redirect) {
+      redirect(`/v/${newPaste.id}`)
+    }
+
+    revalidatePath('/dashboard/snippets')
+    return { id: newPaste.id }
+  })
+
+export const commitPasteRevisionAction = authActionClient
+  .metadata({ actionName: 'commitPasteRevision' })
+  .inputSchema(CommitPasteRevisionSchema)
+  .outputSchema(
+    z.object({
+      id: z.string(),
+      version: z.number().int(),
+      shortHash: z.string()
+    })
+  )
+  .action(async ({ parsedInput, ctx }) => {
+    const existing = await client.paste.findFirst({
+      where: {
+        id: parsedInput.pasteId,
+        deletedAt: null
+      },
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        description: true,
+        syntax: true,
+        content: true,
+        currentVersion: true
+      }
+    })
+
+    if (!existing || existing.userId !== ctx.user.id) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested resource was not found.'
+      })
+    }
+
+    const title = normalizeTitle(parsedInput.title)
+    const description = normalizeDescription(parsedInput.description)
+    const excerpt = computeExcerpt(parsedInput.content)
+    const nextContent: Content[] = [
+      {
+        type: PasteType.Gist,
+        syntax: parsedInput.syntax,
+        filename: '',
+        content: parsedInput.content
+      }
+    ]
+
+    const result = await client.$transaction(async (tx) => {
+      const existingRevisions = await tx.pasteRevision.findMany({
+        where: { pasteId: existing.id },
+        orderBy: { version: 'desc' },
+        take: 1,
+        select: { version: true }
+      })
+
+      let baseVersion = existing.currentVersion ?? 1
+
+      // Ensure baseline v1 snapshot exists before committing v2 when editing a Normal paste
+      if (existingRevisions.length === 0) {
+        const prevFirstContent = ((existing.content as Content[]) ?? [])[0]
+        const prevText = prevFirstContent?.content ?? ''
+        const baseHash = generateShortHash({
+          pasteId: existing.id,
+          version: 1,
+          title: existing.title ?? '',
+          syntax: existing.syntax,
+          content: prevText
+        })
+        await tx.pasteRevision.create({
+          data: {
+            pasteId: existing.id,
+            version: 1,
+            shortHash: baseHash,
+            message: 'Initial commit',
+            title: existing.title ?? '',
+            description: existing.description,
+            syntax: existing.syntax,
+            content: (existing.content ?? []) as Content[],
+            authorId: ctx.user.id
+          }
+        })
+        baseVersion = 1
+      } else {
+        baseVersion = Math.max(baseVersion, existingRevisions[0].version)
+      }
+
+      const nextVersion = baseVersion + 1
+      const shortHash = generateShortHash({
+        pasteId: existing.id,
+        version: nextVersion,
+        title,
+        syntax: parsedInput.syntax,
+        content: parsedInput.content
+      })
+      const commitMessage =
+        parsedInput.commitMessage?.trim() || `Update to v${nextVersion}`
+
+      await tx.paste.update({
+        where: { id: existing.id },
+        data: {
+          title,
+          description,
+          excerpt,
+          syntax: parsedInput.syntax,
+          type: PasteType.Gist,
+          currentVersion: nextVersion,
+          content: nextContent
+        }
+      })
+
+      await tx.pasteRevision.create({
+        data: {
+          pasteId: existing.id,
+          version: nextVersion,
+          shortHash,
+          message: commitMessage,
+          title,
+          description,
+          syntax: parsedInput.syntax,
+          content: nextContent,
+          authorId: ctx.user.id
+        }
+      })
+
+      return { id: existing.id, version: nextVersion, shortHash }
+    })
+
+    invalidatePasteCache(existing.id)
+    revalidatePath('/dashboard/snippets')
+    revalidatePath(`/v/${existing.id}`)
+    return result
+  })
+
+export const revertPasteRevisionAction = authActionClient
+  .metadata({ actionName: 'revertPasteRevision' })
+  .inputSchema(RevertPasteRevisionSchema)
+  .outputSchema(
+    z.object({
+      id: z.string(),
+      version: z.number().int(),
+      shortHash: z.string()
+    })
+  )
+  .action(async ({ parsedInput, ctx }) => {
+    const existing = await client.paste.findFirst({
+      where: {
+        id: parsedInput.pasteId,
+        deletedAt: null
+      },
+      select: {
+        id: true,
+        userId: true,
+        currentVersion: true
+      }
+    })
+
+    if (!existing || existing.userId !== ctx.user.id) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested resource was not found.'
+      })
+    }
+
+    const target = await client.pasteRevision.findFirst({
+      where: {
+        pasteId: existing.id,
+        version: parsedInput.targetVersion
+      }
+    })
+
+    if (!target) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested revision was not found.'
+      })
+    }
+
+    const targetFirst = ((target.content as Content[]) ?? [])[0]
+    const targetText = targetFirst?.content ?? ''
+    const excerpt = computeExcerpt(targetText)
+    const nextContent: Content[] = [
+      {
+        type: PasteType.Gist,
+        syntax: target.syntax,
+        filename: targetFirst?.filename ?? '',
+        content: targetText
+      }
+    ]
+
+    const result = await client.$transaction(async (tx) => {
+      const latest = await tx.pasteRevision.findFirst({
+        where: { pasteId: existing.id },
+        orderBy: { version: 'desc' },
+        select: { version: true }
+      })
+      const nextVersion =
+        Math.max(existing.currentVersion ?? 1, latest?.version ?? 1) + 1
+      const shortHash = generateShortHash({
+        pasteId: existing.id,
+        version: nextVersion,
+        title: target.title,
+        syntax: target.syntax,
+        content: targetText
+      })
+      const message = `Revert to v${target.version} (${target.shortHash})`
+
+      await tx.paste.update({
+        where: { id: existing.id },
+        data: {
+          title: target.title,
+          description: target.description,
+          excerpt,
+          syntax: target.syntax,
+          type: PasteType.Gist,
+          currentVersion: nextVersion,
+          content: nextContent
+        }
+      })
+
+      await tx.pasteRevision.create({
+        data: {
+          pasteId: existing.id,
+          version: nextVersion,
+          shortHash,
+          message,
+          title: target.title,
+          description: target.description,
+          syntax: target.syntax,
+          content: nextContent,
+          authorId: ctx.user.id
+        }
+      })
+
+      return { id: existing.id, version: nextVersion, shortHash }
+    })
+
+    invalidatePasteCache(existing.id)
+    revalidatePath('/dashboard/snippets')
+    revalidatePath(`/v/${existing.id}`)
+    return result
+  })
+
+export const upgradePasteToGistAction = authActionClient
+  .metadata({ actionName: 'upgradePasteToGist' })
+  .inputSchema(UpgradePasteToGistSchema)
+  .outputSchema(
+    z.object({
+      id: z.string(),
+      type: z.number().int(),
+      currentVersion: z.number().int()
+    })
+  )
+  .action(async ({ parsedInput, ctx }) => {
+    const existing = await client.paste.findFirst({
+      where: {
+        id: parsedInput.pasteId,
+        deletedAt: null
+      },
+      select: {
+        id: true,
+        userId: true,
+        title: true,
+        description: true,
+        syntax: true,
+        content: true,
+        currentVersion: true
+      }
+    })
+
+    if (!existing || existing.userId !== ctx.user.id) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested resource was not found.'
+      })
+    }
+
+    const title =
+      parsedInput.title !== undefined
+        ? normalizeTitle(parsedInput.title)
+        : (existing.title ?? '')
+    const description =
+      parsedInput.description !== undefined
+        ? normalizeDescription(parsedInput.description)
+        : existing.description
+    const firstContent = ((existing.content as Content[]) ?? [])[0]
+    const rawText = firstContent?.content ?? ''
+    const excerpt = computeExcerpt(rawText)
+    const updatedContent: Content[] = [
+      {
+        type: PasteType.Gist,
+        syntax: firstContent?.syntax ?? existing.syntax,
+        filename: firstContent?.filename ?? '',
+        content: rawText
+      }
+    ]
+
+    const result = await client.$transaction(async (tx) => {
+      const existingRev = await tx.pasteRevision.findFirst({
+        where: { pasteId: existing.id },
+        orderBy: { version: 'desc' },
+        select: { version: true }
+      })
+
+      const version = Math.max(
+        existing.currentVersion ?? 1,
+        existingRev?.version ?? 1
+      )
+
+      await tx.paste.update({
+        where: { id: existing.id },
+        data: {
+          type: PasteType.Gist,
+          title,
+          description,
+          excerpt,
+          currentVersion: version,
+          content: updatedContent
+        }
+      })
+
+      if (!existingRev) {
+        const shortHash = generateShortHash({
+          pasteId: existing.id,
+          version: 1,
+          title,
+          syntax: existing.syntax,
+          content: rawText
+        })
+        await tx.pasteRevision.create({
+          data: {
+            pasteId: existing.id,
+            version: 1,
+            shortHash,
+            message: 'Initial commit',
+            title,
+            description,
+            syntax: existing.syntax,
+            content: updatedContent,
+            authorId: ctx.user.id
+          }
+        })
+      }
+
+      return {
+        id: existing.id,
+        type: PasteType.Gist,
+        currentVersion: version
+      }
+    })
+
+    invalidatePasteCache(existing.id)
+    revalidatePath('/dashboard/snippets')
+    revalidatePath(`/v/${existing.id}`)
+    return result
   })
 
 export const deletePasteAction = authActionClient

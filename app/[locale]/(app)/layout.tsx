@@ -45,7 +45,7 @@ export default function AppLayout({ children }: Props) {
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
           <span>Pesto</span>
           <a
-            href="https://github.com/greenhat616/pastebin"
+            href="https://github.com/greenhat616/pesto"
             target="_blank"
             rel="noopener noreferrer"
             className="transition-colors hover:text-foreground"
