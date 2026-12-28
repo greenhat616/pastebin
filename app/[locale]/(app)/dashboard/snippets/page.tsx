@@ -4,7 +4,7 @@ import { getCurrentSession } from '@/libs/dal/auth'
 import { getUserVisibleSnippets } from '@/libs/dal/paste'
 import { pick } from 'lodash-es'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
-import { getLocale, getTimeZone } from 'next-intl/server'
+import { getLocale, getTimeZone, getTranslations } from 'next-intl/server'
 import { HiOutlineInbox } from 'react-icons/hi2'
 import Header from '../_components/header'
 import Shell from '../_components/shell'
@@ -25,14 +25,17 @@ function AddButtonIntlProvider({ children }: { children: React.ReactNode }) {
 }
 
 export default async function SnippetsPage() {
-  const locale = await getLocale()
+  const [locale, session, t] = await Promise.all([
+    getLocale(),
+    getCurrentSession(),
+    getTranslations('dashboard.snippets')
+  ])
   const timeZone = await getTimeZone({ locale })
-  const session = await getCurrentSession()
   const snippets = session ? await getUserVisibleSnippets(session.user.id) : []
 
   return (
     <Shell>
-      <Header heading="Snippets" text="View unexpired snippets you posted.">
+      <Header heading={t('heading')} text={t('subtitle')}>
         <AddButtonIntlProvider>
           <AddButton username={session?.user.name as string} />
         </AddButtonIntlProvider>
@@ -49,13 +52,13 @@ export default async function SnippetsPage() {
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl mt-10">
+        <div className="rounded-xl mt-10">
           <div className="flex items-center h-[150px] justify-center">
-            <HiOutlineInbox size={50} className="text-gray-200" />
+            <HiOutlineInbox size={50} className="text-muted-foreground/40" />
           </div>
 
-          <h2 className="text-center text-sm text-gray-400">
-            No snippets found.
+          <h2 className="text-center text-sm text-muted-foreground">
+            {t('empty')}
           </h2>
         </div>
       )}

@@ -1,0 +1,321 @@
+// @vitest-environment jsdom
+
+import { Header } from '@/app/[locale]/(app)/_components/layout/Header'
+import AsideNav from '@/app/[locale]/(app)/dashboard/_components/aside-nav'
+import AppSettings from '@/app/[locale]/(app)/dashboard/settings/_components/app-settings'
+import Profiles from '@/app/[locale]/(app)/dashboard/settings/_components/profiles'
+import AuthContent from '@/app/[locale]/(auth)/_components/layouts/content'
+import { CreateNormalSnippet } from '@/components/form'
+import { PageTransition } from '@/components/page-transition'
+import { Provider } from '@/components/ui/provider'
+import { dashboardConfig } from '@/config/dashboard'
+import enMessages from '@/messages/en.json'
+import zhMessages from '@/messages/zh-CN.json'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import React from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  mockPathname,
+  mockRouterPush,
+  mockRouterReplace,
+  mockRouterRefresh,
+  mockSignOut,
+  mockRenderPastePreviewAction
+} = vi.hoisted(() => ({
+  mockPathname: { value: '/dashboard/settings' },
+  mockRouterPush: vi.fn(),
+  mockRouterReplace: vi.fn(),
+  mockRouterRefresh: vi.fn(),
+  mockSignOut: vi.fn(async () => ({})),
+  mockRenderPastePreviewAction: vi.fn()
+}))
+
+vi.mock('@/actions/paste', () => ({
+  submitPasteNormalAction: vi.fn(),
+  renderPastePreviewAction: mockRenderPastePreviewAction
+}))
+
+vi.mock('@/actions/user', () => ({
+  modifyProfileAction: vi.fn(),
+  modifyPasswordAction: vi.fn()
+}))
+
+vi.mock('@/libs/navigation', () => ({
+  Link: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string
+    children: React.ReactNode
+    className?: string
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+  usePathname: () => mockPathname.value,
+  useRouter: () => ({
+    push: mockRouterPush,
+    replace: mockRouterReplace,
+    refresh: mockRouterRefresh
+  })
+}))
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => mockPathname.value,
+  useRouter: () => ({
+    push: mockRouterPush,
+    replace: mockRouterReplace,
+    refresh: mockRouterRefresh
+  })
+}))
+
+vi.mock('@/libs/auth/client', () => ({
+  authClient: {
+    signOut: mockSignOut,
+    linkSocial: vi.fn(async () => ({})),
+    unlinkAccount: vi.fn(async () => ({})),
+    passkey: {
+      addPasskey: vi.fn(async () => ({})),
+      updatePasskey: vi.fn(async () => ({})),
+      deletePasskey: vi.fn(async () => ({}))
+    }
+  }
+}))
+
+function renderWithProviders(
+  ui: React.ReactElement,
+  locale: 'en' | 'zh-CN' = 'en'
+) {
+  const messages = locale === 'zh-CN' ? zhMessages : enMessages
+  return render(
+    <Provider defaultTheme="dark" enableSystem={false}>
+      <NextIntlClientProvider locale={locale} messages={messages}>
+        {ui}
+      </NextIntlClientProvider>
+    </Provider>
+  )
+}
+
+describe('Dashboard UX, User Dropdown, Code Preview Header & PageTransition', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockPathname.value = '/dashboard/settings'
+    mockRenderPastePreviewAction.mockResolvedValue({
+      data: {
+        html: '<pre class="shiki"><code>export const a = 1;</code></pre>'
+      }
+    })
+  })
+
+  describe('Dashboard Sidebar (AsideNav)', () => {
+    it('renders desktop & mobile nav with teal active state and zero hardcoded bg-gray-100', () => {
+      const { container } = renderWithProviders(
+        <AsideNav items={dashboardConfig.sidebarNavItems} />,
+        'zh-CN'
+      )
+
+      // Both desktop sidebar and mobile pill nav render Settings as current page
+      const activeSettingsLinks = screen.getAllByRole('link', {
+        name: '设置',
+        hidden: true
+      })
+      expect(activeSettingsLinks.length).toBe(2)
+      for (const link of activeSettingsLinks) {
+        expect(link).toHaveAttribute('aria-current', 'page')
+      }
+
+      // Localized Chinese sidebar labels present (no Chinese/English split)
+      expect(
+        screen.getAllByRole('link', { name: '概览', hidden: true }).length
+      ).toBe(2)
+      expect(
+        screen.getAllByRole('link', { name: '片段', hidden: true }).length
+      ).toBe(2)
+      expect(
+        screen.getAllByRole('link', { name: '通知', hidden: true }).length
+      ).toBe(2)
+
+      // Regression guard: hardcoded bg-gray-100 must never reappear
+      expect(container.innerHTML).not.toContain('bg-gray-100')
+    })
+  })
+
+  describe('User Dropdown Menu', () => {
+    it('displays user identity header, dashboard navigation, and sign-out section in Chakra MenuContent', async () => {
+      renderWithProviders(
+        <Header
+          session={{
+            user: {
+              id: 'u-42',
+              name: 'a632079',
+              email: 'i@a632079.me',
+              avatarUrl: 'https://example.com/a.png',
+              role: 1
+            }
+          }}
+        />,
+        'zh-CN'
+      )
+
+      const trigger = screen.getByRole('button', { name: 'a632079' })
+      fireEvent.click(trigger)
+
+      await waitFor(() => {
+        expect(screen.getByText('i@a632079.me')).toBeInTheDocument()
+      })
+
+      expect(screen.getByText('a632079')).toBeInTheDocument()
+      expect(screen.getByRole('menuitem', { name: '概览' })).toBeInTheDocument()
+      expect(screen.getByRole('menuitem', { name: '片段' })).toBeInTheDocument()
+      expect(screen.getByRole('menuitem', { name: '设置' })).toBeInTheDocument()
+
+      const signOutItem = screen.getByRole('menuitem', { name: '退出登录' })
+      expect(signOutItem).toBeInTheDocument()
+      fireEvent.click(signOutItem)
+
+      await waitFor(() => {
+        expect(mockSignOut).toHaveBeenCalledTimes(1)
+      })
+    })
+  })
+
+  describe('Dashboard Settings Cards (Profiles & Apps)', () => {
+    it('preserves 2-column Profiles card with Gravatar identity, outline security/SSO actions, and linked badges', () => {
+      renderWithProviders(
+        <Profiles
+          user={{
+            id: 'u-1',
+            name: 'a632079',
+            email: 'i@a632079.me',
+            avatar: null,
+            avatarUrl: 'https://example.com/a.png',
+            website: 'https://a632079.me',
+            bio: 'Builder'
+          }}
+          ssos={[
+            {
+              id: 'github',
+              name: 'GitHub',
+              icon: <span data-testid="gh-icon" />,
+              connected: true,
+              linkedAccountId: 'acc-1'
+            },
+            {
+              id: 'google',
+              name: 'Google',
+              icon: <span data-testid="g-icon" />,
+              connected: false
+            }
+          ]}
+          passkeysPromise={Promise.resolve([])}
+        />,
+        'zh-CN'
+      )
+
+      expect(screen.getByText('个人资料')).toBeInTheDocument()
+      expect(screen.getByText('由 Gravatar 自动同步')).toBeInTheDocument()
+      expect(screen.getByText('1 已绑定')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /修改密码/ })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /管理 Passkeys/ })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /解绑 GitHub/ })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: /绑定 Google/ })
+      ).toBeInTheDocument()
+      expect(screen.getByText('已绑定')).toBeInTheDocument()
+      expect(screen.getByText('未绑定')).toBeInTheDocument()
+    })
+
+    it('renders Apps preferences card with language and theme selects', () => {
+      renderWithProviders(<AppSettings />, 'zh-CN')
+
+      expect(screen.getByText('界面语言')).toBeInTheDocument()
+      expect(screen.getByText('外观主题')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
+    })
+  })
+
+  describe('Code Preview Top Bar (doc#129@v4)', () => {
+    it('renders pure language name without dot/Shiki tag, shows line count, and copies with feedback', async () => {
+      const writeText = vi.fn(async () => {})
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText }
+      })
+
+      renderWithProviders(
+        <CreateNormalSnippet defaultNickname="a632079" />,
+        'zh-CN'
+      )
+
+      const comboboxes = screen.getAllByRole('combobox')
+      fireEvent.change(comboboxes[0], { target: { value: 'TypeScript' } })
+      const tsOption = await screen.findByText('TypeScript')
+      fireEvent.click(tsOption)
+
+      const textarea =
+        screen.getByPlaceholderText('在此输入您的代码、片段或文本...')
+      fireEvent.change(textarea, {
+        target: { value: 'const a = 1\nconst b = 2\nconst c = 3' }
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: '预览' }))
+
+      await waitFor(() => {
+        expect(mockRenderPastePreviewAction).toHaveBeenCalled()
+      })
+
+      const header = screen.getByTestId('snippet-preview-header')
+      const langLabel = screen.getByTestId('preview-lang-label')
+      expect(langLabel).toHaveTextContent('TypeScript')
+      expect(langLabel.querySelector('span')).toBeNull()
+      expect(header).not.toHaveTextContent(/Shiki/i)
+
+      expect(screen.getByTestId('preview-line-count')).toHaveTextContent('3 行')
+
+      const copyBtn = screen.getByTestId('preview-copy-button')
+      expect(copyBtn).toHaveTextContent('复制')
+      fireEvent.click(copyBtn)
+
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith(
+          'const a = 1\nconst b = 2\nconst c = 3'
+        )
+        expect(copyBtn).toHaveTextContent('已复制')
+        expect(screen.getByTestId('snippet-preview-card')).toHaveAttribute(
+          'data-copied',
+          'true'
+        )
+      })
+    })
+  })
+
+  describe('PageTransition & Auth Content motion', () => {
+    it('renders PageTransition and AuthContent children cleanly', () => {
+      renderWithProviders(
+        <>
+          <PageTransition>
+            <div data-testid="transition-child">Dashboard Content</div>
+          </PageTransition>
+          <AuthContent>
+            <div data-testid="auth-child">Sign In Card</div>
+          </AuthContent>
+        </>
+      )
+
+      expect(screen.getByTestId('transition-child')).toHaveTextContent(
+        'Dashboard Content'
+      )
+      expect(screen.getByTestId('auth-child')).toHaveTextContent('Sign In Card')
+    })
+  })
+})

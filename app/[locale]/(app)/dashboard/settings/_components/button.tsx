@@ -13,6 +13,8 @@ import {
 import { toaster } from '@/components/ui/toaster'
 import { authClient } from '@/libs/auth/client'
 import type { SupportedOAuthProvider } from '@/libs/validation/user'
+import { Badge, Flex } from '@chakra-ui/react'
+import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useCallback, useState, type ReactNode } from 'react'
 
@@ -27,6 +29,7 @@ export type SSO = {
 
 export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
   const router = useRouter()
+  const t = useTranslations('dashboard.settings.sso')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [pending, setPending] = useState(false)
 
@@ -39,7 +42,7 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
       })
       if (res?.error) {
         toaster.create({
-          title: 'Link account failed.',
+          title: t('link_failed'),
           description: res.error.message ?? 'Unknown error',
           type: 'error',
           duration: 5000
@@ -48,7 +51,7 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
     } finally {
       setPending(false)
     }
-  }, [sso.id])
+  }, [sso.id, t])
 
   const onUnlinkConfirmed = useCallback(async () => {
     if (!sso.linkedAccountId) return
@@ -59,7 +62,7 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
       })
       if (res?.error) {
         toaster.create({
-          title: 'Unlink account failed.',
+          title: t('unlink_failed'),
           description: res.error.message ?? 'Unknown error',
           type: 'error',
           duration: 5000
@@ -68,7 +71,7 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
       }
       setConfirmOpen(false)
       toaster.create({
-        title: 'Account unlinked.',
+        title: t('unlinked_success'),
         type: 'success',
         duration: 5000
       })
@@ -76,23 +79,57 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
     } finally {
       setPending(false)
     }
-  }, [router, sso.linkedAccountId])
+  }, [router, sso.linkedAccountId, t])
 
-  const text = `${sso.connected ? 'Unlink' : 'Link'} ${sso.name}`
+  const text = sso.connected
+    ? t('unlink_provider', { provider: sso.name })
+    : t('link_provider', { provider: sso.name })
 
   return (
     <>
       <Button
+        type="button"
+        variant="outline"
+        colorPalette="gray"
+        w="full"
+        h="10"
+        px="3.5"
+        rounded="lg"
+        justifyContent="space-between"
+        fontWeight="medium"
+        borderColor="border"
         loading={pending}
         disabled={pending}
         loadingText={text}
-        colorScheme={sso.connected ? 'blue' : 'gray'}
-        className="flex gap-3"
+        _hover={
+          sso.connected
+            ? {
+                bg: 'bg.error',
+                borderColor: 'border.error',
+                color: 'fg.error'
+              }
+            : {
+                bg: 'teal.subtle',
+                borderColor: 'teal.muted',
+                color: 'teal.fg'
+              }
+        }
         onClick={
           sso.connected ? () => setConfirmOpen(true) : () => void onLink()
         }
       >
-        {sso.icon} {text}
+        <Flex align="center" gap="2.5">
+          {sso.icon}
+          <span>{text}</span>
+        </Flex>
+        <Badge
+          variant="subtle"
+          colorPalette={sso.connected ? 'teal' : 'gray'}
+          rounded="md"
+          size="sm"
+        >
+          {sso.connected ? t('linked') : t('unlinked')}
+        </Badge>
       </Button>
 
       {sso.connected && (
@@ -103,8 +140,10 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
           }}
           motionPreset="slide-in-bottom"
         >
-          <DialogContent rounded="16px" py="5">
-            <DialogHeader>Unlink {sso.name}</DialogHeader>
+          <DialogContent rounded="xl" py="5">
+            <DialogHeader>
+              {t('unlink_dialog_title', { provider: sso.name })}
+            </DialogHeader>
             <DialogCloseTrigger>
               <CloseButton />
             </DialogCloseTrigger>

@@ -2,36 +2,94 @@
 
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { Select } from 'chakra-react-select'
+import { toaster } from '@/components/ui/toaster'
+import { usePathname, useRouter } from '@/libs/navigation'
+import { NativeSelect, SimpleGrid } from '@chakra-ui/react'
+import { useLocale, useTranslations } from 'next-intl'
+import { useTheme } from 'next-themes'
+import { useState } from 'react'
 
 export default function AppSettings() {
-  return (
-    <form>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-        <Field
-          label="Languages"
-          helperText="Manage the languages you want to use in the app."
-        >
-          <Select
-            instanceId="lang"
-            name="syntax"
-            className="cursor-text"
-          ></Select>
-        </Field>
-        <Field
-          label="Prefer Theme"
-          helperText="Automatically detect or choose a theme for the app."
-        >
-          <Select
-            instanceId="theme"
-            name="syntax"
-            className="cursor-text"
-          ></Select>
-        </Field>
-      </div>
+  const t = useTranslations('dashboard.settings.apps')
+  const locale = useLocale()
+  const router = useRouter()
+  const pathname = usePathname()
+  const { theme, setTheme } = useTheme()
 
-      <Button type="submit" colorScheme="blue" mt="4">
-        Save
+  const [selectedLocale, setSelectedLocale] = useState(locale)
+  const [selectedTheme, setSelectedTheme] = useState(theme || 'system')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setTheme(selectedTheme)
+    toaster.create({
+      title: t('saved'),
+      type: 'success',
+      duration: 3000
+    })
+    if (selectedLocale !== locale) {
+      router.replace(pathname as never, { locale: selectedLocale })
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <SimpleGrid columns={{ base: 1, md: 2 }} gap="5">
+        <Field label={t('language.label')} helperText={t('language.helper')}>
+          <NativeSelect.Root size="md" w="full">
+            <NativeSelect.Field
+              name="language"
+              value={selectedLocale}
+              onChange={(e) => setSelectedLocale(e.target.value)}
+              bg="bg.canvas"
+              borderColor="border"
+              rounded="lg"
+              _hover={{ borderColor: 'border.emphasized' }}
+              _focusVisible={{
+                borderColor: 'teal.solid',
+                boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+              }}
+            >
+              <option value="zh-CN">简体中文 (zh-CN)</option>
+              <option value="en">English (en)</option>
+            </NativeSelect.Field>
+            <NativeSelect.Indicator />
+          </NativeSelect.Root>
+        </Field>
+
+        <Field label={t('theme.label')} helperText={t('theme.helper')}>
+          <NativeSelect.Root size="md" w="full">
+            <NativeSelect.Field
+              name="theme"
+              value={selectedTheme}
+              onChange={(e) => setSelectedTheme(e.target.value)}
+              bg="bg.canvas"
+              borderColor="border"
+              rounded="lg"
+              _hover={{ borderColor: 'border.emphasized' }}
+              _focusVisible={{
+                borderColor: 'teal.solid',
+                boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+              }}
+            >
+              <option value="system">{t('theme.options.system')}</option>
+              <option value="light">{t('theme.options.light')}</option>
+              <option value="dark">{t('theme.options.dark')}</option>
+            </NativeSelect.Field>
+            <NativeSelect.Indicator />
+          </NativeSelect.Root>
+        </Field>
+      </SimpleGrid>
+
+      <Button
+        type="submit"
+        colorPalette="teal"
+        variant="solid"
+        rounded="lg"
+        px="5"
+        mt="5"
+      >
+        {t('save')}
       </Button>
     </form>
   )

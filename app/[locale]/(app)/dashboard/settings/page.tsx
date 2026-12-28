@@ -2,14 +2,18 @@ import { IntlClientProvider } from '@/components/server-provider'
 import { Card, CardBody, Grid, Heading } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
-import { getLocale, getMessages } from 'next-intl/server'
+import { getLocale, getMessages, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
 import AppSettings from './_components/app-settings'
 import ProfilesLoading from './_components/profile-loading'
 import ProfileSection from './_components/profile-section'
 
 export default async function SettingsPage() {
-  const [locale, messages] = await Promise.all([getLocale(), getMessages()])
+  const [locale, messages, t] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getTranslations('dashboard.settings')
+  ])
   return (
     <IntlClientProvider
       locale={locale}
@@ -17,6 +21,7 @@ export default async function SettingsPage() {
         pick(
           messages,
           'validation',
+          'dashboard.settings',
           'components.profile_form',
           'components.change_password_form',
           'actions.user',
@@ -24,13 +29,19 @@ export default async function SettingsPage() {
         ) as AbstractIntlMessages
       }
     >
-      <Grid gap={10}>
+      <Grid gap={6}>
         <Suspense fallback={<ProfilesLoading />}>
           <ProfileSection />
         </Suspense>
-        <Card.Root variant="outline" rounded={'16px'}>
+        <Card.Root
+          variant="outline"
+          bg="bg.panel"
+          borderColor="border"
+          rounded="xl"
+          shadow="xs"
+        >
           <Card.Header>
-            <Heading size="md">Apps</Heading>
+            <Heading size="md">{t('apps.title')}</Heading>
           </Card.Header>
           <CardBody pt="0">
             <AppSettings />

@@ -35,6 +35,94 @@
     "title": "Create & share code snippets",
     "subtitle": "Syntax highlighting across languages, live preview, and configurable expiration in one click."
   },
+  "dashboard": {
+    "nav": {
+      "overview": "Overview",
+      "snippets": "Snippets",
+      "notifications": "Notifications",
+      "settings": "Settings"
+    },
+    "overview": {
+      "heading": "Overview",
+      "welcome": "Welcome back, {name}. Today is {date}."
+    },
+    "snippets": {
+      "heading": "Snippets",
+      "subtitle": "View unexpired snippets you posted.",
+      "empty": "No snippets found."
+    },
+    "notifications": {
+      "heading": "Notifications",
+      "subtitle": "View notifications from your account.",
+      "empty": "No notifications found."
+    },
+    "settings": {
+      "heading": "Settings",
+      "subtitle": "Manage account and website settings.",
+      "profiles": {
+        "title": "Profiles",
+        "description": "Update your public profile, or manage password, passkeys, and SSO on the right.",
+        "gravatar_hint": "Synced via Gravatar",
+        "fields": {
+          "nickname": {
+            "label": "Nickname",
+            "placeholder": "Enter your nickname",
+            "helper": "This is how your name will be displayed in the account."
+          },
+          "email": {
+            "label": "Email address",
+            "helper": "We'll never share your email with anyone else."
+          },
+          "website": {
+            "label": "Website",
+            "placeholder": "https://",
+            "helper": "Your personal website, blog, or portfolio."
+          },
+          "bio": {
+            "label": "Bio",
+            "placeholder": "Bio...",
+            "helper": "Tell us a little bit about yourself."
+          }
+        },
+        "save": "Save",
+        "saving": "Saving..."
+      },
+      "security": {
+        "change_password": "Change Password",
+        "manage_passkeys": "Manage Passkeys"
+      },
+      "sso": {
+        "title": "SSO",
+        "linked_count": "{count} linked",
+        "linked": "Linked",
+        "unlinked": "Not linked",
+        "link_provider": "Link {provider}",
+        "unlink_provider": "Unlink {provider}",
+        "unlink_dialog_title": "Unlink {provider}",
+        "link_failed": "Link account failed.",
+        "unlink_failed": "Unlink account failed.",
+        "unlinked_success": "Account unlinked."
+      },
+      "apps": {
+        "title": "Apps",
+        "language": {
+          "label": "Languages",
+          "helper": "Manage the languages you want to use in the app."
+        },
+        "theme": {
+          "label": "Prefer Theme",
+          "helper": "Automatically detect or choose a theme for the app.",
+          "options": {
+            "system": "System",
+            "light": "Light",
+            "dark": "Dark"
+          }
+        },
+        "save": "Save",
+        "saved": "App preferences saved."
+      }
+    }
+  },
   "errors": {
     "unauthorized": "Authentication required",
     "account_suspended": "Your account has been suspended",
@@ -165,13 +253,18 @@
         "content": {
           "label": "Content",
           "placeholder": "Enter your code, snippet, or text here...",
-          "characters": "{count} / {max} chars"
+          "characters": "{count} / {max} chars",
+          "lines": "{count} lines",
+          "empty_preview": "Nothing to preview yet. Switch to Edit to paste code."
         },
         "hint": "Powered by Shiki syntax highlighting with live preview",
         "actions": {
           "submit": "Submit",
           "preview": "Preview",
-          "edit": "Edit"
+          "back_to_edit": "Back to Edit",
+          "edit": "Edit",
+          "copy": "Copy",
+          "copied": "Copied"
         }
       }
     }

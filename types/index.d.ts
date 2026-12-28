@@ -9,6 +9,7 @@ export type NavItem = {
 export type MainNavItem = NavItem
 
 export type SidebarNavItem = {
+  key?: 'overview' | 'snippets' | 'notifications' | 'settings'
   title: string
   disabled?: boolean
   external?: boolean

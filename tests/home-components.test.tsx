@@ -118,7 +118,7 @@ describe('Homepage & layout React components', () => {
       const posterInput = screen.getByPlaceholderText('Enter your nickname')
       expect(posterInput).toHaveValue('Alice')
 
-      expect(screen.getByText('Plain Text')).toBeInTheDocument()
+      expect(screen.getAllByText('Plain Text').length).toBeGreaterThanOrEqual(1)
       expect(screen.getByText('30 Minutes')).toBeInTheDocument()
       expect(screen.getByText('0 / 65535 chars')).toBeInTheDocument()
 
@@ -172,21 +172,23 @@ describe('Homepage & layout React components', () => {
       expect(onSuccess).toHaveBeenCalledWith('paste_test_123')
     })
 
-    it('switches to Preview mode, invokes renderPastePreviewAction with deferred content, and toggles back to Edit', async () => {
+    it('switches to Preview mode via SegmentGroup and footer button, shows clean preview bar, and toggles back to Edit', async () => {
       renderWithProviders(<CreateNormalSnippet defaultNickname="Bob" />)
 
       const contentInput = screen.getByPlaceholderText(
         'Enter your code, snippet, or text here...'
       )
-      fireEvent.change(contentInput, { target: { value: 'const x = 1;' } })
+      fireEvent.change(contentInput, {
+        target: { value: 'const x = 1;\nconst y = 2;' }
+      })
       expect(mockRenderPastePreviewAction).not.toHaveBeenCalled()
 
-      const previewButtons = screen.getAllByRole('button', { name: 'Preview' })
-      fireEvent.click(previewButtons[0])
+      // Switch to Preview via footer outline button
+      fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
 
       await waitFor(() => {
         expect(mockRenderPastePreviewAction).toHaveBeenCalledWith({
-          content: 'const x = 1;',
+          content: 'const x = 1;\nconst y = 2;',
           syntax: 'text'
         })
       })
@@ -197,8 +199,19 @@ describe('Homepage & layout React components', () => {
         )
       })
 
-      const editButtons = screen.getAllByRole('button', { name: 'Edit' })
-      fireEvent.click(editButtons[0])
+      // Preview header bar: pure language name only (no Shiki badge), right line count + copy slot
+      const previewHeader = screen.getByTestId('snippet-preview-header')
+      expect(screen.getByTestId('preview-lang-label')).toHaveTextContent(
+        'Plain Text'
+      )
+      expect(previewHeader).not.toHaveTextContent(/Shiki/i)
+      expect(screen.getByTestId('preview-line-count')).toHaveTextContent(
+        '2 lines'
+      )
+      expect(screen.getByTestId('preview-copy-button')).toBeInTheDocument()
+
+      // Switch back to Edit via footer Back to Edit button
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Edit' }))
 
       expect(screen.getByTestId('snippet-preview-card')).toHaveAttribute(
         'hidden'

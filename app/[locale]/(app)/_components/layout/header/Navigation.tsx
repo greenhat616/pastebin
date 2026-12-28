@@ -1,17 +1,16 @@
 'use client'
+
 import { Link, usePathname } from '@/libs/navigation'
-import { classNames } from '@/utils/helper'
+import { Button } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useMemo } from 'react'
-import styles from '../Header.module.css'
 
 const items = [
-  { key: 'home', href: '/', current: true },
-  { key: 'about', href: '/about', current: false },
+  { key: 'home', href: '/' },
+  { key: 'about', href: '/about' },
   {
     key: 'github',
-    href: 'https://github.com/greenhat616/pastebin',
-    current: false
+    href: 'https://github.com/greenhat616/pastebin'
   }
 ]
 
@@ -22,51 +21,64 @@ type Props = {
 }
 
 export default function Navigation(props: Props) {
-  const { platform = 'pc', onNavigate } = props
+  const { platform = 'pc', onNavigate, className } = props
   const pathname = usePathname()
   const t = useTranslations('app.nav.menu')
+
   const filteredItems = useMemo(() => {
-    return items.map((item) => {
-      return {
-        ...item,
-        current: item.href === pathname
-      }
-    })
+    return items.map((item) => ({
+      ...item,
+      current: item.href === pathname
+    }))
   }, [pathname])
+
+  const isMobile = platform === 'mobile'
 
   return (
     <>
       {filteredItems.map((item) => {
         const isExternal = item.href.startsWith('http')
-        const itemClassName = classNames(
-          item.current ? styles.active : '',
-          styles.item,
-          props.className
-        )
-        if (isExternal || platform === 'mobile') {
+        const buttonProps = {
+          asChild: true,
+          size: 'sm' as const,
+          rounded: 'lg',
+          px: '3',
+          fontWeight: item.current ? 'semibold' : 'medium',
+          variant: item.current ? ('subtle' as const) : ('ghost' as const),
+          colorPalette: item.current ? 'teal' : 'gray',
+          color: item.current ? undefined : 'fg.muted',
+          _hover: item.current ? undefined : { bg: 'bg.subtle', color: 'fg' },
+          textDecoration: 'none',
+          w: isMobile ? 'full' : undefined,
+          justifyContent: isMobile ? 'flex-start' : 'center',
+          className
+        }
+
+        if (isExternal || isMobile) {
           return (
-            <a
-              key={item.key}
-              href={item.href}
-              className={itemClassName}
-              aria-current={item.current ? 'page' : undefined}
-              target={isExternal ? '_blank' : undefined}
-              rel={isExternal ? 'noopener noreferrer' : undefined}
-              onClick={onNavigate}
-            >
-              {t(item.key)}
-            </a>
+            <Button key={item.key} {...buttonProps}>
+              <a
+                href={item.href}
+                aria-current={item.current ? 'page' : undefined}
+                target={isExternal ? '_blank' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
+                onClick={onNavigate}
+              >
+                {t(item.key)}
+              </a>
+            </Button>
           )
         }
+
         return (
-          <Link
-            key={item.key}
-            href={item.href as never}
-            className={itemClassName}
-            aria-current={item.current ? 'page' : undefined}
-          >
-            {t(item.key)}
-          </Link>
+          <Button key={item.key} {...buttonProps}>
+            <Link
+              href={item.href as never}
+              aria-current={item.current ? 'page' : undefined}
+            >
+              {t(item.key)}
+            </Link>
+          </Button>
         )
       })}
     </>
