@@ -24,6 +24,7 @@ export default async function SettingsPage() {
           'dashboard.settings',
           'components.profile_form',
           'components.change_password_form',
+          'components.twice_confirmation',
           'actions.user',
           'errors'
         ) as AbstractIntlMessages

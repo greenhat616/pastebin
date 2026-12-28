@@ -4,8 +4,14 @@ import { modifyPasswordAction } from '@/actions/user'
 import { TwiceConfirmation } from '@/components/confirmation'
 import { EmptyPlaceholder } from '@/components/status'
 import { Button } from '@/components/ui/button'
-import { CloseButton } from '@/components/ui/close-button'
-import { DialogRoot } from '@/components/ui/dialog'
+import {
+  DialogBody,
+  DialogCloseTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -14,15 +20,7 @@ import type { SafePasskeyDTO } from '@/libs/dal/user'
 import { getFieldError } from '@/libs/validation/messages'
 import { ChangePasswordSchema } from '@/libs/validation/user'
 import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
-import {
-  DialogBody,
-  DialogCloseTrigger,
-  DialogContent,
-  DialogHeader,
-  Editable,
-  Flex,
-  Input
-} from '@chakra-ui/react'
+import { Editable, Flex, Input, Text } from '@chakra-ui/react'
 import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
@@ -68,7 +66,8 @@ function EditablePasskeyName({
   passkey: SafePasskeyDTO
   onRename: (id: string, nextName: string) => void
 }) {
-  const displayName = passkey.name || 'Unnamed passkey'
+  const t = useTranslations('dashboard.settings.modals.passkeys')
+  const displayName = passkey.name || t('unnamed')
   const [nameState, setNameState] = useState(displayName)
   const [prevSynced, setPrevSynced] = useState(displayName)
 
@@ -111,6 +110,8 @@ function PasskeysListContent({
   passkeysPromise: Promise<SafePasskeyDTO[]>
 }) {
   const router = useRouter()
+  const t = useTranslations('dashboard.settings.modals.passkeys')
+  const tErrors = useTranslations('errors')
   const passkeys = use(passkeysPromise)
   const [optimisticPasskeys, applyOptimistic] = useOptimistic(
     passkeys,
@@ -125,22 +126,22 @@ function PasskeysListContent({
       const res = await authClient.passkey.addPasskey()
       if (res?.error) {
         toaster.error({
-          title: 'Failed to add passkey.',
-          description: res.error.message ?? 'Unknown error',
+          title: t('toast.add_failed'),
+          description: res.error.message ?? tErrors('operation_failed'),
           duration: 5000
         })
         return
       }
       toaster.success({
-        title: 'Passkey added.',
-        description: 'Your passkey has been added.',
+        title: t('toast.added_title'),
+        description: t('toast.added_description'),
         duration: 5000
       })
       router.refresh()
     } finally {
       setAdding(false)
     }
-  }, [router])
+  }, [router, t, tErrors])
 
   const onRename = useCallback(
     (id: string, nextName: string) => {
@@ -152,21 +153,21 @@ function PasskeysListContent({
         })
         if (res?.error) {
           toaster.error({
-            title: 'Failed to change passkey name.',
-            description: res.error.message ?? 'Unknown error',
+            title: t('toast.rename_failed'),
+            description: res.error.message ?? tErrors('operation_failed'),
             duration: 5000
           })
           return
         }
         toaster.success({
-          title: 'Passkey name changed.',
-          description: 'Your passkey name has been changed.',
+          title: t('toast.renamed_title'),
+          description: t('toast.renamed_description'),
           duration: 5000
         })
         router.refresh()
       })
     },
-    [applyOptimistic, router]
+    [applyOptimistic, router, t, tErrors]
   )
 
   const onDelete = useCallback(
@@ -176,21 +177,21 @@ function PasskeysListContent({
         const res = await authClient.passkey.deletePasskey({ id })
         if (res?.error) {
           toaster.error({
-            title: 'Failed to remove passkey.',
-            description: res.error.message ?? 'Unknown error',
+            title: t('toast.remove_failed'),
+            description: res.error.message ?? tErrors('operation_failed'),
             duration: 5000
           })
           return
         }
         toaster.success({
-          title: 'Passkey removed.',
-          description: 'Your passkey has been removed.',
+          title: t('toast.removed_title'),
+          description: t('toast.removed_description'),
           duration: 5000
         })
         router.refresh()
       })
     },
-    [applyOptimistic, router]
+    [applyOptimistic, router, t, tErrors]
   )
 
   return (
@@ -202,13 +203,13 @@ function PasskeysListContent({
         rounded="lg"
         onClick={() => void onAddPasskey()}
         loading={adding}
-        loadingText="Adding Passkey"
+        loadingText={t('adding')}
         disabled={adding}
       >
-        Add Passkey
+        {t('add')}
       </Button>
       {!optimisticPasskeys.length ? (
-        <EmptyPlaceholder className="pb-10" text="No passkey found." />
+        <EmptyPlaceholder className="pb-10" text={t('empty')} />
       ) : (
         <div className="flex flex-col mt-2">
           {optimisticPasskeys.map((passkey) => (
@@ -217,15 +218,29 @@ function PasskeysListContent({
               className="py-3 flex gap-4 w-full items-center"
             >
               <div className="flex flex-1 min-w-[33.6%] items-center gap-3">
-                <HiShieldCheck className="w-8 h-8" />
+                <Flex
+                  align="center"
+                  justify="center"
+                  boxSize="9"
+                  rounded="full"
+                  bg="teal.subtle"
+                  color="teal.fg"
+                  flexShrink={0}
+                >
+                  <HiShieldCheck className="w-5 h-5" aria-hidden="true" />
+                </Flex>
                 <div className="flex-1 flex flex-col gap-1">
                   <EditablePasskeyName passkey={passkey} onRename={onRename} />
                   <Tooltip
-                    content={`Created at: ${formatDateTime(passkey.createdAt)}`}
+                    content={t('created_at', {
+                      time: formatDateTime(passkey.createdAt)
+                    })}
                   >
-                    <p className="text-xs">
-                      Added: {formatRelativeTime(passkey.createdAt)}
-                    </p>
+                    <Text fontSize="xs" color="fg.muted">
+                      {t('added_at', {
+                        time: formatRelativeTime(passkey.createdAt)
+                      })}
+                    </Text>
                   </Tooltip>
                 </div>
               </div>
@@ -236,11 +251,11 @@ function PasskeysListContent({
                 colorPalette="red"
                 rounded="lg"
                 loading={isMutating}
-                loadingText="Removing"
+                loadingText={t('removing')}
                 disabled={isMutating}
                 onClick={() => onDelete(passkey.id)}
               >
-                Remove
+                {t('remove')}
               </Button>
             </div>
           ))}
@@ -256,6 +271,7 @@ export function ManagePasskeysModal({
   userEmail,
   passkeysPromise
 }: ModalProps & { passkeysPromise: Promise<SafePasskeyDTO[]> }) {
+  const t = useTranslations('dashboard.settings.modals.passkeys')
   const [finishTwiceConfirmation, setFinishTwiceConfirmation] = useState(false)
 
   return (
@@ -264,13 +280,20 @@ export function ManagePasskeysModal({
         if (!e.open) onClose()
       }}
       open={isOpen}
+      placement="center"
       motionPreset="slide-in-bottom"
     >
-      <DialogContent rounded="16px" py="5">
-        <DialogHeader>Manage Passkeys</DialogHeader>
-        <DialogCloseTrigger>
-          <CloseButton />
-        </DialogCloseTrigger>
+      <DialogContent
+        bg="bg.panel"
+        borderWidth="1px"
+        borderColor="border"
+        rounded="xl"
+        shadow="xl"
+      >
+        <DialogHeader>
+          <DialogTitle>{t('title')}</DialogTitle>
+        </DialogHeader>
+        <DialogCloseTrigger />
         <DialogBody>
           {!finishTwiceConfirmation ? (
             <TwiceConfirmation
@@ -302,21 +325,22 @@ export function ChangePasswordModal({
   userEmail
 }: ModalProps) {
   const t = useTranslations()
+  const tModal = useTranslations('dashboard.settings.modals.change_password')
   const [finishTwiceConfirmation, setFinishTwiceConfirmation] = useState(false)
 
   const { executeAsync, isPending, result } = useAction(modifyPasswordAction, {
     onSuccess() {
       toaster.success({
-        title: 'Password changed.',
-        description: 'Your password has been changed.',
+        title: tModal('toast.success_title'),
+        description: tModal('toast.success_description'),
         duration: 5000
       })
       onClose()
     },
     onError({ error }) {
       toaster.error({
-        title: 'Failed to change password.',
-        description: error.serverError?.message ?? 'Unknown error',
+        title: tModal('toast.failed_title'),
+        description: error.serverError?.message ?? t('errors.operation_failed'),
         duration: 5000
       })
     }
@@ -343,13 +367,20 @@ export function ChangePasswordModal({
         if (!e.open) onClose()
       }}
       open={isOpen}
+      placement="center"
       motionPreset="slide-in-bottom"
     >
-      <DialogContent rounded="16px" py="5">
-        <DialogHeader>Change Password</DialogHeader>
-        <DialogCloseTrigger>
-          <CloseButton />
-        </DialogCloseTrigger>
+      <DialogContent
+        bg="bg.panel"
+        borderWidth="1px"
+        borderColor="border"
+        rounded="xl"
+        shadow="xl"
+      >
+        <DialogHeader>
+          <DialogTitle>{tModal('title')}</DialogTitle>
+        </DialogHeader>
+        <DialogCloseTrigger />
         <DialogBody pt="0">
           {!finishTwiceConfirmation ? (
             <TwiceConfirmation
@@ -375,12 +406,12 @@ export function ChangePasswordModal({
                   return (
                     <Field
                       invalid={!!errorText}
-                      label="New password"
+                      label={tModal('new_password_label')}
                       errorText={errorText}
                     >
                       <Input
                         type="password"
-                        placeholder="New password"
+                        placeholder={tModal('new_password_placeholder')}
                         name={field.name}
                         value={field.state.value}
                         onBlur={field.handleBlur}
@@ -401,12 +432,12 @@ export function ChangePasswordModal({
                   return (
                     <Field
                       invalid={!!errorText}
-                      label="Confirm password"
+                      label={tModal('confirm_password_label')}
                       errorText={errorText}
                     >
                       <Input
                         type="password"
-                        placeholder="Confirm new password"
+                        placeholder={tModal('confirm_password_placeholder')}
                         name={field.name}
                         value={field.state.value}
                         onBlur={field.handleBlur}
@@ -428,10 +459,10 @@ export function ChangePasswordModal({
                       rounded="lg"
                       type="submit"
                       loading={loading}
-                      loadingText="Applying"
+                      loadingText={tModal('applying')}
                       disabled={loading}
                     >
-                      Apply
+                      {tModal('apply')}
                     </Button>
                   )
                 }}

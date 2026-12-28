@@ -2,13 +2,13 @@
 
 import { TwiceConfirmation } from '@/components/confirmation'
 import { Button } from '@/components/ui/button'
-import { CloseButton } from '@/components/ui/close-button'
 import {
   DialogBody,
   DialogCloseTrigger,
   DialogContent,
   DialogHeader,
-  DialogRoot
+  DialogRoot,
+  DialogTitle
 } from '@/components/ui/dialog'
 import { toaster } from '@/components/ui/toaster'
 import { authClient } from '@/libs/auth/client'
@@ -138,15 +138,22 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
           onOpenChange={(e) => {
             if (!e.open) setConfirmOpen(false)
           }}
+          placement="center"
           motionPreset="slide-in-bottom"
         >
-          <DialogContent rounded="xl" py="5">
+          <DialogContent
+            bg="bg.panel"
+            borderWidth="1px"
+            borderColor="border"
+            rounded="xl"
+            shadow="xl"
+          >
             <DialogHeader>
-              {t('unlink_dialog_title', { provider: sso.name })}
+              <DialogTitle>
+                {t('unlink_dialog_title', { provider: sso.name })}
+              </DialogTitle>
             </DialogHeader>
-            <DialogCloseTrigger>
-              <CloseButton />
-            </DialogCloseTrigger>
+            <DialogCloseTrigger />
             <DialogBody>
               <TwiceConfirmation
                 userEmail={userEmail}

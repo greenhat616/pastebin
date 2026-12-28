@@ -91,6 +91,44 @@
         "change_password": "修改密码",
         "manage_passkeys": "管理 Passkeys"
       },
+      "modals": {
+        "passkeys": {
+          "title": "管理 Passkeys",
+          "unnamed": "未命名 Passkey",
+          "add": "添加 Passkey",
+          "adding": "添加中...",
+          "empty": "暂未添加任何 Passkey。",
+          "created_at": "创建于：{time}",
+          "added_at": "添加于：{time}",
+          "remove": "移除",
+          "removing": "移除中...",
+          "toast": {
+            "add_failed": "添加 Passkey 失败。",
+            "added_title": "Passkey 已添加。",
+            "added_description": "您的 Passkey 已成功添加。",
+            "rename_failed": "修改 Passkey 名称失败。",
+            "renamed_title": "Passkey 名称已更新。",
+            "renamed_description": "您的 Passkey 名称已修改。",
+            "remove_failed": "移除 Passkey 失败。",
+            "removed_title": "Passkey 已移除。",
+            "removed_description": "您的 Passkey 已成功移除。"
+          }
+        },
+        "change_password": {
+          "title": "修改密码",
+          "new_password_label": "新密码",
+          "new_password_placeholder": "输入新密码",
+          "confirm_password_label": "确认新密码",
+          "confirm_password_placeholder": "再次输入新密码",
+          "apply": "保存修改",
+          "applying": "保存中...",
+          "toast": {
+            "success_title": "密码已修改。",
+            "success_description": "您的账号密码已成功更新。",
+            "failed_title": "修改密码失败。"
+          }
+        }
+      },
       "sso": {
         "title": "SSO",
         "linked_count": "{count} 已绑定",
@@ -175,6 +213,18 @@
     }
   },
   "components": {
+    "twice_confirmation": {
+      "title": "验证您的身份",
+      "description": "继续此敏感操作前，请先验证您的身份。",
+      "verify_with_passkey": "使用 Passkey 验证",
+      "verifying": "验证中...",
+      "use_password_instead": "改用密码验证",
+      "current_password": "当前密码",
+      "confirm": "确认",
+      "confirming": "确认中...",
+      "use_passkey_instead": "改用 Passkey 验证",
+      "passkey_failed": "Passkey 验证失败"
+    },
     "profile_form": {
       "feedback": {
         "validation_failed": "请检查您的个人资料输入",

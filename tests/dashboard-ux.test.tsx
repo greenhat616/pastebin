@@ -5,14 +5,18 @@ import AsideNav from '@/app/[locale]/(app)/dashboard/_components/aside-nav'
 import AppSettings from '@/app/[locale]/(app)/dashboard/settings/_components/app-settings'
 import Profiles from '@/app/[locale]/(app)/dashboard/settings/_components/profiles'
 import AuthContent from '@/app/[locale]/(auth)/_components/layouts/content'
+import { TwiceConfirmation } from '@/components/confirmation'
 import { CreateNormalSnippet } from '@/components/form'
 import { PageTransition } from '@/components/page-transition'
 import { Provider } from '@/components/ui/provider'
 import { dashboardConfig } from '@/config/dashboard'
 import enMessages from '@/messages/en.json'
 import zhMessages from '@/messages/zh-CN.json'
+import { Grid } from '@chakra-ui/react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
+import fs from 'node:fs'
+import path from 'node:path'
 import React from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -76,6 +80,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/libs/auth/client', () => ({
   authClient: {
     signOut: mockSignOut,
+    signIn: {
+      passkey: vi.fn(async () => ({ data: {} })),
+      email: vi.fn(async () => ({ data: {} }))
+    },
     linkSocial: vi.fn(async () => ({})),
     unlinkAccount: vi.fn(async () => ({})),
     passkey: {
@@ -316,6 +324,184 @@ describe('Dashboard UX, User Dropdown, Code Preview Header & PageTransition', ()
         'Dashboard Content'
       )
       expect(screen.getByTestId('auth-child')).toHaveTextContent('Sign In Card')
+    })
+  })
+
+  describe('Settings Dialogs Overlay, Portal Isolation & TwiceConfirmation i18n', () => {
+    const sampleUser = {
+      id: 'u-1',
+      name: 'a632079',
+      email: 'i@a632079.me',
+      avatar: null,
+      avatarUrl: 'https://example.com/a.png',
+      website: 'https://a632079.me',
+      bio: 'Builder'
+    }
+
+    const sampleSsos = [
+      {
+        id: 'github' as const,
+        name: 'GitHub',
+        icon: <span data-testid="gh-icon" />,
+        connected: true,
+        linkedAccountId: 'acc-1'
+      }
+    ]
+
+    it('mounts ManagePasskeysModal, ChangePasswordModal, and SSO unlink dialog via Portal outside Grid with backdrop and no nested close buttons', async () => {
+      renderWithProviders(
+        <Grid data-testid="settings-grid" gap={6}>
+          <Profiles
+            user={sampleUser}
+            ssos={sampleSsos}
+            passkeysPromise={Promise.resolve([])}
+          />
+        </Grid>,
+        'zh-CN'
+      )
+
+      const settingsGrid = screen.getByTestId('settings-grid')
+      expect(settingsGrid.children).toHaveLength(1)
+
+      // 1. Open ManagePasskeysModal
+      fireEvent.click(screen.getByRole('button', { name: /管理 Passkeys/ }))
+
+      const passkeyDialog = await screen.findByRole('dialog', {
+        name: '管理 Passkeys'
+      })
+      expect(document.body.contains(passkeyDialog)).toBe(true)
+      expect(settingsGrid.contains(passkeyDialog)).toBe(false)
+      expect(settingsGrid.children).toHaveLength(1)
+      const backdrop = document.body.querySelector(
+        '[data-scope="dialog"][data-part="backdrop"]'
+      )
+      const positioner = document.body.querySelector(
+        '[data-scope="dialog"][data-part="positioner"]'
+      )
+      expect(backdrop).toBeInTheDocument()
+      expect(positioner).toBeInTheDocument()
+      expect(window.getComputedStyle(backdrop!).position).toBe('fixed')
+      expect(window.getComputedStyle(positioner!).position).toBe('fixed')
+      expect(passkeyDialog.querySelector('button button')).toBeNull()
+
+      // Close ManagePasskeysModal
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('dialog', { name: '管理 Passkeys' })
+        ).not.toBeInTheDocument()
+      })
+
+      // 2. Open ChangePasswordModal
+      fireEvent.click(screen.getByRole('button', { name: /修改密码/ }))
+
+      const passwordDialog = await screen.findByRole('dialog', {
+        name: '修改密码'
+      })
+      expect(document.body.contains(passwordDialog)).toBe(true)
+      expect(settingsGrid.contains(passwordDialog)).toBe(false)
+      expect(settingsGrid.children).toHaveLength(1)
+      expect(passwordDialog.querySelector('button button')).toBeNull()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('dialog', { name: '修改密码' })
+        ).not.toBeInTheDocument()
+      })
+
+      // 3. Open SSO unlink dialog
+      fireEvent.click(screen.getByRole('button', { name: /解绑 GitHub/ }))
+
+      const ssoDialog = await screen.findByRole('dialog', {
+        name: '解绑 GitHub'
+      })
+      expect(document.body.contains(ssoDialog)).toBe(true)
+      expect(settingsGrid.contains(ssoDialog)).toBe(false)
+      expect(settingsGrid.children).toHaveLength(1)
+      expect(ssoDialog.querySelector('button button')).toBeNull()
+    })
+
+    it('renders TwiceConfirmation with teal primary buttons and localized zh-CN & en copy', () => {
+      const onSuccess = vi.fn()
+      const { unmount } = renderWithProviders(
+        <TwiceConfirmation userEmail="i@a632079.me" onSuccess={onSuccess} />,
+        'zh-CN'
+      )
+
+      expect(screen.getByText('验证您的身份')).toBeInTheDocument()
+      expect(
+        screen.queryByText('Confirm Your identity')
+      ).not.toBeInTheDocument()
+
+      const expectTealSolid = (el: HTMLElement) => {
+        const styles = window.getComputedStyle(el)
+        const paletteSolid = styles
+          .getPropertyValue('--chakra-colors-color-palette-solid')
+          .trim()
+        const tealSolid = styles
+          .getPropertyValue('--chakra-colors-teal-solid')
+          .trim()
+        expect(paletteSolid).toBeTruthy()
+        expect(paletteSolid).toBe(tealSolid)
+      }
+
+      const passkeyBtnZh = screen.getByRole('button', {
+        name: '使用 Passkey 验证'
+      })
+      expectTealSolid(passkeyBtnZh)
+
+      fireEvent.click(screen.getByRole('button', { name: '改用密码验证' }))
+      expect(screen.getByPlaceholderText('当前密码')).toBeInTheDocument()
+      const confirmBtnZh = screen.getByRole('button', { name: '确认' })
+      expectTealSolid(confirmBtnZh)
+      expect(
+        screen.getByRole('button', { name: '改用 Passkey 验证' })
+      ).toBeInTheDocument()
+
+      unmount()
+
+      renderWithProviders(
+        <TwiceConfirmation userEmail="i@a632079.me" onSuccess={onSuccess} />,
+        'en'
+      )
+      expect(screen.getByText('Confirm your identity')).toBeInTheDocument()
+      const passkeyBtnEn = screen.getByRole('button', {
+        name: 'Verify with Passkey'
+      })
+      expectTealSolid(passkeyBtnEn)
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use Password Instead' })
+      )
+      expect(
+        screen.getByPlaceholderText('Current password')
+      ).toBeInTheDocument()
+      const confirmBtnEn = screen.getByRole('button', { name: 'Confirm' })
+      expectTealSolid(confirmBtnEn)
+      expect(
+        screen.getByRole('button', { name: 'Use Passkey Instead' })
+      ).toBeInTheDocument()
+    })
+
+    it('ensures all app dialogs import DialogContent from @/components/ui/dialog and avoid nested CloseButton', () => {
+      const repoRoot = process.cwd()
+      const modalFiles = [
+        'app/[locale]/(app)/dashboard/settings/_components/modal.tsx',
+        'app/[locale]/(app)/dashboard/settings/_components/button.tsx',
+        'app/[locale]/(app)/dashboard/snippets/_components/modal.tsx'
+      ]
+
+      for (const relPath of modalFiles) {
+        const src = fs.readFileSync(path.join(repoRoot, relPath), 'utf8')
+        expect(src).toMatch(
+          /import\s+\{[^}]*DialogContent[^}]*\}\s+from\s+['"]@\/components\/ui\/dialog['"]/
+        )
+        expect(src).not.toMatch(
+          /import\s+\{[^}]*DialogContent[^}]*\}\s+from\s+['"]@chakra-ui\/react['"]/
+        )
+        expect(src).not.toMatch(/<DialogCloseTrigger[^>]*>\s*<CloseButton/)
+      }
     })
   })
 })

@@ -91,6 +91,44 @@
         "change_password": "Change Password",
         "manage_passkeys": "Manage Passkeys"
       },
+      "modals": {
+        "passkeys": {
+          "title": "Manage Passkeys",
+          "unnamed": "Unnamed passkey",
+          "add": "Add Passkey",
+          "adding": "Adding Passkey...",
+          "empty": "No passkey found.",
+          "created_at": "Created at: {time}",
+          "added_at": "Added: {time}",
+          "remove": "Remove",
+          "removing": "Removing...",
+          "toast": {
+            "add_failed": "Failed to add passkey.",
+            "added_title": "Passkey added.",
+            "added_description": "Your passkey has been added.",
+            "rename_failed": "Failed to change passkey name.",
+            "renamed_title": "Passkey name changed.",
+            "renamed_description": "Your passkey name has been changed.",
+            "remove_failed": "Failed to remove passkey.",
+            "removed_title": "Passkey removed.",
+            "removed_description": "Your passkey has been removed."
+          }
+        },
+        "change_password": {
+          "title": "Change Password",
+          "new_password_label": "New password",
+          "new_password_placeholder": "New password",
+          "confirm_password_label": "Confirm password",
+          "confirm_password_placeholder": "Confirm new password",
+          "apply": "Apply",
+          "applying": "Applying...",
+          "toast": {
+            "success_title": "Password changed.",
+            "success_description": "Your password has been changed.",
+            "failed_title": "Failed to change password."
+          }
+        }
+      },
       "sso": {
         "title": "SSO",
         "linked_count": "{count} linked",
@@ -175,6 +213,18 @@
     }
   },
   "components": {
+    "twice_confirmation": {
+      "title": "Confirm your identity",
+      "description": "Please verify your identity before continuing.",
+      "verify_with_passkey": "Verify with Passkey",
+      "verifying": "Verifying...",
+      "use_password_instead": "Use Password Instead",
+      "current_password": "Current password",
+      "confirm": "Confirm",
+      "confirming": "Confirming...",
+      "use_passkey_instead": "Use Passkey Instead",
+      "passkey_failed": "Passkey verification failed"
+    },
     "profile_form": {
       "feedback": {
         "validation_failed": "Please check your profile details",
