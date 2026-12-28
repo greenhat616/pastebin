@@ -100,7 +100,6 @@ vi.mock(
 import SnippetsPage from '@/app/[locale]/(app)/dashboard/snippets/page'
 import ViewPage from '@/app/[locale]/(app)/v/[cuid]/page'
 import { GET as getRawPaste } from '@/app/[locale]/(app)/v/[cuid]/raw/route'
-import { useToastFeedback } from '@/hooks/toast'
 
 const FIXED_NOW = new Date('2026-12-28T12:00:00.000Z')
 
@@ -387,59 +386,20 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
   })
 
   describe('UI bug fixes regression checks', () => {
-    it('useToastFeedback fires only an error toast (never double-firing success) on sync throw', () => {
-      const handler = useToastFeedback({
-        fn: () => {
-          throw new Error('clipboard denied')
-        },
-        messages: {
-          success: { title: 'Copied', description: 'OK' },
-          error: (e) => ({ title: 'Failed', description: e.message })
-        }
-      })
-
-      handler(new Event('click'))
-      expect(mockToasterCreate).toHaveBeenCalledTimes(1)
-      expect(mockToasterCreate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Failed',
-          description: 'clipboard denied',
-          type: 'error'
-        })
+    it('removes legacy hooks/toast.ts and handles clipboard toasts cleanly in CodePreview', () => {
+      const repoRoot = process.cwd()
+      expect(fs.existsSync(path.join(repoRoot, 'hooks/toast.ts'))).toBe(false)
+      const codePreviewSrc = fs.readFileSync(
+        path.join(
+          repoRoot,
+          'app/[locale]/(app)/v/[cuid]/_components/CodePreview.tsx'
+        ),
+        'utf8'
       )
-    })
-
-    it('useToastFeedback fires success once on sync return and async resolve, error once on async reject', async () => {
-      const syncOk = useToastFeedback({
-        fn: () => undefined,
-        messages: {
-          success: { title: 'Sync OK', description: 'done' }
-        }
-      })
-      syncOk(new Event('click'))
-      expect(mockToasterCreate).toHaveBeenCalledTimes(1)
-      expect(mockToasterCreate).toHaveBeenLastCalledWith(
-        expect.objectContaining({ title: 'Sync OK', type: 'success' })
-      )
-
-      const asyncFail = useToastFeedback({
-        fn: () => Promise.reject(new Error('async boom')),
-        messages: {
-          success: { title: 'OK', description: 'ok' },
-          error: (e) => ({ title: 'Async Err', description: e.message })
-        }
-      })
-      asyncFail(new Event('click'))
-      await Promise.resolve()
-      await Promise.resolve()
-      expect(mockToasterCreate).toHaveBeenCalledTimes(2)
-      expect(mockToasterCreate).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          title: 'Async Err',
-          description: 'async boom',
-          type: 'error'
-        })
-      )
+      expect(codePreviewSrc).not.toContain('useToastFeedback')
+      expect(codePreviewSrc).toContain('navigator.clipboard.writeText')
+      expect(codePreviewSrc).toContain("type: 'success'")
+      expect(codePreviewSrc).toContain("type: 'error'")
     })
 
     it('removes unused fs import from snippets button and fixes Header platform & Chakra v3 modal handlers', () => {

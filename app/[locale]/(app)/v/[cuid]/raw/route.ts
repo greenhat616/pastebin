@@ -1,6 +1,5 @@
 import { PasteType } from '@/enums/paste'
-import client from '@/libs/prisma/client'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import { getVisibleRawPasteById } from '@/libs/dal/paste'
 import type { Content } from '@/libs/validation/paste'
 import { NextRequest } from 'next/server'
 
@@ -10,12 +9,7 @@ export async function GET(
 ) {
   const { cuid } = await params
   if (!cuid) return new Response('Not Found', { status: 404 })
-  const result = await client.paste.findFirst({
-    where: {
-      id: cuid,
-      ...visiblePasteWhere()
-    }
-  })
+  const result = await getVisibleRawPasteById(cuid)
   if (!result) return new Response('Not Found', { status: 404 })
   switch (result.type) {
     case PasteType.Gist: {

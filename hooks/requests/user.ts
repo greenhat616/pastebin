@@ -1,4 +1,5 @@
 import type { APIAuthenticatorResponse } from '@/app/api/user/authenticators/route'
+import { toaster } from '@/components/ui/toaster'
 import { ResponseCode } from '@/enums/response'
 import { ofetchClient as $fetch } from '@/libs/requests'
 import { R } from '@/utils/response'
@@ -7,13 +8,17 @@ import {
   UseQueryResult,
   useQuery
 } from '@tanstack/react-query'
-import { toaster } from '@/components/ui/toaster'
+
+export function getUserAuthenticatorsQueryKey(userId?: string) {
+  return ['user-authenticators', userId ?? 'anonymous'] as const
+}
 
 export function useUserAuthenticatorsQuery(
+  userId?: string,
   options?: Partial<Omit<UseQueryOptions, 'queryKey' | 'queryFn'>>
 ): UseQueryResult<R<Array<APIAuthenticatorResponse>>, Error> {
   return useQuery({
-    queryKey: ['user-authenticators'],
+    queryKey: getUserAuthenticatorsQueryKey(userId),
     queryFn: (): Promise<R<Array<APIAuthenticatorResponse>>> =>
       $fetch<R<Array<APIAuthenticatorResponse>>>('/api/user/authenticators', {
         credentials: 'include',

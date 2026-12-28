@@ -1,7 +1,28 @@
-import { hash, verify } from '@node-rs/argon2'
-import { type User } from '@/generated/prisma/client'
-
+import { type Prisma, type User } from '@/generated/prisma/client'
 import prisma from '@/libs/prisma/client'
+import { hash, verify } from '@node-rs/argon2'
+
+export type UserExtraFields = {
+  hasPassword?: boolean
+  passwordGenerated?: boolean
+  avatar?: Record<string, string | null | undefined>
+  [key: string]: unknown
+}
+
+export function parseUserExtraFields(
+  raw: Prisma.JsonValue | null | undefined
+): UserExtraFields {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return { ...(raw as Record<string, unknown>) }
+  }
+  return {}
+}
+
+export function hasUserSetPassword(
+  raw: Prisma.JsonValue | null | undefined
+): boolean {
+  return parseUserExtraFields(raw).hasPassword === true
+}
 
 /**
  * verify Plain Password
@@ -65,15 +86,14 @@ export async function loginByEmail(
 export async function createUser(
   email: string,
   password: string,
-  others: Partial<User> = {}
+  others: Omit<Partial<Prisma.UserCreateInput>, 'email' | 'password'> = {}
 ): Promise<User> {
   const hashedPassword = await hashPassword(password)
   return prisma.user.create({
     data: {
       email,
       password: hashedPassword,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      extraFields: {} as any,
+      extraFields: {} as Prisma.InputJsonObject,
       ...others
     }
   })

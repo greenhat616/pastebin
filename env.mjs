@@ -3,6 +3,14 @@ import { z } from 'zod'
 
 export const env = createEnv({
   /*
+   * Shared environment variables available on both client and server.
+   */
+  shared: {
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development')
+  },
+  /*
    * Serverside Environment variables, not available on the client.
    * Will throw if you access these variables on the client.
    */
@@ -12,6 +20,7 @@ export const env = createEnv({
       .default('postgresql'),
     PG_URL: z.url().optional(),
     PG_DIRECT_URL: z.url().optional(),
+    PG_POOL_MAX: z.coerce.number().int().positive().default(10),
     CRON_TASK_TOKEN: z.string().optional(),
     NEXTAUTH_URL: z.url().optional(),
     NEXTAUTH_SECRET: z.string().min(1),
@@ -39,8 +48,11 @@ export const env = createEnv({
    * 💡 You'll get type errors if not all variables from `server` & `client` are included here.
    */
   runtimeEnv: {
+    NODE_ENV: process.env.NODE_ENV,
+    DB_ADAPTER: process.env.DB_ADAPTER,
     PG_URL: process.env.PG_URL,
     PG_DIRECT_URL: process.env.PG_DIRECT_URL,
+    PG_POOL_MAX: process.env.PG_POOL_MAX,
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
     NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
     AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID,
@@ -53,5 +65,7 @@ export const env = createEnv({
     CRON_TASK_TOKEN:
       process.env.CRON_SECRET || // This is provided by Vercel
       process.env.CRON_TASK_TOKEN // This is provided by us, to customize the token
-  }
+  },
+  emptyStringAsUndefined: true,
+  skipValidation: Boolean(process.env.SKIP_ENV_VALIDATION)
 })

@@ -1,3 +1,4 @@
+import { env } from '@/env.mjs'
 import { routing } from '@/libs/navigation'
 import { hasLocale } from 'next-intl'
 import { getRequestConfig } from 'next-intl/server'
@@ -33,7 +34,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     onError(error) {
       if (
         error.message ===
-        (process.env.NODE_ENV === 'production'
+        (env.NODE_ENV === 'production'
           ? 'MISSING_MESSAGE'
           : 'MISSING_MESSAGE: Could not resolve `missing` in `Index`.')
       ) {

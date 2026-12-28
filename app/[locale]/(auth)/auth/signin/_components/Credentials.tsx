@@ -1,76 +1,39 @@
 'use client'
-import { signInAction, verifySignInWithWebAuthnAction } from '@/actions/auth'
-import { CredentialsAuthType } from '@/enums/app'
-import { ResponseCode } from '@/enums/response'
-import { useSubmitForm } from '@/hooks/actions'
-import { SignInWithPassword } from '@/libs/validation/auth'
-import { translateIfKey, wrapTranslationKey } from '@/utils/strings'
-import { Input } from '@chakra-ui/react'
+
+import {
+  requestSignInWithWebAuthnAction,
+  signInWithPasswordAction,
+  verifySignInWithWebAuthnAction
+} from '@/actions/auth'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
+import { CredentialsAuthType } from '@/enums/app'
+import {
+  SignInWithPasswordSchema,
+  SignInWithWebAuthnSchema
+} from '@/libs/validation/auth'
+import { getFieldError } from '@/libs/validation/messages'
+import { Input } from '@chakra-ui/react'
 import {
   browserSupportsWebAuthn,
   startAuthentication
 } from '@simplewebauthn/browser'
-import { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/types'
+import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
+import { useAction } from 'next-safe-action/hooks'
 import { useSearchParams } from 'next/navigation'
-import { useState, useSyncExternalStore, useTransition } from 'react'
-
-import { useFormStatus } from 'react-dom'
-
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-type Props = {
-  // signInAction: (
-  //   callbackURL: string | undefined,
-  //   formData: FormData
-  // ) => Promise<FormData>
-}
-
-// const initialState = {
-//   // form: {
-//   //   email: '',
-//   //   password: ''
-//   // },
-//   // error: {
-//   //   email: undefined,
-//   //   password: undefined
-//   // } as {
-//   //   email?: string
-//   //   password?: string
-//   // }
-//   error: undefined as string | undefined,
-//   issues: [] as ZodError<typeof SignInSchema>['issues']
-// }
-
-// type SubmitProps = {
-//   state: Partial<typeof initialState>
-// }
-
-function Submit({ pending }: { pending: boolean }) {
-  const t = useTranslations()
-  const { pending: formPending } = useFormStatus()
-
-  return (
-    <Button
-      colorScheme="gray"
-      size="lg"
-      rounded="xl"
-      // onClick={handleSignIn}
-      loading={pending || formPending}
-      loadingText={t('auth.signin.credentials.loading')}
-      type="submit"
-    >
-      {t('auth.signin.credentials.button')}
-    </Button>
-  )
-}
+import { useState, useSyncExternalStore } from 'react'
 
 const subscribeNoop = () => () => {}
 
-export default function Credentials(props: Props) {
+export default function Credentials() {
+  const t = useTranslations()
+  const searchParams = useSearchParams()
+  const callbackUrl = searchParams.get('callbackUrl') || undefined
+
   const [authType, setAuthType] = useState(CredentialsAuthType.WebAuthn)
+  const [webAuthnPending, setWebAuthnPending] = useState(false)
   const webAuthnSupported = useSyncExternalStore(
     subscribeNoop,
     () => browserSupportsWebAuthn(),
@@ -79,25 +42,94 @@ export default function Credentials(props: Props) {
   const effectiveAuthType = webAuthnSupported
     ? authType
     : CredentialsAuthType.Password
-  const [pending, startTransition] = useTransition()
 
-  const searchParams = useSearchParams()
-  const signIn = signInAction.bind(
-    null,
-    searchParams.get('callbackUrl') || undefined
-  )
+  const {
+    executeAsync: signInWithPassword,
+    isPending: isPasswordPending,
+    result: passwordResult
+  } = useAction(signInWithPasswordAction, {
+    onError({ error }) {
+      if (error.serverError) {
+        toaster.error({
+          title: t('auth.signin.credentials.feedback.error.title'),
+          description: t('auth.signin.credentials.feedback.error.description', {
+            error: error.serverError.message
+          }),
+          duration: 5000
+        })
+      }
+    }
+  })
 
-  const { state, action } = useSubmitForm<
-    SignInWithPassword,
-    PublicKeyCredentialCreationOptionsJSON
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  >(signIn as any, {
-    onSuccess: (state) => {
-      startTransition(async () => {
+  const {
+    executeAsync: requestWebAuthn,
+    isPending: isRequestWebAuthnPending,
+    result: webAuthnRequestResult
+  } = useAction(requestSignInWithWebAuthnAction)
+
+  const { executeAsync: verifyWebAuthn, isPending: isVerifyWebAuthnPending } =
+    useAction(verifySignInWithWebAuthnAction)
+
+  const form = useForm({
+    defaultValues: {
+      email: '',
+      password: ''
+    },
+    validators: {
+      onSubmit: ({ value }) => {
+        const schema =
+          effectiveAuthType === CredentialsAuthType.Password
+            ? SignInWithPasswordSchema
+            : SignInWithWebAuthnSchema
+        const parsed = schema.safeParse(value)
+        if (parsed.success) return undefined
+
+        const fields: Partial<Record<'email' | 'password', string>> = {}
+        for (const issue of parsed.error.issues) {
+          const key = issue.path[0]
+          if ((key === 'email' || key === 'password') && !fields[key]) {
+            fields[key] = issue.message
+          }
+        }
+        return { fields }
+      }
+    },
+    onSubmit: async ({ value }) => {
+      if (effectiveAuthType === CredentialsAuthType.Password) {
+        await signInWithPassword({
+          email: value.email,
+          password: value.password,
+          callbackUrl
+        })
+        return
+      }
+
+      const requestRes = await requestWebAuthn({ email: value.email })
+      if (requestRes?.serverError?.code === 'NO_AUTHENTICATOR_FOUND') {
+        setAuthType(CredentialsAuthType.Password)
+        return
+      }
+      if (!requestRes?.data) {
+        if (requestRes?.serverError) {
+          toaster.error({
+            title: t('auth.signin.credentials.feedback.error.title'),
+            description: t(
+              'auth.signin.credentials.feedback.error.description',
+              {
+                error: requestRes.serverError.message
+              }
+            ),
+            duration: 5000
+          })
+        }
+        return
+      }
+
+      setWebAuthnPending(true)
+      try {
         let asseResp
         try {
-          // Pass the options to the authenticator and wait for a response
-          asseResp = await startAuthentication(state.data!)
+          asseResp = await startAuthentication(requestRes.data)
         } catch (error) {
           console.error(error)
           toaster.create({
@@ -106,10 +138,8 @@ export default function Credentials(props: Props) {
               'auth.signin.credentials.feedback.error.description',
               {
                 error:
-                  error instanceof Error
-                    ? error.name === 'NotAllowedError'
-                      ? t('auth.signin.form.feedback.error.not_allowed_error')
-                      : 'Unknown error'
+                  error instanceof Error && error.name === 'NotAllowedError'
+                    ? t('auth.signin.form.feedback.error.not_allowed_error')
                     : 'Unknown error'
               }
             ),
@@ -119,170 +149,123 @@ export default function Credentials(props: Props) {
           return
         }
 
-        try {
-          const resp = await verifySignInWithWebAuthnAction(
-            searchParams.get('callbackUrl') || undefined,
-            {
-              ctx: asseResp
-            }
-          )
-          if (!resp) return // It means redirect
-          if (resp.status !== ResponseCode.OK) throw new Error(resp.error)
-        } catch (error) {
-          console.error(error)
+        const verifyRes = await verifyWebAuthn({
+          callbackUrl,
+          ctx: asseResp
+        })
+        if (verifyRes?.serverError) {
           toaster.create({
             title: t('auth.signin.credentials.feedback.error.title'),
             description: t(
               'auth.signin.credentials.feedback.error.description',
               {
-                error: (error as Error).message
+                error: verifyRes.serverError.message
               }
             ),
             type: 'error',
             duration: 5000
           })
         }
-      })
-    },
-    onError: (state) => {
-      if (
-        state.status === ResponseCode.OperationFailed &&
-        state.error ===
-          wrapTranslationKey(
-            'auth.signin.credentials.feedback.no_authenticator'
-          )
-      ) {
-        setAuthType(CredentialsAuthType.Password)
-        return
+      } finally {
+        setWebAuthnPending(false)
       }
-      toaster.error({
-        title: t('auth.signin.credentials.feedback.error.title'),
-        description: t('auth.signin.credentials.feedback.error.description', {
-          error: translateIfKey(t, state.error || 'Unknown error')
-        }),
-        duration: 5000
-      })
     }
   })
-  const t = useTranslations()
 
-  const msgs = state.issues?.reduce(
-    (acc, issue) => {
-      for (const path of issue.path) {
-        if (!acc[path as keyof typeof acc])
-          acc[path as keyof typeof acc] = translateIfKey(t, issue.message)
-      }
-      return acc
-    },
-    {
-      email: undefined as string | undefined,
-      password: undefined as string | undefined
-    }
-  )
-  // Events
-  // const handleSignIn = useMemoizedFn(() => {
-  //   state.error = {}
-  //   const result = SignInSchema.safeParse(state.form)
-  //   console.log(result)
-  //   if (!result.success) {
-  //     for (const issue of result.error.issues) {
-  //       for (const path of issue.path) {
-  //         if (!state.error[path as keyof typeof state.form])
-  //           state.error[path as keyof typeof state.form] = translateIfKey(
-  //             t,
-  //             issue.message
-  //           )
-  //       }
-  //     }
-  //     return
-  //   }
-  //   state.error = {}
-  //   state.loading = true
-  //   signIn('credentials', {
-  //     redirect: false,
-  //     email: state.form.email,
-  //     password: state.form.password
-  //   })
-  //     .then((res) => {
-  //       console.log(res)
-  //       if (!res || !res.ok) {
-  //         throw new Error(
-  //           !!res
-  //             ? `${
-  //                 res.error
-  //                   ? isTranslationKey(res.error)
-  //                     ? t(unwrapTranslationKey(res.error as TranslationKey))
-  //                     : res.error
-  //                   : ''
-  //               } - ${res.status}`
-  //             : 'Unknown error'
-  //         )
-  //       }
-  //       toast({
-  //         title: t('auth.signin.credentials.feedback.success.title'),
-  //         description: t(
-  //           'auth.signin.credentials.feedback.success.description'
-  //         ),
-  //         status: 'success',
-  //         duration: 2000,
-  //         isClosable: true
-  //       })
-  //       setTimeout(() => {
-  //         // Disable lint because of callback must be valid url
-  //         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  //         // @ts-ignore ts(2345)
-  //         router.push(res.url || '/')
-  //       }, 3000)
-  //     })
-  //     .catch((err) => {
-  //       console.error(err)
-  //       toast({
-  //         title: t('auth.signin.credentials.feedback.error.title'),
-  //         description: t('auth.signin.credentials.feedback.error.description', {
-  //           error: err.message
-  //         }),
-  //         status: 'error',
-  //         duration: 5000,
-  //         isClosable: true
-  //       })
-  //     })
-  //     .finally(() => {
-  //       state.loading = false
-  //     })
-  // })
+  const serverEmailErrors =
+    effectiveAuthType === CredentialsAuthType.Password
+      ? passwordResult.validationErrors?.fieldErrors?.email
+      : webAuthnRequestResult.validationErrors?.fieldErrors?.email
+  const serverPasswordErrors =
+    passwordResult.validationErrors?.fieldErrors?.password
+
+  const isBusy =
+    isPasswordPending ||
+    isRequestWebAuthnPending ||
+    isVerifyWebAuthnPending ||
+    webAuthnPending
 
   return (
-    <form className="grid cols-1 gap-4" action={action}>
-      <Field invalid={!!msgs?.email} errorText={msgs?.email}>
-        <Input
-          variant="outline"
-          placeholder={t('auth.signin.credentials.placeholder.email')}
-          rounded="xl"
-          size="lg"
-          type="email"
-          name="email"
-        />
-      </Field>
-      {effectiveAuthType === CredentialsAuthType.Password && (
-        <Field invalid={!!msgs?.password} errorText={msgs?.password}>
-          <Input
-            variant="outline"
-            placeholder={t('auth.signin.credentials.placeholder.password')}
-            rounded="xl"
-            size="lg"
-            type="password"
-            name="password"
-          />
-        </Field>
-      )}
-      <input
-        className="hidden"
-        type="hidden"
-        name="auth_type"
-        value={effectiveAuthType}
-      />
+    <form
+      className="grid cols-1 gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        void form.handleSubmit()
+      }}
+    >
+      <form.Field name="email">
+        {(field) => {
+          const errorText = getFieldError(
+            field.state.meta.errors,
+            serverEmailErrors,
+            t
+          )
+          return (
+            <Field invalid={!!errorText} errorText={errorText}>
+              <Input
+                variant="outline"
+                placeholder={t('auth.signin.credentials.placeholder.email')}
+                rounded="xl"
+                size="lg"
+                type="email"
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+            </Field>
+          )
+        }}
+      </form.Field>
 
-      <Submit pending={pending} />
+      {effectiveAuthType === CredentialsAuthType.Password && (
+        <form.Field name="password">
+          {(field) => {
+            const errorText = getFieldError(
+              field.state.meta.errors,
+              serverPasswordErrors,
+              t
+            )
+            return (
+              <Field invalid={!!errorText} errorText={errorText}>
+                <Input
+                  variant="outline"
+                  placeholder={t(
+                    'auth.signin.credentials.placeholder.password'
+                  )}
+                  rounded="xl"
+                  size="lg"
+                  type="password"
+                  name={field.name}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
+              </Field>
+            )
+          }}
+        </form.Field>
+      )}
+
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(isSubmitting) => {
+          const loading = isSubmitting || isBusy
+          return (
+            <Button
+              colorScheme="gray"
+              size="lg"
+              rounded="xl"
+              loading={loading}
+              disabled={loading}
+              loadingText={t('auth.signin.credentials.loading')}
+              type="submit"
+            >
+              {t('auth.signin.credentials.button')}
+            </Button>
+          )
+        }}
+      </form.Subscribe>
     </form>
   )
 }

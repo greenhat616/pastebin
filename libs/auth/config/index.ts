@@ -5,10 +5,12 @@ import {
   verifyUserRegistration
 } from '@/libs/auth/webauthn'
 import prisma from '@/libs/prisma/client'
+import type { Prisma } from '@/generated/prisma/client'
 import {
   createUser,
   findUserById,
-  loginByEmail
+  loginByEmail,
+  parseUserExtraFields
 } from '@/libs/services/users/user'
 import {
   SignInWithPasswordSchema,
@@ -186,7 +188,7 @@ export const authConfig = merge(edgeConfig, {
         avatar: profile.image,
         name: profile.name,
         emailVerified: profile.emailVerified,
-        extraFields: {}
+        extraFields: { passwordGenerated: true }
       })
     }
   },
@@ -198,20 +200,20 @@ export const authConfig = merge(edgeConfig, {
     async linkAccount(message) {
       if (!message.user.id) return
       const user = await findUserById(message.user.id)
+      const extra = parseUserExtraFields(user?.extraFields)
+      const nextExtraFields: Prisma.InputJsonObject = {
+        ...(extra as Prisma.InputJsonObject),
+        avatar: {
+          ...(extra.avatar ?? {}),
+          [message.account.provider]: message.profile.image ?? null
+        }
+      }
       await prisma.user.update({
         where: {
           id: user!.id
         },
         data: {
-          extraFields: {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ...((user!.extraFields as any) || {}),
-            avatar: {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              ...((user!.extraFields as any)?.avatar || {}),
-              [message.account.provider]: message.profile.image
-            }
-          }
+          extraFields: nextExtraFields
         }
       })
     },
@@ -223,23 +225,26 @@ export const authConfig = merge(edgeConfig, {
       if (message.account?.type === 'credentials') return
       if (!message.profile || !message.user.id) return
       const user = await findUserById(message.user.id)
+      const extra = parseUserExtraFields(user?.extraFields)
+      const providerAvatar =
+        message.profile.picture ||
+        message.profile.avatar_url ||
+        message.profile.image ||
+        null
+      const nextExtraFields: Prisma.InputJsonObject = {
+        ...(extra as Prisma.InputJsonObject),
+        avatar: {
+          ...(extra.avatar ?? {}),
+          [message.account!.provider]:
+            typeof providerAvatar === 'string' ? providerAvatar : null
+        }
+      }
       await prisma.user.update({
         where: {
           id: message.user.id
         },
         data: {
-          extraFields: {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ...((user!.extraFields as any) || {}),
-            avatar: {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              ...((user!.extraFields as any)?.avatar || {}),
-              [message.account!.provider]:
-                message.profile.picture ||
-                message.profile.avatar_url ||
-                message.profile.image
-            }
-          }
+          extraFields: nextExtraFields
         }
       })
     }

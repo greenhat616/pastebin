@@ -1,4 +1,3 @@
-import { ResponseCode } from '@/enums/response'
 import { Role } from '@/enums/user'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { NextRequest } from 'next/server'
@@ -88,6 +87,16 @@ vi.mock('next/headers', () => ({
 vi.mock('next/navigation', () => ({
   redirect: mockRedirect
 }))
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn()
+}))
+vi.mock('next-intl/server', () => ({
+  getTranslations: vi.fn(async () => {
+    const t = (key: string) => key
+    t.has = () => false
+    return t
+  })
+}))
 vi.mock('@/libs/auth', () => ({
   auth: mockAuth,
   signIn: mockSignIn
@@ -127,6 +136,7 @@ import {
 } from '@/actions/user'
 import ProfileSection from '@/app/[locale]/(app)/dashboard/settings/_components/profile-section'
 import { GET as runCronTask } from '@/app/api/task/route'
+import { issueStepUpCookie } from '@/libs/auth/step-up'
 import { authorizeWebAuthnCredentials } from '@/libs/auth/config'
 import { verifyUserAuthentication } from '@/libs/auth/webauthn'
 import { setCookie } from '@/utils/cookies'
@@ -272,48 +282,65 @@ describe('P0 Security Regression Tests', () => {
       mockAuth.mockResolvedValue({
         user: { id: 'user-1', email: 'alice@example.com' }
       })
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'alice@example.com',
+        name: 'Alice',
+        avatar: null,
+        website: null,
+        bio: null,
+        role: Role.User,
+        isSuspend: false,
+        deletedAt: null
+      })
     })
 
     it('blocks all 5 sensitive actions when 2FA cookie is missing', async () => {
       const r1 = await requestAddWebAuthnAction()
       const r2 = await verifyAddWebAuthnAction({ ctx: sampleRegResponse })
-      const r3 = await modifyPasswordAction({ password: 'new-strong-password' })
+      const r3 = await modifyPasswordAction({
+        password: 'new-strong-password',
+        password_confirmation: 'new-strong-password'
+      })
       const r4 = await modifyAuthenticatorName({
         name: 'My Key',
-        credential_id: 'cred-1'
+        credentialID: 'cred-1'
       })
       const r5 = await removeAuthenticatorAction({ credentialID: 'cred-1' })
 
-      expect(r1.status).not.toBe(ResponseCode.OK)
-      expect(r2.status).not.toBe(ResponseCode.OK)
-      expect(r3.status).toBe(ResponseCode.NotAuthorized)
-      expect(r4.status).toBe(ResponseCode.NotAuthorized)
-      expect(r5.status).toBe(ResponseCode.NotAuthorized)
+      expect(r1?.serverError?.code).toBe('STEP_UP_REQUIRED')
+      expect(r2?.serverError?.code).toBe('STEP_UP_REQUIRED')
+      expect(r3?.serverError?.code).toBe('STEP_UP_REQUIRED')
+      expect(r4?.serverError?.code).toBe('STEP_UP_REQUIRED')
+      expect(r5?.serverError?.code).toBe('STEP_UP_REQUIRED')
 
       expect(mockPrisma.user.update).not.toHaveBeenCalled()
       expect(mockPrisma.authenticator.updateMany).not.toHaveBeenCalled()
       expect(mockPrisma.authenticator.deleteMany).not.toHaveBeenCalled()
     })
 
-    it('blocks cross-user 2FA cookie reuse', async () => {
-      await setCookie(
-        'user.twice_confirmed',
-        `550e8400-e29b-41d4-a716-446655440000.${Date.now()}.other-user`,
-        { sign: true }
-      )
-      const res = await modifyPasswordAction({
-        password: 'new-strong-password'
+    it('blocks cross-user 2FA JWE cookie reuse', async () => {
+      await issueStepUpCookie({
+        userId: 'other-user',
+        sessionId: 'session:other-user',
+        purpose: 'modify_password',
+        jti: '550e8400-e29b-41d4-a716-446655440000'
       })
-      expect(res.status).toBe(ResponseCode.NotAuthorized)
+      const res = await modifyPasswordAction({
+        password: 'new-strong-password',
+        password_confirmation: 'new-strong-password'
+      })
+      expect(res?.serverError?.code).toBe('STEP_UP_REQUIRED')
       expect(mockPrisma.user.update).not.toHaveBeenCalled()
     })
 
     it('returns OperationFailed in verifyAddWebAuthnAction when registration verification is false', async () => {
-      await setCookie(
-        'user.twice_confirmed',
-        `550e8400-e29b-41d4-a716-446655440000.${Date.now()}.user-1`,
-        { sign: true }
-      )
+      await issueStepUpCookie({
+        userId: 'user-1',
+        sessionId: 'session:user-1',
+        purpose: 'manage_passkeys',
+        jti: '550e8400-e29b-41d4-a716-446655440000'
+      })
       await setCookie(
         'next-auth.challenge',
         JSON.stringify({
@@ -326,12 +353,18 @@ describe('P0 Security Regression Tests', () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
         email: 'alice@example.com',
-        name: 'Alice'
+        name: 'Alice',
+        avatar: null,
+        website: null,
+        bio: null,
+        role: Role.User,
+        isSuspend: false,
+        deletedAt: null
       })
       mockVerifyRegistrationResponse.mockResolvedValue({ verified: false })
 
       const res = await verifyAddWebAuthnAction({ ctx: sampleRegResponse })
-      expect(res.status).toBe(ResponseCode.OperationFailed)
+      expect(res?.serverError?.code).toBe('WEBAUTHN_INVALID')
       expect(mockPrisma.authenticator.create).not.toHaveBeenCalled()
     })
   })
@@ -341,28 +374,36 @@ describe('P0 Security Regression Tests', () => {
       mockAuth.mockResolvedValue({
         user: { id: 'user-1', email: 'alice@example.com' }
       })
-      mockPrisma.user.update.mockResolvedValue({
+      mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
         email: 'alice@example.com',
         name: 'Alice',
         avatar: null,
+        website: null,
+        bio: null,
+        role: Role.User,
+        isSuspend: false,
+        deletedAt: null
+      })
+      mockPrisma.user.update.mockResolvedValue({
+        name: 'Alice',
         website: 'https://example.com',
         bio: 'Hello'
       })
 
-      const formData = new FormData()
-      formData.set('nickname', 'Alice')
-      formData.set('website', 'https://example.com')
-      formData.set('bio', 'Hello')
-
-      const res = await modifyProfileAction({}, formData)
-      expect(res.status).toBe(ResponseCode.OK)
+      const res = await modifyProfileAction({
+        name: 'Alice',
+        website: 'https://example.com',
+        bio: 'Hello'
+      })
+      expect(res?.data).toEqual({
+        name: 'Alice',
+        website: 'https://example.com',
+        bio: 'Hello'
+      })
       const updateArg = mockPrisma.user.update.mock.calls[0][0]
       expect(updateArg.select).toEqual({
-        id: true,
-        email: true,
         name: true,
-        avatar: true,
         website: true,
         bio: true
       })

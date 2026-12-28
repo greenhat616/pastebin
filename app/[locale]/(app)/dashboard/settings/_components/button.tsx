@@ -1,13 +1,24 @@
+'use client'
+
 import { linkAccountAction, unlinkAccountAction } from '@/actions/user'
-import { ResponseCode } from '@/enums/response'
+import { TwiceConfirmation } from '@/components/confirmation'
 import { Button } from '@/components/ui/button'
-import { useMemoizedFn } from 'ahooks'
-import { useRouter } from 'next/navigation'
-import { useTransition, type ReactNode } from 'react'
+import { CloseButton } from '@/components/ui/close-button'
+import {
+  DialogBody,
+  DialogCloseTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogRoot
+} from '@/components/ui/dialog'
 import { toaster } from '@/components/ui/toaster'
+import type { SupportedOAuthProvider } from '@/libs/validation/user'
+import { useAction } from 'next-safe-action/hooks'
+import { useRouter } from 'next/navigation'
+import { useCallback, useState, type ReactNode } from 'react'
 
 export type SSO = {
-  id: string
+  id: SupportedOAuthProvider
   name: string
   icon: ReactNode
 } & {
@@ -16,70 +27,96 @@ export type SSO = {
 
 export function SSOButton({ sso }: { sso: SSO }) {
   const router = useRouter()
-  const [pending, startTransition] = useTransition()
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
-  const onLink = useMemoizedFn(() => {
-    startTransition(async () => {
-      try {
-        const res = await linkAccountAction(sso.id)
-        if (res.status !== ResponseCode.OK) {
-          throw new Error(res.error)
+  const { executeAsync: executeLink, isPending: isLinking } = useAction(
+    linkAccountAction,
+    {
+      onSuccess({ data }) {
+        if (data?.url) {
+          window.location.assign(data.url)
         }
-        const win = window.open(res.data!.url, '_blank')
-        const timer = setInterval(checkWinIsClosed, 500)
-        function checkWinIsClosed() {
-          if (win?.closed) {
-            clearInterval(timer)
-            router.refresh()
-          }
-        }
-      } catch (e) {
+      },
+      onError({ error }) {
         toaster.create({
           title: 'Link account failed.',
-          description: e instanceof Error ? e.message : 'Unknown error',
+          description: error.serverError?.message ?? 'Unknown error',
           type: 'error',
           duration: 5000
         })
       }
-    })
-  })
+    }
+  )
 
-  const onUnlink = useMemoizedFn(() => {
-    startTransition(async () => {
-      try {
-        const res = await unlinkAccountAction(sso.id)
-        if (res.status !== ResponseCode.OK) {
-          throw new Error(res.error)
-        }
+  const { executeAsync: executeUnlink, isPending: isUnlinking } = useAction(
+    unlinkAccountAction,
+    {
+      onSuccess() {
+        setConfirmOpen(false)
         toaster.create({
           title: 'Account unlinked.',
           type: 'success',
           duration: 5000
         })
         router.refresh()
-      } catch (e) {
+      },
+      onError({ error }) {
         toaster.create({
-          title: 'Link account failed.',
-          description: e instanceof Error ? e.message : 'Unknown error',
+          title: 'Unlink account failed.',
+          description: error.serverError?.message ?? 'Unknown error',
           type: 'error',
           duration: 5000
         })
       }
-    })
-  })
+    }
+  )
 
+  const onLink = useCallback(() => {
+    void executeLink({ providerID: sso.id })
+  }, [executeLink, sso.id])
+
+  const onUnlinkConfirmed = useCallback(() => {
+    void executeUnlink({ providerID: sso.id })
+  }, [executeUnlink, sso.id])
+
+  const pending = isLinking || isUnlinking
   const text = `${sso.connected ? 'Unlink' : 'Link'} ${sso.name}`
 
   return (
-    <Button
-      loading={pending}
-      disabled={pending}
-      loadingText={text}
-      colorScheme={sso.connected ? 'blue' : 'gray'}
-      className="flex gap-3"
-      onClick={sso.connected ? onUnlink : onLink}
-    >
-      {sso.icon} {text}
-    </Button>
+    <>
+      <Button
+        loading={pending}
+        disabled={pending}
+        loadingText={text}
+        colorScheme={sso.connected ? 'blue' : 'gray'}
+        className="flex gap-3"
+        onClick={sso.connected ? () => setConfirmOpen(true) : onLink}
+      >
+        {sso.icon} {text}
+      </Button>
+
+      {sso.connected && (
+        <DialogRoot
+          open={confirmOpen}
+          onOpenChange={(e) => {
+            if (!e.open) setConfirmOpen(false)
+          }}
+          motionPreset="slide-in-bottom"
+        >
+          <DialogContent rounded="16px" py="5">
+            <DialogHeader>Unlink {sso.name}</DialogHeader>
+            <DialogCloseTrigger>
+              <CloseButton />
+            </DialogCloseTrigger>
+            <DialogBody>
+              <TwiceConfirmation
+                purpose="unlink_account"
+                onSuccess={onUnlinkConfirmed}
+              />
+            </DialogBody>
+          </DialogContent>
+        </DialogRoot>
+      )}
+    </>
   )
 }

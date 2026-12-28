@@ -1,9 +1,8 @@
 'use client'
-import { Button, useDisclosure } from '@chakra-ui/react'
-import { useMemoizedFn } from 'ahooks'
-import { useRouter } from 'next/navigation'
-import { CreateSnippetModal } from './modal'
 import { toaster } from '@/components/ui/toaster'
+import { Button, useDisclosure } from '@chakra-ui/react'
+import { useCallback } from 'react'
+import { CreateSnippetModal } from './modal'
 
 export type AddButtonProps = {
   username?: string
@@ -11,17 +10,18 @@ export type AddButtonProps = {
 
 export function AddButton({ username }: AddButtonProps) {
   const { open, onOpen, onClose } = useDisclosure()
-  const router = useRouter()
-  const onSuccess = useMemoizedFn((pasteID: string) => {
-    toaster.create({
-      title: 'Snippet created',
-      description: `Your snippet has been created successfully. You can view it at ${pasteID}`,
-      type: 'success',
-      duration: 5000
-    })
-    router.refresh()
-    onClose()
-  })
+  const onSuccess = useCallback(
+    (pasteID: string) => {
+      toaster.create({
+        title: 'Snippet created',
+        description: `Your snippet has been created successfully. You can view it at ${pasteID}`,
+        type: 'success',
+        duration: 5000
+      })
+      onClose()
+    },
+    [onClose]
+  )
   return (
     <div>
       <Button rounded="16px" onClick={onOpen}>

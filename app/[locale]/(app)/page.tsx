@@ -1,5 +1,5 @@
 import { IntlClientProvider } from '@/components/server-provider'
-import { auth } from '@/libs/auth'
+import { getCurrentSession } from '@/libs/dal/auth'
 import { Flex } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
 import { useLocale, useMessages, type AbstractIntlMessages } from 'next-intl'
@@ -28,7 +28,7 @@ function CreateSnippetIntlProvider({
 
 // Home Page
 export default async function Home(props: Props) {
-  const session = await auth()
+  const session = await getCurrentSession()
   return (
     <Flex direction="column">
       <Announcement />
