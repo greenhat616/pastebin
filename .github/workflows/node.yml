@@ -5,81 +5,51 @@ on:
     branches: [main]
   push:
     branches: [main]
+
 jobs:
-  test:
-    name: Lint
+  ci:
+    name: Typecheck, Lint, Test & Build
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [24.x]
     steps:
       - uses: actions/checkout@v4.4.0
+
+      - uses: pnpm/action-setup@v4
+        name: Install pnpm
+        with:
+          run_install: false
+
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4.4.0
         with:
           node-version: ${{ matrix.node-version }}
-      - uses: pnpm/action-setup@v2.4.1
-        name: Install pnpm
-        with:
-          version: 9.15.9
-          run_install: false
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - uses: actions/cache@v4.3.0
-        name: Setup pnpm cache
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: DB_ADAPTER=postgresql pnpm install
+        run: DB_ADAPTER=postgresql pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: DB_ADAPTER=postgresql pnpm run db:gen:prod
+
+      - name: Typecheck
+        run: pnpm run lint:ts
 
       - name: Lint
         run: pnpm lint
 
-  # build:
-  #   name: Build
-  #   runs-on: ubuntu-latest
-  #   strategy:
-  #     matrix:
-  #       node-version: [20.x]
-  #   steps:
-  #   - uses: actions/checkout@v3
-  #   - name: Use Node.js ${{ matrix.node-version }}
-  #     uses: actions/setup-node@v3
-  #     with:
-  #       node-version: ${{ matrix.node-version }}
-  #   - uses: pnpm/action-setup@v2
-  #     with:
-  #       version: 8
-  #   - name: Get pnpm store directory
-  #     shell: bash
-  #     run: |
-  #       echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+      - name: Test
+        run: pnpm test
 
-  #   - uses: actions/cache@v3
-  #     name: Setup pnpm cache
-  #     with:
-  #       path: ${{ env.STORE_PATH }}
-  #       key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-  #       restore-keys: |
-  #         ${{ runner.os }}-pnpm-store-
-
-  #   - name: Install dependencies
-  #     run: pnpm install
-  #   - name: Create .env file
-  #     uses: SpicyPizza/create-envfile@v2.0
-  #     with:
-  #       file_name: .env.production
-  #       envkey_HITOKOTO_COMMON_API_ENDPOINT: ${{ secrets.HITOKOTO_COMMON_API_ENDPOINT }}
-  #       envkey_HITOKOTO_REVIEWER_API_ENDPOINT: ${{ secrets.HITOKOTO_REVIEWER_API_ENDPOINT }}
-  #       envkey_HITOKOTO_SEARCH_API_ENDPOINT: ${{ secrets.HITOKOTO_SEARCH_API_ENDPOINT }}
-  #       envkey_HITOKOTO_SEARCH_API_PUBKEY: ${{ secrets.HITOKOTO_SEARCH_API_PUBKEY }}
-  #       envkey_COOKIES_ENCRYPT_KEY: ${{ secrets.COOKIES_ENCRYPT_KEY }}
-  #   - name: Build
-  #     run: pnpm build
+      - name: Build
+        env:
+          DB_ADAPTER: postgresql
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_SECRET: ci-build-placeholder-secret-value
+          AUTH_GITHUB_ID: ci-placeholder-github-id
+          AUTH_GITHUB_SECRET: ci-placeholder-github-secret
+          AUTH_GOOGLE_ID: ci-placeholder-google-id
+          AUTH_GOOGLE_SECRET: ci-placeholder-google-secret
+        run: pnpm build

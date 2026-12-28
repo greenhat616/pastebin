@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 import { PasteType } from '@/enums/paste'
-import { bundledLanguagesInfo } from 'shiki/bundle/full'
+import { isSupportedShikiLanguage } from '@/libs/shiki/languages'
+import { wrapTranslationKey } from '@/utils/strings'
 
 export const CreateSnippetSupportedExpiration = [
   -1, // never
@@ -26,16 +27,11 @@ export const CreateNormalSnippetFormSchema = z.object({
         'components.code_form.validation.syntax.required'
       )
     })
-    .refine(
-      (syntax) =>
-        !!bundledLanguagesInfo.find((lang) => lang.id === syntax) ||
-        syntax === 'text',
-      {
-        message: wrapTranslationKey(
-          'components.code_form.validation.syntax.invalid'
-        )
-      }
-    ),
+    .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
+      message: wrapTranslationKey(
+        'components.code_form.validation.syntax.invalid'
+      )
+    }),
   expiration: z.preprocess(
     (x) => Number(x),
     z
@@ -78,16 +74,11 @@ export const ContentSchema = z.object({
         'components.code_form.validation.syntax.required'
       )
     })
-    .refine(
-      (syntax) =>
-        !!bundledLanguagesInfo.find((lang) => lang.id === syntax) ||
-        syntax === 'text',
-      {
-        message: wrapTranslationKey(
-          'components.code_form.validation.syntax.invalid'
-        )
-      }
-    ),
+    .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
+      message: wrapTranslationKey(
+        'components.code_form.validation.syntax.invalid'
+      )
+    }),
   filename: z.string().min(1, {
     message: wrapTranslationKey(
       'components.code_form.validation.filename.required' // Filename is required

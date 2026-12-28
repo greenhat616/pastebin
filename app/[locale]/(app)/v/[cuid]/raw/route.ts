@@ -1,5 +1,6 @@
 import { PasteType } from '@/enums/paste'
 import client from '@/libs/prisma/client'
+import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import type { Content } from '@/libs/validation/paste'
 import { NextRequest } from 'next/server'
 
@@ -9,12 +10,15 @@ export async function GET(
 ) {
   const { cuid } = await params
   if (!cuid) return new Response('Not Found', { status: 404 })
-  const result = await client.paste.findUnique({
-    where: { id: cuid }
+  const result = await client.paste.findFirst({
+    where: {
+      id: cuid,
+      ...visiblePasteWhere()
+    }
   })
   if (!result) return new Response('Not Found', { status: 404 })
   switch (result.type) {
-    case PasteType.Gist:
+    case PasteType.Gist: {
       const filename = req.nextUrl.searchParams.get('filename')
       if (!filename)
         return new Response(
@@ -30,12 +34,16 @@ export async function GET(
           'Content-Type': 'text/plain; charset=utf-8'
         }
       })
-    case PasteType.Normal:
-      return new Response((result.content as Array<Content>)[0].content, {
+    }
+    case PasteType.Normal: {
+      const firstContent = (result.content as Array<Content>)[0]
+      if (!firstContent) return new Response('Not Found', { status: 404 })
+      return new Response(firstContent.content, {
         headers: {
           'Content-Type': 'text/plain; charset=utf-8'
         }
       })
+    }
     default:
       return new Response(
         `Not Supported paste type. Maybe you want to view /v/${cuid}/raw/filename`,

@@ -1,4 +1,4 @@
-import { attrsToLines } from '@/libs/shiki'
+import { attrsToLines } from '@/libs/shiki/languages'
 import { Box } from '@chakra-ui/react'
 import styles from '../CodePreview.module.scss'
 type Props = {

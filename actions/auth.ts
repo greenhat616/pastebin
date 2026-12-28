@@ -3,34 +3,35 @@
 import { CredentialsAuthType } from '@/enums/app'
 import { ResponseCode } from '@/enums/response'
 import { Role } from '@/enums/user'
+import { env } from '@/env.mjs'
 import { auth, signIn } from '@/libs/auth'
 import {
   NoAuthenticatorFoundError,
   getUserAuthenticationOptions,
   getUserRegisterOptions,
-  verifyUserAuthentication,
   verifyUserRegistration
 } from '@/libs/auth/webauthn'
 import client from '@/libs/prisma/client'
 import { createUser, findUserById } from '@/libs/services/users/user'
 import {
+  AuthenticationResponseJSONSchema,
   CredentialsAuthTypeSchema,
+  RegistrationResponseJSONSchema,
   RequestSignUpWithWebAuthnSchema,
   SignInWithPasswordSchema,
   SignInWithWebAuthn,
   SignInWithWebAuthnSchema,
   SignUpWithPassword,
-  SignUpWithPasswordSchema,
-  VerifySignInWithWebAuthnSchema,
-  VerifySignUpWithWebAuthnSchema
+  SignUpWithPasswordSchema
 } from '@/libs/validation/auth'
-import { ActionReturn, nok } from '@/utils/actions'
-import { setCookie } from '@/utils/cookies'
+import { ActionReturn, nok, ok } from '@/utils/actions'
+import { checkTwiceSignedCookie, setCookie } from '@/utils/cookies'
+import { wrapTranslationKey } from '@/utils/strings'
+import { sanitizeCallbackUrl } from '@/utils/url'
 import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
-  RegistrationResponseJSON,
-  AttestationConveyancePreference
+  RegistrationResponseJSON
 } from '@simplewebauthn/types'
 import { CredentialsSignin } from 'next-auth'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
@@ -84,18 +85,20 @@ async function signInWithPassword<T>(
       error: wrapTranslationKey('auth.signin.credentials.feedback.invalid')
     })
   }
+  const safeCallbackUrl = sanitizeCallbackUrl(
+    callbackUrl,
+    env.NEXT_PUBLIC_APP_URL
+  )
   try {
-    const url = await signIn('credentials', {
+    await signIn('credentials', {
       redirect: false,
-      redirectTo: callbackUrl,
-      // id: 'passwordCredentials',
+      redirectTo: safeCallbackUrl,
       email: result.data.email,
       password: result.data.password
     })
-    redirect(callbackUrl || '/')
+    redirect(safeCallbackUrl)
     return ok()
   } catch (error) {
-    // console.log(error)
     if (isRedirectError(error)) throw error // If it is a redirect interrupt, throw it
     return nok(ResponseCode.OperationFailed, {
       error:
@@ -180,16 +183,21 @@ async function signUpWithPassword<T>(
     role: Role.User
   })
 
+  const safeCallbackUrl = sanitizeCallbackUrl(
+    callbackUrl,
+    env.NEXT_PUBLIC_APP_URL
+  )
+
   // TODO: Send email verification
   try {
-    const url = await signIn('credentials', {
+    await signIn('credentials', {
       redirect: false,
       email: data.email,
       password: data.password,
-      redirectTo: callbackUrl
+      redirectTo: safeCallbackUrl
     })
     // login success
-    redirect(url)
+    redirect(safeCallbackUrl)
     return ok()
   } catch (error) {
     if (isRedirectError(error)) throw error // If it is a redirect interrupt, throw it
@@ -223,7 +231,7 @@ export async function requestAddWebAuthnAction(): Promise<
   if (!session) return nok(ResponseCode.NotAuthorized)
 
   try {
-    checkTwiceSignedCookie()
+    await checkTwiceSignedCookie(session.user.id)
   } catch (e) {
     return nok(ResponseCode.OperationFailed, {
       error: (e as Error).message
@@ -250,7 +258,7 @@ export async function verifyAddWebAuthnAction({
   if (!session) return nok(ResponseCode.NotAuthorized)
 
   try {
-    checkTwiceSignedCookie()
+    await checkTwiceSignedCookie(session.user.id)
   } catch (e) {
     return nok(ResponseCode.OperationFailed, {
       error: (e as Error).message
@@ -261,11 +269,10 @@ export async function verifyAddWebAuthnAction({
   if (!user) return nok(ResponseCode.NotAuthorized)
 
   try {
-    const isOk = verifyUserRegistration(user, ctx)
-    if (!isOk) return nok(ResponseCode.OperationFailed)
+    const result = await verifyUserRegistration(user, ctx)
+    if (!result.verified) return nok(ResponseCode.OperationFailed)
     return ok()
   } catch (error) {
-    // console.log(error)
     return nok(ResponseCode.OperationFailed, {
       error: (error as Error).message
     })
@@ -310,14 +317,14 @@ async function requestSignUpWithWebAuthn<T>(
     email: data.email,
     name: data.nickname
   })
-  setCookie('next-auth.reg_email', data.email, {
+  await setCookie('next-auth.reg_email', data.email, {
     sign: true,
     httpOnly: true,
     sameSite: 'strict',
     path: '/',
     maxAge: 60 * 5
   })
-  setCookie('next-auth.reg_name', data.nickname, {
+  await setCookie('next-auth.reg_name', data.nickname, {
     sign: true,
     httpOnly: true,
     sameSite: 'strict',
@@ -339,35 +346,33 @@ export async function verifySignUpWithWebAuthnAction(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   input: Record<string, any>
 ): Promise<ActionReturn<never, object>> {
-  // console.log(input)
+  const parsedCtx = RegistrationResponseJSONSchema.safeParse(input?.ctx)
+  if (!parsedCtx.success) {
+    return nok(ResponseCode.OperationFailed)
+  }
+
+  const safeCallbackUrl = sanitizeCallbackUrl(
+    callbackUrl,
+    env.NEXT_PUBLIC_APP_URL
+  )
+
   try {
-    const data = VerifySignUpWithWebAuthnSchema.parse({
-      email: (await getCookie('next-auth.reg_email', { signed: true }))?.value,
-      name: (await getCookie('next-auth.reg_name', { signed: true }))?.value,
-      ctx: input.ctx
-    })
-    const result = await verifyUserRegistration(
-      {
-        email: data.email,
-        name: data.name
-      },
-      data.ctx
-    )
-    if (!result.verified) return nok(ResponseCode.OperationFailed)
-    // do sign in
     await signIn('webauthnCredentials', {
       redirect: false,
-      id: result.userID,
-      token: result.authenticator.credentialID,
-      redirectTo: callbackUrl
+      mode: 'registration',
+      response: JSON.stringify(parsedCtx.data),
+      redirectTo: safeCallbackUrl
     })
-    redirect(callbackUrl || '/')
+    redirect(safeCallbackUrl)
     return ok()
   } catch (error) {
     if (isRedirectError(error)) throw error
     console.error(error)
     return nok(ResponseCode.OperationFailed, {
-      error: (error as Error).message
+      error:
+        error instanceof CredentialsSignin
+          ? wrapTranslationKey('auth.signin.webauthn.feedback.auth_invalid')
+          : (error as Error).message
     })
   }
 }
@@ -399,10 +404,11 @@ async function signInWithWebAuthn<T>(
 
   const user = await client.user.findFirst({
     where: {
-      email: result.data.email
+      email: result.data.email,
+      deletedAt: null
     }
   })
-  if (!user) {
+  if (!user || user.isSuspend) {
     return nok(ResponseCode.OperationFailed, {
       error: wrapTranslationKey(
         'auth.signin.credentials.feedback.no_authenticator' // Fallback to password, don't tell user that email is not registered
@@ -411,7 +417,7 @@ async function signInWithWebAuthn<T>(
   }
   try {
     const options = await getUserAuthenticationOptions(user)
-    setCookie('next-auth.login_email', user.email, {
+    await setCookie('next-auth.login_email', user.email, {
       sign: true,
       httpOnly: true,
       sameSite: 'strict',
@@ -445,39 +451,35 @@ export async function verifySignInWithWebAuthnAction(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   input: Record<string, any>
 ): Promise<ActionReturn<never, object>> {
-  const email = (await getCookie('next-auth.login_email', { signed: true }))
-    ?.value
+  const parsedCtx = AuthenticationResponseJSONSchema.safeParse(input?.ctx)
+  if (!parsedCtx.success) {
+    return nok(ResponseCode.OperationFailed, {
+      error: wrapTranslationKey('auth.signin.webauthn.feedback.auth_invalid')
+    })
+  }
+
+  const safeCallbackUrl = sanitizeCallbackUrl(
+    callbackUrl,
+    env.NEXT_PUBLIC_APP_URL
+  )
+
   try {
-    const data = VerifySignInWithWebAuthnSchema.parse({
-      email: email,
-      ctx: input.ctx
-    })
-    const user = await client.user.findFirst({
-      where: {
-        email: data.email
-      }
-    })
-    if (!user) return nok(ResponseCode.OperationFailed)
-    const result = await verifyUserAuthentication(user, data.ctx)
-    if (!result.verified)
-      return nok(ResponseCode.OperationFailed, {
-        error: wrapTranslationKey('auth.signin.webauthn.feedback.auth_invalid')
-      })
-    // do sign in
     await signIn('webauthnCredentials', {
       redirect: false,
-      id: result.userID,
-      token: result.authenticator.credentialID,
-      redirectTo: callbackUrl
+      mode: 'authentication',
+      response: JSON.stringify(parsedCtx.data),
+      redirectTo: safeCallbackUrl
     })
-    // console.log(res)
-    redirect(callbackUrl || '/')
+    redirect(safeCallbackUrl)
     return ok()
   } catch (error) {
     if (isRedirectError(error)) throw error
     console.error(error)
     return nok(ResponseCode.OperationFailed, {
-      error: (error as Error).message
+      error:
+        error instanceof CredentialsSignin
+          ? wrapTranslationKey('auth.signin.webauthn.feedback.auth_invalid')
+          : (error as Error).message
     })
   }
 }

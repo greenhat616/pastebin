@@ -1,48 +1,19 @@
 import { PrismaClient } from '@prisma/client'
-import { createSoftDeleteExtension } from 'prisma-extension-soft-delete'
-const client = new PrismaClient()
 
-// use soft delete
-client.$extends(
-  createSoftDeleteExtension({
-    models: {
-      User: {
-        field: 'deletedAt',
-        createValue: (deleted) => {
-          if (deleted) return new Date()
-          return null
-        }
-      },
-      Announcement: {
-        field: 'deletedAt',
-        createValue: (deleted) => {
-          if (deleted) return new Date()
-          return null
-        }
-      },
-      Paste: {
-        field: 'deletedAt',
-        createValue: (deleted) => {
-          if (deleted) return new Date()
-          return null
-        }
-      },
-      Comment: {
-        field: 'deletedAt',
-        createValue: (deleted) => {
-          if (deleted) return new Date()
-          return null
-        }
-      },
-      Notification: {
-        field: 'deletedAt',
-        createValue: (deleted) => {
-          if (deleted) return new Date()
-          return null
-        }
-      }
-    }
-  })
-)
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient
+}
+
+/**
+ * Base PrismaClient singleton.
+ * Soft-delete & expiration visibility filtering is enforced explicitly via
+ * `visiblePasteWhere()` on user-facing queries so physical cleanup jobs
+ * (e.g. `/api/task`) can still perform real `deleteMany()` operations.
+ */
+const client = globalForPrisma.prisma ?? new PrismaClient()
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = client
+}
 
 export default client

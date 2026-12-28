@@ -1,15 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /* eslint-disable @typescript-eslint/no-var-requires */
-/**  @type {(options?: import('unplugin-icons/resolver').ComponentResolverOption) => (name: string) => string | undefined} */
-const IconsResolver = require('unplugin-icons/resolver').default
-/**  @type {(options?: import('unplugin-auto-import/types').Options) => any} */
-const AutoImports = require('unplugin-auto-import/webpack').default
-/**  @type {(options?: import('unplugin-icons/types').Options) => any} */
-const Icons = require('unplugin-icons/webpack').default
 // const UnoCSS = require('@unocss/webpack').default
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true'
-})
+const withBundleAnalyzer =
+  process.env.ANALYZE === 'true'
+    ? require('@next/bundle-analyzer')({
+        enabled: true
+      })
+    : (config) => config
 const withNextIntl = require('next-intl/plugin')(
   // This is the default (also the `src` folder is supported out of the box)
   './libs/i18n.tsx'
@@ -43,6 +40,12 @@ const nextConfig = {
    * @returns
    */
   webpack(config) {
+    /** @type {(options?: import('unplugin-icons/resolver').ComponentResolverOption) => (name: string) => string | undefined} */
+    const IconsResolver = require('unplugin-icons/resolver').default
+    /** @type {(options?: import('unplugin-auto-import/types').Options) => any} */
+    const AutoImports = require('unplugin-auto-import/webpack').default
+    /** @type {(options?: import('unplugin-icons/types').Options) => any} */
+    const Icons = require('unplugin-icons/webpack').default
     // config.experiments = {
     //   ...config.experiments,
     //   topLevelAwait: true // Enable Top Level Await
@@ -66,6 +69,7 @@ const nextConfig = {
           /\.[tj]sx?$/, // .ts, .tsx, .js, .jsx
           /\.md$/ // .md
         ],
+        exclude: [/[\\/]node_modules[\\/]/, /[\\/](utils|hooks)[\\/]/],
         eslintrc: {
           enabled: true
         },

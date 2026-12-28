@@ -1,4 +1,5 @@
 import client from '@/libs/prisma/client'
+import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import { codeToHTMLWithTransformers } from '@/libs/shiki'
 import { Content } from '@/libs/validation/paste'
 import { getUserAvatar } from '@/utils/user'
@@ -23,12 +24,20 @@ import CodePreviewIntlProvider from './_components/CodePreviewIntlProvider'
 // }
 
 async function getPasteData(cuid: string) {
-  return client.paste.findUnique({
+  return client.paste.findFirst({
     where: {
-      id: cuid
+      id: cuid,
+      ...visiblePasteWhere()
     },
     include: {
-      user: true
+      user: {
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          avatar: true
+        }
+      }
     }
   })
 }

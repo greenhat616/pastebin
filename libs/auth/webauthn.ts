@@ -1,5 +1,5 @@
 import { env } from '@/env.mjs'
-import { getCookie, setCookie } from '@/utils/cookies'
+import { deleteCookie, getCookie, setCookie } from '@/utils/cookies'
 import { type User } from '@prisma/client'
 import {
   generateAuthenticationOptions,
@@ -24,6 +24,77 @@ import { createUser } from '../services/users/user'
 import 'server-only'
 
 const appURL = new URL(env.NEXT_PUBLIC_APP_URL)
+
+const CHALLENGE_TTL_MS = 5 * 60 * 1000
+const consumedChallenges = new Map<string, number>()
+
+type WebAuthnChallengePurpose = 'register' | 'authenticate'
+
+type WebAuthnChallengePayload = {
+  challenge: string
+  purpose: WebAuthnChallengePurpose
+  subject: string
+}
+
+function pruneConsumedChallenges(now: number) {
+  for (const [challenge, expiresAt] of consumedChallenges) {
+    if (expiresAt <= now) {
+      consumedChallenges.delete(challenge)
+    }
+  }
+}
+
+async function storeWebAuthnChallenge(
+  challenge: string,
+  purpose: WebAuthnChallengePurpose,
+  subject: string
+) {
+  const payload: WebAuthnChallengePayload = { challenge, purpose, subject }
+  await setCookie('next-auth.challenge', JSON.stringify(payload), {
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/',
+    sign: true,
+    maxAge: 60 * 5 // 5 minutes
+  })
+}
+
+async function consumeWebAuthnChallenge(
+  expectedPurpose: WebAuthnChallengePurpose,
+  expectedSubject: string
+): Promise<string> {
+  const challengeCookie = await getCookie('next-auth.challenge', {
+    signed: true
+  })
+  await deleteCookie('next-auth.challenge')
+  if (!challengeCookie) throw new Error('No challenge found')
+
+  let payload: WebAuthnChallengePayload
+  try {
+    payload = JSON.parse(challengeCookie.value) as WebAuthnChallengePayload
+  } catch {
+    throw new Error('Invalid challenge payload')
+  }
+
+  if (
+    !payload ||
+    typeof payload.challenge !== 'string' ||
+    !payload.challenge ||
+    payload.purpose !== expectedPurpose ||
+    payload.subject !== expectedSubject
+  ) {
+    throw new Error('Challenge mismatch')
+  }
+
+  const now = Date.now()
+  pruneConsumedChallenges(now)
+  if (consumedChallenges.has(payload.challenge)) {
+    throw new Error('Challenge already consumed')
+  }
+  consumedChallenges.set(payload.challenge, now + CHALLENGE_TTL_MS)
+
+  return payload.challenge
+}
 
 export type Authenticator = {
   // SQL: Encode to base64url then store as `TEXT`. Index this column
@@ -50,6 +121,12 @@ export const baseConfig = {
   attestationType: 'none'
 } satisfies Omit<GenerateRegistrationOptionsOpts, 'userID' | 'userName'>
 
+function getRegistrationSubject(
+  user: User | { name: string | null; email: string }
+) {
+  return 'id' in user ? `user:${user.id}` : `email:${user.email}`
+}
+
 export async function getUserRegisterOptions(
   user: User | { name: string | null; email: string }
 ) {
@@ -74,13 +151,11 @@ export async function getUserRegisterOptions(
         ) as AuthenticatorTransportFuture[]) || []
     }))
   })
-  setCookie('next-auth.challenge', options.challenge, {
-    httpOnly: true,
-    sameSite: 'strict',
-    path: '/',
-    sign: true,
-    maxAge: 60 * 5 // 5 minutes
-  })
+  await storeWebAuthnChallenge(
+    options.challenge,
+    'register',
+    getRegistrationSubject(user)
+  )
   return options
 }
 
@@ -96,11 +171,13 @@ export async function verifyUserRegistration(
   user: User | { email: string; name: string },
   ctx: RegistrationResponseJSON
 ): Promise<VerifyUserResult> {
-  const challenge = await getCookie('next-auth.challenge', { signed: true }) // Must be signed
-  if (!challenge) throw new Error('No challenge found')
+  const expectedChallenge = await consumeWebAuthnChallenge(
+    'register',
+    getRegistrationSubject(user)
+  )
   const verification = await verifyRegistrationResponse({
     response: ctx,
-    expectedChallenge: challenge.value,
+    expectedChallenge,
     expectedOrigin: env.NEXT_PUBLIC_APP_URL,
     expectedRPID: baseConfig.rpID
   })
@@ -172,13 +249,11 @@ export async function getUserAuthenticationOptions(user: { id: string }) {
     })),
     rpID: baseConfig.rpID
   })
-  setCookie('next-auth.challenge', options.challenge, {
-    httpOnly: true,
-    sameSite: 'strict',
-    path: '/',
-    sign: true,
-    maxAge: 60 * 5 // 5 minutes
-  })
+  await storeWebAuthnChallenge(
+    options.challenge,
+    'authenticate',
+    `user:${user.id}`
+  )
   return options
 }
 
@@ -186,8 +261,10 @@ export async function verifyUserAuthentication(
   user: { id: string },
   ctx: AuthenticationResponseJSON
 ): Promise<VerifyUserResult> {
-  const challenge = await getCookie('next-auth.challenge', { signed: true }) // Must be signed
-  if (!challenge) throw new Error('No challenge found')
+  const expectedChallenge = await consumeWebAuthnChallenge(
+    'authenticate',
+    `user:${user.id}`
+  )
   const authenticator = await client.authenticator.findFirst({
     where: {
       credentialID: ctx.id,
@@ -201,7 +278,7 @@ export async function verifyUserAuthentication(
 
   const verification = await verifyAuthenticationResponse({
     response: ctx,
-    expectedChallenge: challenge.value,
+    expectedChallenge,
     expectedOrigin: env.NEXT_PUBLIC_APP_URL,
     expectedRPID: baseConfig.rpID,
     authenticator: {

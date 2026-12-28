@@ -1,19 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { submitPasteNormalAction } from '@/actions/paste'
-import { codeToHTML, getShikiAllSupportedLanguages } from '@/libs/shiki'
+import {
+  renderPastePreviewAction,
+  submitPasteNormalAction
+} from '@/actions/paste'
+import { ResponseCode } from '@/enums/response'
+import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
 import { CreateNormalSnippetForm } from '@/libs/validation/paste'
 import { ReducerDispatcher } from '@/utils/types'
 import { Box, Card, Flex, Input, Textarea } from '@chakra-ui/react'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
-import { useAsyncEffect } from 'ahooks'
 import { Select } from 'chakra-react-select'
 import 'client-only'
 import { useTranslations } from 'next-intl'
-import React, { useReducer, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 
 import { useFormStatus } from 'react-dom'
-import type { BundledLanguage } from 'shiki/bundle/full'
 import { toaster } from './ui/toaster'
 
 type Props = {
@@ -84,11 +86,18 @@ export function CreateNormalSnippet(props: Props) {
   const t = useTranslations()
 
   // Generates Options with i18n
-  const syntaxOptions = syntaxes.reduce(
-    (acc, syntax) => {
-      return [...acc, { label: syntax.name || syntax.id, value: syntax.id }]
-    },
-    [{ label: t('components.code_form.form.syntax.plain_text'), value: 'text' }]
+  const syntaxOptions = useMemo(
+    () => [
+      {
+        label: t('components.code_form.form.syntax.plain_text'),
+        value: 'text'
+      },
+      ...syntaxes.map((syntax) => ({
+        label: syntax.name || syntax.id,
+        value: syntax.id
+      }))
+    ],
+    [t]
   )
   const expirationOptions = [
     {
@@ -163,24 +172,34 @@ export function CreateNormalSnippet(props: Props) {
   )
 
   const contentRef = useRef<HTMLTextAreaElement>(null)
-  // Reactive Render Preview
-  useAsyncEffect(async () => {
-    setContentPreview(() => 'Rendering...')
-    try {
-      const result = await codeToHTML(formState.content, {
-        lang: formState.syntax as BundledLanguage
+  const previewSeqRef = useRef(0)
+  // On-demand server-side render preview (only when preview panel is open)
+  useEffect(() => {
+    if (!isPreview) return
+    const seq = ++previewSeqRef.current
+    setContentPreview('Rendering...')
+    void renderPastePreviewAction({
+      content: formState.content,
+      syntax: formState.syntax || 'text'
+    })
+      .then((res) => {
+        if (seq !== previewSeqRef.current) return
+        if (res.status !== ResponseCode.OK || !res.data) {
+          setContentPreview(`Rendering Error: ${res.error || 'Unknown error'}.`)
+          return
+        }
+        setContentPreview(res.data.html)
       })
-      setContentPreview(() => result)
-    } catch (err) {
-      console.error(err)
-      setContentPreview(
-        () =>
+      .catch((err) => {
+        if (seq !== previewSeqRef.current) return
+        console.error(err)
+        setContentPreview(
           `Rendering Error: ${
             (err as Error)?.message
           }. You can see the error in the console.`
-      )
-    }
-  }, [formState.content, formState.syntax])
+        )
+      })
+  }, [isPreview, formState.content, formState.syntax])
 
   return (
     <form className={props.className} action={action}>
@@ -216,7 +235,6 @@ export function CreateNormalSnippet(props: Props) {
             instanceId="syntax"
             name="syntax"
             className="cursor-text"
-            useBasicStyles
             options={syntaxOptions}
             placeholder={t('components.code_form.form.syntax.placeholder')}
             value={syntaxOptions.find((o) => o.value === formState.syntax)}
@@ -240,7 +258,6 @@ export function CreateNormalSnippet(props: Props) {
             instanceId="expiration"
             name="expiration"
             className="cursor-text"
-            useBasicStyles
             options={expirationOptions}
             placeholder={t('components.code_form.form.expiration.placeholder')}
             value={expirationOptions.find(

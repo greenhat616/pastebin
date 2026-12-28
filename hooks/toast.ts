@@ -52,13 +52,13 @@ export function useToastFeedback<E extends Event>(
   )
 
   return useMemoizedFn((e: E) => {
-    let res = undefined as Awaitable<void>
+    let res: Awaitable<void>
     try {
       res = props.fn(e)
-    } catch (e) {
+    } catch (err) {
       const msg =
         typeof messages.error === 'function'
-          ? messages.error(e as Error)
+          ? messages.error(err as Error)
           : messages.error
       toastFeedback(
         {
@@ -66,22 +66,18 @@ export function useToastFeedback<E extends Event>(
         },
         'error'
       )
-    } finally {
-      // judge the result of the function
-      if (!res) {
-        // It must be no promise returned
-        toastFeedback(messages as ToastMessages, 'success')
-        return
-      }
-      // Otherwise, it must be a promise returned
+      return
+    }
+
+    if (res && typeof (res as Promise<void>).then === 'function') {
       res
         .then(() => {
           toastFeedback(messages as ToastMessages, 'success')
         })
-        .catch((e) => {
+        .catch((err) => {
           const msg =
             typeof messages.error === 'function'
-              ? messages.error(e as Error)
+              ? messages.error(err as Error)
               : messages.error
           toastFeedback(
             {
@@ -90,6 +86,8 @@ export function useToastFeedback<E extends Event>(
             'error'
           )
         })
+    } else {
+      toastFeedback(messages as ToastMessages, 'success')
     }
   })
 }

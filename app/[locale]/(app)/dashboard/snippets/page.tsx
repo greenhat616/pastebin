@@ -1,6 +1,7 @@
 import { IntlClientProvider } from '@/components/server-provider'
 import { auth } from '@/libs/auth'
 import client from '@/libs/prisma/client'
+import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import { Paste } from '@prisma/client'
 import { pick } from 'lodash-es'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
@@ -12,7 +13,8 @@ import Snippet from './_components/snippet'
 function getSnippets(userID: string) {
   return client.paste.findMany({
     where: {
-      userId: userID
+      userId: userID,
+      ...visiblePasteWhere()
     },
     orderBy: {
       createdAt: 'desc'

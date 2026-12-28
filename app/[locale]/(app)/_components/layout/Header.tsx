@@ -51,7 +51,7 @@ export function Header(props: Props) {
                 />
                 <Box className={styles['menu-container']}>
                   <Box className={styles.menu}>
-                    <Navigation platform="mobile" />
+                    <Navigation platform="pc" />
                   </Box>
                 </Box>
               </Box>
