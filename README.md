@@ -30,7 +30,7 @@ A lightweight and modern paste bin.
 
 :gear: CSS utils with `Tailwind CSS` v4 (CSS-first `@theme`)
 
-:package: Package management with `pnpm` on `Node.js` 24
+:package: Package management with `pnpm` 12 on `Node.js` 24
 
 :zap: Syntax highlight with `shiki` 4
 

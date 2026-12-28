@@ -18,11 +18,11 @@
     "postinstall": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('node_modules/.bin/husky')){cp.execSync('husky',{stdio:'inherit'})}if(fs.existsSync('node_modules/.bin/prisma')&&fs.existsSync('node_modules/.bin/pastebin-prisma')){cp.execSync('npm run db:gen:prod',{stdio:'inherit'})}\"",
     "test": "vitest run",
     "lint": "run-p lint:*",
-    "lint:prettier": "prettier --check \"**/*.{css,html,json,md,ts,tsx,yaml,yml}\"",
+    "lint:prettier": "prettier --check \"**/*.{css,html,json,md,mts,ts,tsx,yaml,yml}\"",
     "lint:eslint": "eslint --cache .",
     "lint:ts": "tsc --noEmit",
     "fmt": "run-s fmt:*",
-    "fmt:prettier": "prettier --write \"**/*.{css,html,json,md,ts,tsx,yaml,yml}\"",
+    "fmt:prettier": "prettier --write \"**/*.{css,html,json,md,mts,ts,tsx,yaml,yml}\"",
     "fmt:eslint": "eslint --fix --cache .",
     "pkg:fmt": "prettier --write package.json",
     "pkg:sort": "pnpm dlx sort-package-json",
@@ -67,7 +67,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "5.2.0",
+    "@vitejs/plugin-react": "6.4.0",
     "babel-plugin-react-compiler": "1.0.0",
     "cross-env": "10.1.0",
     "dotenv": "18.0.10",
@@ -85,6 +85,7 @@
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "oauth": {
@@ -97,7 +98,8 @@
     "prisma"
   ],
   "engines": {
-    "node": "24.x"
+    "node": "24.x",
+    "pnpm": "12.x"
   },
-  "packageManager": "pnpm@9.15.9+sha512.68046141893c66fad01c079231128e9afb89ef87e2691d69e4d40eee228988295fd4682181bae55b58418c3a253bde65a505ec7c5f9403ece5cc3cd37dcf2531"
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0"
 }
