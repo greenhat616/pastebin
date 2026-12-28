@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import Content from './_components/layouts/content'
 import GoBackButton from './_components/layouts/go-back-button'
 import Logo from './_components/layouts/logo'
-import styles from './layout.module.scss'
+import styles from './layout.module.css'
 
 type Props = {
   children: React.ReactNode

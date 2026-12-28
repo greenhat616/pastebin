@@ -9,7 +9,6 @@ import { type Paste } from '@/generated/prisma/client'
 
 import { Link } from '@/libs/navigation'
 import { motion } from 'motion/react'
-import styles from './snippet.module.scss'
 
 export type SnippetProps = {
   locale: string
@@ -30,7 +29,7 @@ export default function Snippet({ locale, snippet }: SnippetProps) {
           key={snippet.id}
           variant="outline"
           rounded="2xl"
-          className={styles.snippet}
+          className="flex"
         >
           <Card.Header>
             <Flex>

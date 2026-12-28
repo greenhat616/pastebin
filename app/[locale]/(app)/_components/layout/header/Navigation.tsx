@@ -3,7 +3,7 @@ import { Link, usePathname } from '@/libs/navigation'
 import { classNames } from '@/utils/helper'
 import { useTranslations } from 'next-intl'
 import { useMemo } from 'react'
-import styles from '../Header.module.scss'
+import styles from '../Header.module.css'
 
 const items = [
   { key: 'home', href: '/', current: true },

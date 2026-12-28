@@ -2,7 +2,7 @@ import React from 'react'
 
 // Global CSS
 // import 'uno.css'
-import '@/styles/global.scss'
+import '@/styles/global.css'
 
 // Lib
 import { Analytics } from '@vercel/analytics/react'

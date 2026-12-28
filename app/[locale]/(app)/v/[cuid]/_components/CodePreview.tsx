@@ -5,10 +5,9 @@ import { classNames } from '@/utils/helper'
 import { Box, Card } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import React, { useCallback, useMemo } from 'react'
-import styles from './CodePreview.module.scss'
+import styles from './CodePreview.module.css'
 import ShikiHeader from './shiki/Header'
 import LineNumbers from './shiki/LineNumbers'
-import './shiki/shiki.scss'
 
 type Props = {
   content: string

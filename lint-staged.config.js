@@ -5,5 +5,5 @@ module.exports = {
     () => 'tsc -p tsconfig.json --noEmit'
   ],
   '**.{js,jsx,mjs}': ['prettier --write', 'eslint'],
-  '*.scss,*.css': ['stylelint --config .stylelintrc.js']
+  '*.css': ['prettier --write']
 }

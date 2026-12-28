@@ -1,0 +1,86 @@
+.auth-layout {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  z-index: 0;
+  justify-content: center;
+  position: relative;
+
+  .go-back-button {
+    position: absolute;
+    top: 1.25rem;
+    left: 1.25rem;
+    padding: 0.5rem 1.25rem;
+    display: none;
+  }
+
+  &::before {
+    min-height: 100vh;
+    height: 100%;
+    width: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    content: ' ';
+    background: url('https://bingw.jasonzeng.dev/?resolution=UHD&index=random')
+      no-repeat center center;
+    background-size: cover;
+  }
+
+  .main {
+    width: 90%;
+    margin-inline: auto;
+    margin-top: 5rem;
+    z-index: 1;
+
+    .logo {
+      width: 5rem;
+      height: 5rem;
+      margin-inline: auto;
+      margin-bottom: 2.5rem;
+
+      .inner {
+        width: 5rem;
+        height: 5rem;
+      }
+    }
+
+    .container {
+      width: 100%;
+      background-color: hsl(var(--card));
+      color: hsl(var(--card-foreground));
+      border: 1px solid hsl(var(--border));
+      border-radius: 1.5rem;
+      box-shadow:
+        0 10px 15px -3px rgb(0 0 0 / 0.1),
+        0 4px 6px -4px rgb(0 0 0 / 0.1);
+      padding: 2.5rem;
+    }
+  }
+}
+
+@media (min-width: 768px) {
+  .auth-layout {
+    .go-back-button {
+      display: block;
+    }
+
+    .main {
+      width: 50%;
+      margin-top: 6rem;
+    }
+  }
+}
+
+@media (min-width: 1280px) {
+  .auth-layout .main {
+    width: 33.333333%;
+  }
+}
+
+@media (min-width: 1536px) {
+  .auth-layout .main {
+    width: 25%;
+  }
+}
