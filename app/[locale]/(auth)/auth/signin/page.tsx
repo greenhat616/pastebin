@@ -80,7 +80,7 @@ function PageInner({
       </Grid>
       {/* Social Login */}
       <Box position="relative" paddingY="4">
-        <AbsoluteCenter bg="white" px="4">
+        <AbsoluteCenter className="bg-card text-muted-foreground px-4">
           {t('auth.signin.divider')}
         </AbsoluteCenter>
       </Box>

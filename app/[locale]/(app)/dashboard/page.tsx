@@ -1,5 +1,5 @@
 import { getCurrentSession } from '@/libs/dal/auth'
-import { newDayjs } from '@/utils/formatter'
+import { formatFullDate } from '@/utils/formatter'
 import { getLocale, getTimeZone } from 'next-intl/server'
 import Header from './_components/header'
 import Shell from './_components/shell'
@@ -8,7 +8,7 @@ export default async function DashboardPage() {
   const session = await getCurrentSession()
   const locale = await getLocale()
   const timeZone = await getTimeZone({ locale })
-  const now = newDayjs(undefined, { locale, timeZone })
+  const now = formatFullDate(new Date(), { locale, timeZone })
   return (
     <Shell>
       <Header

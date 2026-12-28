@@ -2,7 +2,7 @@ import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { Box } from '@chakra-ui/react'
 import { motion } from 'motion/react'
 import { HiOutlineClipboardDocument, HiOutlineShare } from 'react-icons/hi2'
-import styles from '../CodePreview.module.scss'
+import styles from '../CodePreview.module.css'
 type Props = {
   lang: string
   onCopyClick?: (e: MouseEvent | PointerEvent | TouchEvent) => void

@@ -1,6 +1,7 @@
 // Note that it is a Server Component
-import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl'
-import { getNow, getTimeZone } from 'next-intl/server'
+import { ClientIntlProvider } from '@/components/client-intl-provider'
+import type { AbstractIntlMessages } from 'next-intl'
+import { getTimeZone } from 'next-intl/server'
 import 'server-only'
 
 type IntlProviderProps = {
@@ -14,11 +15,10 @@ export async function IntlClientProvider({
   messages,
   children
 }: IntlProviderProps) {
-  const now = await getNow({ locale })
   const timeZone = await getTimeZone({ locale })
   return (
-    <NextIntlClientProvider now={now} timeZone={timeZone} messages={messages}>
+    <ClientIntlProvider locale={locale} timeZone={timeZone} messages={messages}>
       {children}
-    </NextIntlClientProvider>
+    </ClientIntlProvider>
   )
 }

@@ -55,6 +55,12 @@ vi.mock('@/libs/shiki', () => ({
 vi.mock('next/navigation', () => ({
   notFound: mockNotFound
 }))
+vi.mock('next/cache', () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn()
+}))
 vi.mock('next-intl', () => ({
   useLocale: vi.fn(() => 'en'),
   useTranslations: vi.fn(() => (k: string) => k),
@@ -68,9 +74,6 @@ vi.mock('@/components/ui/toaster', () => ({
   toaster: {
     create: mockToasterCreate
   }
-}))
-vi.mock('ahooks', () => ({
-  useMemoizedFn: <T extends (...args: never[]) => unknown>(fn: T) => fn
 }))
 vi.mock('@/components/server-provider', () => ({
   IntlClientProvider: ({ children }: { children: unknown }) => children

@@ -1,6 +1,7 @@
 import { ResponseCode } from '@/enums/response'
 import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
+import { invalidatePasteCache } from '@/libs/dal/paste'
 import client from '@/libs/prisma/client'
 import { fail, success } from '@/utils/response'
 import crypto from 'node:crypto'
@@ -78,6 +79,9 @@ export async function GET(req: NextRequest) {
           }
         })
       ])
+      for (const id of expiredIds) {
+        invalidatePasteCache(id)
+      }
     }
 
     return success(null)

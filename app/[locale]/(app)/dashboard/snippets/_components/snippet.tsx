@@ -2,14 +2,13 @@
 
 import { PasteType } from '@/enums/paste'
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
-import { formatPasteType, newDayjs } from '@/utils/formatter'
+import { formatPasteType, formatRelativeTime } from '@/utils/formatter'
 import { Card, Flex } from '@chakra-ui/react'
 import { Tag } from '@/components/ui/tag'
 import { type Paste } from '@/generated/prisma/client'
 
 import { Link } from '@/libs/navigation'
 import { motion } from 'motion/react'
-import styles from './snippet.module.scss'
 
 export type SnippetProps = {
   locale: string
@@ -17,7 +16,7 @@ export type SnippetProps = {
   snippet: Paste
 }
 
-export default function Snippet({ locale, timeZone, snippet }: SnippetProps) {
+export default function Snippet({ locale, snippet }: SnippetProps) {
   return (
     <motion.div
       whileHover={{ scale: 1.03 }}
@@ -30,7 +29,7 @@ export default function Snippet({ locale, timeZone, snippet }: SnippetProps) {
           key={snippet.id}
           variant="outline"
           rounded="2xl"
-          className={styles.snippet}
+          className="flex"
         >
           <Card.Header>
             <Flex>
@@ -53,20 +52,12 @@ export default function Snippet({ locale, timeZone, snippet }: SnippetProps) {
             </p>
             <div className="flex gap-3 mt-5">
               <p className="truncate flex-1 text-sm">
-                Posted on:{' '}
-                {newDayjs(snippet.createdAt, {
-                  timeZone,
-                  locale
-                }).fromNow()}
+                Posted on: {formatRelativeTime(snippet.createdAt, { locale })}
               </p>
 
               {!!snippet.expiredAt && (
                 <Tag>
-                  Expired{' '}
-                  {newDayjs(snippet.expiredAt, {
-                    timeZone,
-                    locale
-                  }).fromNow()}
+                  Expired {formatRelativeTime(snippet.expiredAt, { locale })}
                 </Tag>
               )}
             </div>

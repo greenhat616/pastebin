@@ -21,7 +21,7 @@ import {
   HiOutlineBell,
   HiOutlineXMark
 } from 'react-icons/hi2'
-import styles from './Header.module.scss'
+import styles from './Header.module.css'
 import Navigation from './header/Navigation'
 
 type Props = {

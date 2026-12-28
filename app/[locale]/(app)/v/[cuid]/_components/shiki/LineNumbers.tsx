@@ -1,7 +1,7 @@
 import { attrsToLines } from '@/libs/shiki/languages'
 import { classNames } from '@/utils/helper'
 import { Box } from '@chakra-ui/react'
-import styles from '../CodePreview.module.scss'
+import styles from '../CodePreview.module.css'
 type Props = {
   lines: number
   highlightLines?: string

@@ -2,10 +2,11 @@ import { getCurrentSession } from '@/libs/dal/auth'
 import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { redirect } from 'next/navigation'
+import { Suspense } from 'react'
 import Content from './_components/layouts/content'
 import GoBackButton from './_components/layouts/go-back-button'
 import Logo from './_components/layouts/logo'
-import styles from './layout.module.scss'
+import styles from './layout.module.css'
 
 type Props = {
   children: React.ReactNode
@@ -21,18 +22,25 @@ function GoBack() {
   )
 }
 
-export default async function AuthLayout(props: Props) {
+async function AuthGuard({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession()
   if (session) {
     redirect('/')
   }
+  return <>{children}</>
+}
 
+export default function AuthLayout(props: Props) {
   return (
     <Box className={styles['auth-layout']}>
       <GoBack />
       <Box className={styles.main}>
         <Logo className={styles.logo} emojiClassName={styles.inner} />
-        <Content className={styles.container}>{props.children}</Content>
+        <Content className={styles.container}>
+          <Suspense>
+            <AuthGuard>{props.children}</AuthGuard>
+          </Suspense>
+        </Content>
       </Box>
     </Box>
   )

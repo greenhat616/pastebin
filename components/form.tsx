@@ -13,7 +13,7 @@ import { useForm, useStore } from '@tanstack/react-form'
 import { Select } from 'chakra-react-select'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
 import { toaster } from './ui/toaster'
@@ -140,20 +140,21 @@ export function CreateNormalSnippet(props: Props) {
   const previewSeqRef = useRef(0)
 
   const currentContent = useStore(form.store, (state) => state.values.content)
+  const deferredContent = useDeferredValue(currentContent)
   const currentSyntax = useStore(
     form.store,
     (state) => state.values.syntax || 'text'
   )
-  const previewKey = `${currentSyntax}:${currentContent}`
+  const previewKey = `${currentSyntax}:${deferredContent}`
   const contentPreview =
     previewState.key === previewKey ? previewState.html : 'Rendering...'
 
   useEffect(() => {
     if (!isPreview) return
     const seq = ++previewSeqRef.current
-    const currentKey = `${currentSyntax}:${currentContent}`
+    const currentKey = `${currentSyntax}:${deferredContent}`
     void renderPastePreviewAction({
-      content: currentContent,
+      content: deferredContent,
       syntax: currentSyntax
     })
       .then((res) => {
@@ -177,7 +178,7 @@ export function CreateNormalSnippet(props: Props) {
           }. You can see the error in the console.`
         })
       })
-  }, [isPreview, currentContent, currentSyntax])
+  }, [isPreview, deferredContent, currentSyntax])
 
   return (
     <form

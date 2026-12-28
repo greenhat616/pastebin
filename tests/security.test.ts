@@ -79,7 +79,10 @@ vi.mock('next/navigation', () => ({
   redirect: mockRedirect
 }))
 vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn()
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn()
 }))
 vi.mock('next-intl/server', () => ({
   getTranslations: vi.fn(async () => {
