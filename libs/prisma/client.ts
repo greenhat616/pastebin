@@ -1,19 +1,30 @@
 import { env } from '@/env.mjs'
 import { PrismaClient } from '@/generated/prisma/client'
+import {
+  resolvePgConnectionConfig,
+  type ResolvedPgConnectionConfig
+} from '@/libs/prisma/connection'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
+
+export { resolvePgConnectionConfig, type ResolvedPgConnectionConfig }
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
 }
 
-function createPrismaClient() {
-  const connectionString = env.PG_URL ?? 'postgresql://localhost:5432/pastebin'
-  const pool = new Pool({
-    connectionString,
-    max: env.PG_POOL_MAX
+export function createPrismaClient() {
+  const isBuildPhase =
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    Boolean(process.env.SKIP_ENV_VALIDATION)
+  const { poolConfig, schema } = resolvePgConnectionConfig(env.PG_URL, {
+    directUrl: env.PG_DIRECT_URL,
+    poolMax: env.PG_POOL_MAX,
+    pgSslModeEnv: process.env.PGSSLMODE,
+    strict: env.NODE_ENV === 'production' && !isBuildPhase
   })
-  const adapter = new PrismaPg(pool)
+  const pool = new Pool(poolConfig)
+  const adapter = new PrismaPg(pool, { schema })
   return new PrismaClient({ adapter })
 }
 

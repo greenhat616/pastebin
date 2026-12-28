@@ -30,6 +30,11 @@
       }
     }
   },
+  "home": {
+    "badge": "Code Sharing",
+    "title": "Create & share code snippets",
+    "subtitle": "Syntax highlighting across languages, live preview, and configurable expiration in one click."
+  },
   "errors": {
     "unauthorized": "Authentication required",
     "account_suspended": "Your account has been suspended",
@@ -159,8 +164,10 @@
         },
         "content": {
           "label": "Content",
-          "placeholder": "Enter your code, snippet, or text here..."
+          "placeholder": "Enter your code, snippet, or text here...",
+          "characters": "{count} / {max} chars"
         },
+        "hint": "Powered by Shiki syntax highlighting with live preview",
         "actions": {
           "submit": "Submit",
           "preview": "Preview",

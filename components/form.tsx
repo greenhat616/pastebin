@@ -21,6 +21,7 @@ import { toaster } from './ui/toaster'
 type Props = {
   defaultNickname?: string
   className?: string
+  variant?: 'card' | 'plain'
   onSuccess?: (pasteID: string) => void // If it exists, it prevents auto redirect and calls onSuccess instead.
 }
 
@@ -29,9 +30,11 @@ type SelectOption<T> = {
   value: T
 }
 
+const MAX_CONTENT_LENGTH = 65535
 const syntaxes = getShikiAllSupportedLanguages()
 
 export function CreateNormalSnippet(props: Props) {
+  const { variant = 'card' } = props
   const t = useTranslations()
 
   const syntaxOptions = useMemo<SelectOption<string>[]>(
@@ -180,16 +183,27 @@ export function CreateNormalSnippet(props: Props) {
       })
   }, [isPreview, deferredContent, currentSyntax])
 
+  const isCard = variant === 'card'
+
   return (
     <form
-      className={props.className}
+      className={classNames(
+        isCard &&
+          'overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm',
+        props.className
+      )}
       onSubmit={(e) => {
         e.preventDefault()
         e.stopPropagation()
         void form.handleSubmit()
       }}
     >
-      <Flex gap={4} direction={{ base: 'column', md: 'row' }}>
+      <div
+        className={classNames(
+          'grid grid-cols-1 gap-4 md:grid-cols-3',
+          isCard && 'border-b border-border bg-muted/30 p-5 sm:p-6'
+        )}
+      >
         <form.Field name="poster">
           {(field) => {
             const errorText = getFieldError(
@@ -199,7 +213,7 @@ export function CreateNormalSnippet(props: Props) {
             )
             return (
               <Field
-                w={{ base: '100%', md: '33.3333%' }}
+                w="100%"
                 invalid={!!errorText}
                 label={t('components.code_form.form.poster.label')}
                 errorText={errorText}
@@ -208,6 +222,9 @@ export function CreateNormalSnippet(props: Props) {
                 <Input
                   name={field.name}
                   type="text"
+                  bg="hsl(var(--surface-field))"
+                  borderColor="hsl(var(--border))"
+                  rounded="lg"
                   placeholder={t(
                     'components.code_form.form.poster.placeholder'
                   )}
@@ -229,7 +246,7 @@ export function CreateNormalSnippet(props: Props) {
             )
             return (
               <Field
-                w={{ base: '100%', md: '33.3333%' }}
+                w="100%"
                 invalid={!!errorText}
                 label={t('components.code_form.form.syntax.label')}
                 errorText={errorText}
@@ -237,7 +254,19 @@ export function CreateNormalSnippet(props: Props) {
                 <Select<SelectOption<string>, false>
                   instanceId="syntax"
                   name={field.name}
-                  className="cursor-text"
+                  className="w-full cursor-text"
+                  chakraStyles={{
+                    container: (provided) => ({
+                      ...provided,
+                      width: '100%'
+                    }),
+                    control: (provided) => ({
+                      ...provided,
+                      borderRadius: 'var(--chakra-radii-lg)',
+                      borderColor: 'hsl(var(--border))',
+                      backgroundColor: 'hsl(var(--surface-field))'
+                    })
+                  }}
                   options={syntaxOptions}
                   placeholder={t(
                     'components.code_form.form.syntax.placeholder'
@@ -264,7 +293,7 @@ export function CreateNormalSnippet(props: Props) {
             )
             return (
               <Field
-                w={{ base: '100%', md: '33.3333%' }}
+                w="100%"
                 invalid={!!errorText}
                 label={t('components.code_form.form.expiration.label')}
                 errorText={errorText}
@@ -275,7 +304,19 @@ export function CreateNormalSnippet(props: Props) {
                 <Select<SelectOption<number>, false>
                   instanceId="expiration"
                   name={field.name}
-                  className="cursor-text"
+                  className="w-full cursor-text"
+                  chakraStyles={{
+                    container: (provided) => ({
+                      ...provided,
+                      width: '100%'
+                    }),
+                    control: (provided) => ({
+                      ...provided,
+                      borderRadius: 'var(--chakra-radii-lg)',
+                      borderColor: 'hsl(var(--border))',
+                      backgroundColor: 'hsl(var(--surface-field))'
+                    })
+                  }}
                   options={expirationOptions}
                   placeholder={t(
                     'components.code_form.form.expiration.placeholder'
@@ -293,9 +334,58 @@ export function CreateNormalSnippet(props: Props) {
             )
           }}
         </form.Field>
-      </Flex>
+      </div>
 
-      <Box className="mt-4">
+      <Box className={classNames(isCard ? 'p-5 sm:p-6' : 'mt-4')}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-medium text-foreground">
+            {t('components.code_form.form.content.label')}
+          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {t('components.code_form.form.content.characters', {
+                count: currentContent.length,
+                max: MAX_CONTENT_LENGTH
+              })}
+            </span>
+            <div
+              role="group"
+              aria-label="Editor mode"
+              className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                aria-pressed={!isPreview}
+                onClick={() => {
+                  setPreview(false)
+                  contentRef.current?.focus()
+                }}
+                className={classNames(
+                  'rounded-md px-2.5 py-1 font-medium transition-colors',
+                  !isPreview
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {t('components.code_form.form.actions.edit')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={isPreview}
+                onClick={() => setPreview(true)}
+                className={classNames(
+                  'rounded-md px-2.5 py-1 font-medium transition-colors',
+                  isPreview
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {t('components.code_form.form.actions.preview')}
+              </button>
+            </div>
+          </div>
+        </div>
+
         <form.Field name="content">
           {(field) => {
             const errorText = getFieldError(
@@ -304,23 +394,22 @@ export function CreateNormalSnippet(props: Props) {
               t
             )
             return (
-              <Field
-                invalid={!!errorText}
-                label={t('components.code_form.form.content.label')}
-                errorText={errorText}
-              >
+              <Field invalid={!!errorText} errorText={errorText}>
                 <Card.Root
                   variant="outline"
-                  height="md"
+                  height="380px"
+                  rounded="xl"
                   p={0}
                   hidden={!isPreview}
+                  overflow="hidden"
+                  data-testid="snippet-preview-card"
                 >
                   <Card.Body
-                    paddingX="1em"
-                    paddingY="0.5em"
-                    lineHeight="short"
+                    paddingX="1.25rem"
+                    paddingY="1rem"
+                    lineHeight="tall"
                     dangerouslySetInnerHTML={{ __html: contentPreview }}
-                    className="overflow-y-auto"
+                    className="font-code h-full overflow-y-auto text-sm"
                     onClick={() => {
                       setPreview((s) => !s)
                       contentRef.current?.focus()
@@ -330,16 +419,24 @@ export function CreateNormalSnippet(props: Props) {
 
                 <Textarea
                   ref={contentRef}
-                  className={classNames('font-mono', isPreview && 'hidden')}
+                  className={classNames(
+                    'font-code text-sm leading-relaxed',
+                    isPreview && 'hidden'
+                  )}
                   name={field.name}
+                  aria-label={t('components.code_form.form.content.label')}
                   placeholder={t(
                     'components.code_form.form.content.placeholder'
                   )}
-                  height="md"
+                  bg="hsl(var(--surface-field))"
+                  borderColor="hsl(var(--border))"
+                  rounded="xl"
+                  padding="1rem"
+                  height="380px"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
-                  resize="none"
+                  resize="vertical"
                 />
               </Field>
             )
@@ -347,31 +444,49 @@ export function CreateNormalSnippet(props: Props) {
         </form.Field>
       </Box>
 
-      <Flex className="mt-4 md:mt-6" justify="flex-end" gap={4}>
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {(isSubmitting) => {
-            const loading = isSubmitting || isPending
-            return (
-              <Button
-                colorScheme="blue"
-                variant="solid"
-                type="submit"
-                loading={loading}
-                disabled={loading}
-                loadingText={t('components.code_form.form.submitting')}
-              >
-                {t('components.code_form.form.actions.submit')}
-              </Button>
-            )
-          }}
-        </form.Subscribe>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setPreview((s) => !s)}
-        >
-          {t('components.code_form.form.actions.preview')}
-        </Button>
+      <Flex
+        className={classNames(
+          isCard
+            ? 'flex-col gap-3 border-t border-border bg-muted/20 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6'
+            : 'mt-4 justify-end gap-3 md:mt-6'
+        )}
+      >
+        {isCard && (
+          <p className="text-xs text-muted-foreground">
+            {t('components.code_form.form.hint')}
+          </p>
+        )}
+        <Flex justify="flex-end" gap={3}>
+          <Button
+            type="button"
+            variant="outline"
+            rounded="lg"
+            onClick={() => setPreview((s) => !s)}
+          >
+            {isPreview
+              ? t('components.code_form.form.actions.edit')
+              : t('components.code_form.form.actions.preview')}
+          </Button>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => {
+              const loading = isSubmitting || isPending
+              return (
+                <Button
+                  colorPalette="blue"
+                  variant="solid"
+                  rounded="lg"
+                  px={6}
+                  type="submit"
+                  loading={loading}
+                  disabled={loading}
+                  loadingText={t('components.code_form.form.submitting')}
+                >
+                  {t('components.code_form.form.actions.submit')}
+                </Button>
+              )
+            }}
+          </form.Subscribe>
+        </Flex>
       </Flex>
     </form>
   )
