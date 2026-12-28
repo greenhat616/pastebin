@@ -12,6 +12,8 @@ import('./env.mjs')
 const nextConfig = {
   reactStrictMode: true,
   reactCompiler: true,
+  cacheComponents: true,
+  partialPrefetching: true,
   skipTrailingSlashRedirect: true,
   serverExternalPackages: ['@node-rs/argon2'],
   experimental: {

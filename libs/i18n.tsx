@@ -2,7 +2,6 @@ import { env } from '@/env.mjs'
 import { routing } from '@/libs/navigation'
 import { hasLocale } from 'next-intl'
 import { getRequestConfig } from 'next-intl/server'
-import { headers } from 'next/headers'
 import type React from 'react'
 
 export default getRequestConfig(async ({ requestLocale }) => {
@@ -10,13 +9,9 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const locale = hasLocale(routing.locales, requested)
     ? requested
     : routing.defaultLocale
-  const header = await headers()
-  const now = header.get('x-now')
-  const timeZone = header.get('x-time-zone') ?? 'Asia/Shanghai'
   return {
     locale,
-    now: now ? new Date(now) : undefined,
-    timeZone,
+    timeZone: 'Asia/Shanghai',
     messages: (await import(`@/messages/${locale}.json`)).default,
     defaultTranslationValues: {
       globalString: 'Global string',

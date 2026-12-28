@@ -55,6 +55,12 @@ vi.mock('@/libs/shiki', () => ({
 vi.mock('next/navigation', () => ({
   notFound: mockNotFound
 }))
+vi.mock('next/cache', () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn()
+}))
 vi.mock('next-intl', () => ({
   useLocale: vi.fn(() => 'en'),
   useTranslations: vi.fn(() => (k: string) => k),

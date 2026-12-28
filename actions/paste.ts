@@ -2,8 +2,13 @@
 
 import { PasteType } from '@/enums/paste'
 import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
+import { invalidatePasteCache } from '@/libs/dal/paste'
 import client from '@/libs/prisma/client'
-import { ActionError, publicActionClient } from '@/libs/safe-action'
+import {
+  ActionError,
+  authActionClient,
+  publicActionClient
+} from '@/libs/safe-action'
 import { codeToHTML } from '@/libs/shiki'
 import {
   Content,
@@ -82,4 +87,29 @@ export const submitPasteNormalAction = publicActionClient
 
     revalidatePath('/dashboard/snippets')
     return { id: newPaste.id }
+  })
+
+export const deletePasteAction = authActionClient
+  .metadata({ actionName: 'deletePaste' })
+  .inputSchema(z.object({ id: z.string().min(1) }))
+  .outputSchema(z.object({ id: z.string() }))
+  .action(async ({ parsedInput, ctx }) => {
+    const res = await client.paste.updateMany({
+      where: {
+        id: parsedInput.id,
+        userId: ctx.user.id,
+        deletedAt: null
+      },
+      data: {
+        deletedAt: new Date()
+      }
+    })
+    if (res.count === 0) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested resource was not found.'
+      })
+    }
+    invalidatePasteCache(parsedInput.id)
+    revalidatePath('/dashboard/snippets')
+    return { id: parsedInput.id }
   })

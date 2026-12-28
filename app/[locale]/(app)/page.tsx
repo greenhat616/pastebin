@@ -2,42 +2,38 @@ import { IntlClientProvider } from '@/components/server-provider'
 import { getCurrentSession } from '@/libs/dal/auth'
 import { Flex } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
-import { useLocale, useMessages, type AbstractIntlMessages } from 'next-intl'
+import { type AbstractIntlMessages } from 'next-intl'
+import { getLocale, getMessages } from 'next-intl/server'
+import { Suspense } from 'react'
 import Announcement from './_components/home/Announcement'
 import { CreateSnippetForm } from './_components/home/form'
-type Props = {
-  params: Promise<{ locale: string }>
-}
 
-function CreateSnippetIntlProvider({
-  children
-}: {
-  children: React.ReactNode
-}) {
-  const locale = useLocale()
-  const messages = useMessages()
+async function HomeSnippetSection() {
+  const [session, locale, messages] = await Promise.all([
+    getCurrentSession(),
+    getLocale(),
+    getMessages()
+  ])
   return (
     <IntlClientProvider
       locale={locale}
       messages={pick(messages, 'components', 'home') as AbstractIntlMessages}
     >
-      {children}
+      <CreateSnippetForm
+        className="mt-4"
+        nickname={session ? session.user.name || undefined : undefined}
+      />
     </IntlClientProvider>
   )
 }
 
-// Home Page
-export default async function Home(props: Props) {
-  const session = await getCurrentSession()
+export default function Home() {
   return (
     <Flex direction="column">
       <Announcement />
-      <CreateSnippetIntlProvider>
-        <CreateSnippetForm
-          className="mt-4"
-          nickname={session ? session.user.name || undefined : undefined}
-        />
-      </CreateSnippetIntlProvider>
+      <Suspense>
+        <HomeSnippetSection />
+      </Suspense>
     </Flex>
   )
 }
