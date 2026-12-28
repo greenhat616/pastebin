@@ -1,74 +1,66 @@
 # PasteBin
 
-A lightweight and modern paste bin and url shortener.
+A lightweight, modern paste bin and snippet manager built on Next.js 16 App Router, React 19, Prisma 7, and Better Auth.
 
 ## Features
 
-:yum: Next.js 14 with `App Directory` support
+- **Next.js 16 (App Router + Turbopack + Cache Components)** & **React 19** with **React Compiler** enabled
+  - Server Components + `React.cache()` Data Access Layer (DAL) for deduplicated server-side data fetching
+  - Next.js 16 `'use cache'` + `cacheTag()` for immutable paste rendering with per-request expiration/soft-delete guards
+  - Lightweight `proxy.ts` request boundary combining `next-intl` routing and optimistic session checks
+- **Typed Server Actions** with `next-safe-action` & `zod` v4
+  - Three-tier middleware pipeline (`publicActionClient` → `authActionClient` → `stepUpActionClient`)
+  - Client forms powered by `@tanstack/react-form` with Zod Standard Schema validation
+- **Authentication & Passkeys** with `better-auth` + `@better-auth/passkey`
+  - Email/password (`@node-rs/argon2`), GitHub & Google OAuth, Passkey Conditional UI (`autoFill`), sessionless Passkey signup, and email password reset
+  - Pure React 19 RSC Passkey management (`use()` + `<Suspense>` + `useOptimistic()`) with anti-lockout protection
+- **Database ORM & Multi-Runtime Prisma CLI** with `prisma` 7 (`@prisma/adapter-pg`)
+  - Workspace CLI package `@pastebin/prisma-scripts` (`pastebin-prisma`) with zero third-party dependencies, layered `.env` loading, multi-adapter discovery, and Node / Bun / Deno compatibility
+- **Syntax Highlighting** with `shiki` 4
+  - Server-only on-demand language highlighting with a zero-runtime static language metadata registry for client components
+- **UI & Styling** with **Chakra UI v3**, **Tailwind CSS v4** (CSS-first `@theme`), **Motion**, `react-icons`, and `next-themes`
+- **Internationalization** with `next-intl` 4 (`en` & `zh-CN`) and native `Intl` date/time formatting
+- **Type-Safe Environment Variables** with `@t3-oss/env-nextjs`
+- **Quality & Testing**: TypeScript, ESLint 9 (Flat Config), Prettier, Vitest, Husky v9, lint-staged, Commitlint, and GitHub Actions CI (Node 24 LTS)
 
-- `RSC` (React Server Component) for global state hold and data fetching
-- `React Server Actions` for forms mutation
-  - A React style full stack solution, a alternative to `tRPC`
+## Prerequisites
 
-:globe_with_meridians: I18n with `next-intl` 3
+- **Node.js** `24.x` (LTS)
+- **pnpm** (`corepack enable`)
+- **PostgreSQL** database
 
-:closed_lock_with_key: Auth with `next-auth` 5, including full OAuth support and basic credentials.
+## Environment Variables
 
-- `next-auth` with `prisma` adapter, so that it is not support Edge environment in api route.
-- Credentials password hashed with `argon2`
+Copy `.env.example` to `.env.local` and fill in your values (validated at startup by `env.mjs`):
 
-:smirk: Auto Imports with `unplugin-auto-import` and `unplugin-icons`
+- **Database**: `DB_ADAPTER=postgresql`, `PG_URL`, `PG_DIRECT_URL` (optional: `PG_POOL_MAX`)
+- **Auth**: `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET`), `BETTER_AUTH_URL` / `NEXT_PUBLIC_APP_URL`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`
+- **Optional**: `RESEND_API_KEY` & `EMAIL_FROM` (for password reset emails), `CRON_TASK_TOKEN` / `CRON_SECRET` (for `/api/task` expired paste cleanup), `NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR`
 
-- Necessary `Next.js` components, utils, hooks, and icons are auto imported, so that you don't need to import them manually.
-
-:shield: Validation with `zod`
-
-:gem: Database ORM with `prisma`
-
-- Upcoming multi-drivers support, including `PostgreSQL`, `MySQL`, `SQLite`, `SQL Server`, and `MongoDB`
-
-:atom_symbol: UI with `Chakra UI`
-
-:gear: CSS utils library ~~`UnoCSS`~~, use `Tailwind CSS` instead.
-
-- `UnoCSS` is a better choice for `Tailwind CSS`, but there are issues blocked the use in `webpack` or `postcss`, waiting for the fix.
-
-:screwdriver: Hooks library, provided by `react-use` and `ahooks`
-
-:package: Package management with `bun`
-
-:zap: Syntax highlight with `shikiji`
-
-:nazar_amulet: Environment variables providing and validating with `@t3-oss/env`
-
-:rainbow: `TypeScript` native support
-
-:policeman: Lints and CI process with `husky` and `lint-staged`, checking via `eslint`, `tsc`, `prettier`, and `stylelint`
-
-## Installation
-
-You should define `database` related environment variables in `.env.local` file before running the app.
-
-It is required by `prisma` to generate database schema and types.
+## Getting Started
 
 ```bash
-bun i # Install dependencies and generate database schema and types
+# Install dependencies and generate Prisma client
+pnpm install
+
+# Apply database migrations
+pnpm db:migrate:dev
+
+# Start the development server (http://localhost:6754)
+pnpm dev
 ```
 
-## Development
+## Scripts
 
 ```bash
-bun dev
-```
-
-## Build
-
-```bash
-bun run build
-```
-
-## Preview
-
-```bash
-bun start
+pnpm dev                # Start Next.js dev server on port 6754
+pnpm build              # Generate Prisma client (prod) & build with Turbopack
+pnpm start              # Start production server
+pnpm lint               # Run Prettier, ESLint 9, and TypeScript checks in parallel
+pnpm fmt                # Format and auto-fix with Prettier and ESLint
+pnpm test               # Run Vitest test suite
+pnpm db:gen             # Generate Prisma client (development)
+pnpm db:migrate:deploy  # Deploy Prisma migrations (production)
+pnpm db:status          # Check Prisma migration status
+pnpm db:validate        # Validate Prisma schema
 ```
