@@ -19,7 +19,6 @@ import {
   type AbstractIntlMessages
 } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
-import { headers } from 'next/headers'
 import Credentials from './_components/Credentials'
 import OAuthProvider from './_components/OAuthProvider'
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -92,13 +91,23 @@ function PageInner({
 
 type Props = {
   params: Promise<{ locale: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 export default async function SignInPage(props: Props) {
-  const header = await headers()
-  const searchParams = header.get('x-search-params')
-    ? `?${header.get('x-search-params')}`
-    : ``
+  const resolvedSearchParams = await props.searchParams
+  const urlSearchParams = new URLSearchParams()
+  for (const [key, value] of Object.entries(resolvedSearchParams)) {
+    if (typeof value === 'string') {
+      urlSearchParams.set(key, value)
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        urlSearchParams.append(key, item)
+      }
+    }
+  }
+  const queryString = urlSearchParams.toString()
+  const searchParams = queryString ? `?${queryString}` : ''
   return (
     <SignInPageIntlProviders>
       <Stack gap={4}>

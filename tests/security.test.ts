@@ -131,7 +131,7 @@ import {
   modifyProfileAction,
   removeAuthenticatorAction
 } from '@/actions/user'
-import ProfilePage from '@/app/[locale]/(app)/dashboard/settings/@profile/page'
+import ProfileSection from '@/app/[locale]/(app)/dashboard/settings/_components/profile-section'
 import { GET as runCronTask } from '@/app/api/task/route'
 import { authorizeWebAuthnCredentials } from '@/libs/auth/config'
 import { verifyUserAuthentication } from '@/libs/auth/webauthn'
@@ -378,7 +378,7 @@ describe('P0 Security Regression Tests', () => {
       expect(JSON.stringify(res)).not.toContain('password')
     })
 
-    it('@profile page queries user with explicit select whitelist excluding password', async () => {
+    it('ProfileSection queries user with explicit select whitelist excluding password', async () => {
       mockAuth.mockResolvedValue({
         user: { id: 'user-1', email: 'alice@example.com' }
       })
@@ -392,7 +392,7 @@ describe('P0 Security Regression Tests', () => {
       })
       mockPrisma.account.findMany.mockResolvedValue([])
 
-      await ProfilePage()
+      await ProfileSection()
       const queryArg = mockPrisma.user.findUnique.mock.calls[0][0]
       expect(queryArg.select).toEqual({
         id: true,

@@ -5,7 +5,7 @@ import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import { Paste } from '@prisma/client'
 import { pick } from 'lodash-es'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
-import { getTimeZone } from 'next-intl/server'
+import { getLocale, getTimeZone } from 'next-intl/server'
 import { HiOutlineInbox } from 'react-icons/hi2'
 import Header from '../_components/header'
 import Shell from '../_components/shell'
@@ -47,8 +47,7 @@ function AddButtonIntlProvider({ children }: { children: React.ReactNode }) {
 }
 
 export default async function SnippetsPage() {
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const locale = useLocale()
+  const locale = await getLocale()
   const timeZone = await getTimeZone({ locale })
   const session = await auth()
   const snippets = await getSnippets(session!.user.id)

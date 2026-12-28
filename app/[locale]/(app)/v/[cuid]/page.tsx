@@ -6,8 +6,8 @@ import { formatDateTime, newDayjs } from '@/utils/formatter'
 import { getUserAvatar } from '@/utils/user'
 import { Flex, Text } from '@chakra-ui/react'
 import { Avatar } from '@/components/ui/avatar'
-import { useLocale, useTranslations } from 'next-intl'
-import { getTimeZone } from 'next-intl/server'
+import { useTranslations } from 'next-intl'
+import { getLocale, getTimeZone } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import CodePreview from './_components/CodePreview'
 import CodePreviewIntlProvider from './_components/CodePreviewIntlProvider'
@@ -105,8 +105,7 @@ function renderCode(code: string, language: string) {
 }
 
 export default async function View(props: Props) {
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const locale = useLocale()
+  const locale = await getLocale()
   const timeZone = await getTimeZone({ locale })
   // if (!checkUUIDValidation(props.params.cuid)) return notFound()
   const { cuid } = await props.params

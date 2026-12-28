@@ -11,26 +11,24 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/types'
 import { wrapTranslationKey } from '@/utils/strings'
 import { useLatest, useMemoizedFn } from 'ahooks'
-import { useState, useTransition } from 'react'
+import { useState, useRef, useTransition } from 'react'
 import { HiShieldCheck } from 'react-icons/hi2'
 import { toaster } from './ui/toaster'
 
 export function TwiceConfirmation({ onSuccess }: { onSuccess: () => void }) {
-  const [token, setToken] = useState('')
-  const latestToken = useLatest(token)
+  const tokenRef = useRef('')
   const [pending, startTransition] = useTransition()
   const [authType, setAuthType] = useState(CredentialsAuthType.WebAuthn)
   const [password, setPassword] = useState('')
   const latestAuthType = useLatest(authType)
 
   const requestTwiceConfirmation = useMemoizedFn(() => {
-    latestToken.current = crypto.randomUUID() // Generate a new token
-    setToken(latestToken.current)
+    tokenRef.current = crypto.randomUUID() // Generate a new token
     startTransition(async () => {
       // 1. Request twice confirmation token
       // 2. If no authenticator found, set needPassword to true, otherwise, continue
       const requestRes = await requestTwiceConfirmationTokenAction({
-        token: latestToken.current
+        token: tokenRef.current
       })
       if (
         requestRes.status === ResponseCode.OperationFailed &&
@@ -81,7 +79,7 @@ export function TwiceConfirmation({ onSuccess }: { onSuccess: () => void }) {
       // console.log(token)
       const finishRes = await confirmTwiceAction({
         authType: latestAuthType.current,
-        token: latestToken.current,
+        token: tokenRef.current,
         ctx: authResp
       })
       if (finishRes.status !== ResponseCode.OK) {
@@ -103,7 +101,7 @@ export function TwiceConfirmation({ onSuccess }: { onSuccess: () => void }) {
     startTransition(async () => {
       const finishRes = await confirmTwiceAction({
         authType: latestAuthType.current,
-        token: latestToken.current,
+        token: tokenRef.current,
         password: password
       })
       if (finishRes.status !== ResponseCode.OK) {

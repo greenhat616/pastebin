@@ -134,7 +134,10 @@ export function CreateNormalSnippet(props: Props) {
   ]
 
   const [isPreview, setPreview] = useState(false)
-  const [contentPreview, setContentPreview] = useState('')
+  const [previewState, setPreviewState] = useState<{
+    key: string
+    html: string
+  }>({ key: '', html: '' })
   const [formState, formStateDispatch] = useReducer(formStateReducer, {
     ...initialFormState,
     poster: props.defaultNickname || ''
@@ -176,11 +179,14 @@ export function CreateNormalSnippet(props: Props) {
 
   const contentRef = useRef<HTMLTextAreaElement>(null)
   const previewSeqRef = useRef(0)
+  const previewKey = `${formState.syntax || 'text'}:${formState.content}`
+  const contentPreview =
+    previewState.key === previewKey ? previewState.html : 'Rendering...'
   // On-demand server-side render preview (only when preview panel is open)
   useEffect(() => {
     if (!isPreview) return
     const seq = ++previewSeqRef.current
-    setContentPreview('Rendering...')
+    const currentKey = `${formState.syntax || 'text'}:${formState.content}`
     void renderPastePreviewAction({
       content: formState.content,
       syntax: formState.syntax || 'text'
@@ -188,19 +194,23 @@ export function CreateNormalSnippet(props: Props) {
       .then((res) => {
         if (seq !== previewSeqRef.current) return
         if (res.status !== ResponseCode.OK || !res.data) {
-          setContentPreview(`Rendering Error: ${res.error || 'Unknown error'}.`)
+          setPreviewState({
+            key: currentKey,
+            html: `Rendering Error: ${res.error || 'Unknown error'}.`
+          })
           return
         }
-        setContentPreview(res.data.html)
+        setPreviewState({ key: currentKey, html: res.data.html })
       })
       .catch((err) => {
         if (seq !== previewSeqRef.current) return
         console.error(err)
-        setContentPreview(
-          `Rendering Error: ${
+        setPreviewState({
+          key: currentKey,
+          html: `Rendering Error: ${
             (err as Error)?.message
           }. You can see the error in the console.`
-        )
+        })
       })
   }, [isPreview, formState.content, formState.syntax])
 

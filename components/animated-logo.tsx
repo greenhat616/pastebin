@@ -2,13 +2,7 @@
 import { classNames } from '@/utils/helper'
 import { AnimatePresence, motion } from 'framer-motion'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-
-type EmojiProps = {
-  className?: string
-  index: number
-  setIndex: (index: number) => void
-}
+import { useSyncExternalStore } from 'react'
 
 const emojis: ReadonlyArray<[string, string]> = [
   ['face-with-tears-of-joy', '😂'],
@@ -39,36 +33,14 @@ const emojis: ReadonlyArray<[string, string]> = [
   ['smiling-face-with-sunglasses', '😎']
 ]
 
-function Emoji(props: EmojiProps) {
-  const { index, setIndex } = props
-  const [isClient, setIsClient] = useState(false) // prevent SSR
-  const pathname = usePathname()
-  // random pick emoji while route change
-  const [prevPathname, setPrevPathname] = useState(pathname)
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname)
-    setIndex(Math.floor(Math.random() * emojis.length))
+const subscribeNoop = () => () => {}
+
+function getEmojiIndexForPath(pathname: string): number {
+  let hash = 0
+  for (let i = 0; i < pathname.length; i++) {
+    hash = (hash * 31 + pathname.charCodeAt(i)) >>> 0
   }
-
-  useEffect(() => {
-    // prevent SSR
-    setIsClient(true)
-  }, [])
-
-  if (!isClient) return null
-  const [label, symbol] = emojis[index] ?? emojis[0]
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className={classNames(
-        'inline-flex items-center justify-center w-10 h-10 text-3xl leading-none select-none',
-        props.className
-      )}
-    >
-      {symbol}
-    </span>
-  )
+  return hash % emojis.length
 }
 
 export type AnimatedLogoProps = {
@@ -77,7 +49,15 @@ export type AnimatedLogoProps = {
 }
 
 export default function AnimatedLogo(props: AnimatedLogoProps) {
-  const [index, setIndex] = useState(Math.floor(Math.random() * emojis.length))
+  const pathname = usePathname() || '/'
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  )
+  const index = getEmojiIndexForPath(pathname)
+  const [label, symbol] = emojis[index] ?? emojis[0]
+
   return (
     <AnimatePresence>
       <motion.div
@@ -95,11 +75,18 @@ export default function AnimatedLogo(props: AnimatedLogoProps) {
         whileTap={{ scale: 0.8, rotate: -90 }}
         className={classNames('w-10 h-10', props.className)}
       >
-        <Emoji
-          className={props.emojiClassName}
-          index={index}
-          setIndex={setIndex}
-        />
+        {isClient && (
+          <span
+            role="img"
+            aria-label={label}
+            className={classNames(
+              'inline-flex items-center justify-center w-10 h-10 text-3xl leading-none select-none',
+              props.emojiClassName
+            )}
+          >
+            {symbol}
+          </span>
+        )}
       </motion.div>
     </AnimatePresence>
   )

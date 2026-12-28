@@ -1,12 +1,13 @@
 'use client'
 
-import { Link, pathnames } from '@/libs/navigation'
+import { Link } from '@/libs/navigation'
 import { useSelectedLayoutSegment } from 'next/navigation'
 import { ComponentProps } from 'react'
 
-export default function NavigationLink<
-  Pathname extends keyof typeof pathnames
->({ href, ...rest }: ComponentProps<typeof Link<Pathname>>) {
+export default function NavigationLink({
+  href,
+  ...rest
+}: ComponentProps<typeof Link>) {
   const selectedLayoutSegment = useSelectedLayoutSegment()
   const pathname = selectedLayoutSegment ? `/${selectedLayoutSegment}` : '/'
   const isActive = pathname === href
