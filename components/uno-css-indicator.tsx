@@ -1,4 +1,5 @@
 import { RuntimeMode } from '@/enums/app'
+import { getRuntimeMode } from '@/utils/app'
 
 const mode = getRuntimeMode()
 

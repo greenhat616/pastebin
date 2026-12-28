@@ -1,6 +1,6 @@
 'use client'
 import { Link, usePathname } from '@/libs/navigation'
-import { Disclosure } from '@headlessui/react'
+import { classNames } from '@/utils/helper'
 import { useTranslations } from 'next-intl'
 import { useMemo } from 'react'
 import styles from '../Header.module.scss'
@@ -18,10 +18,11 @@ const items = [
 type Props = {
   className?: string
   platform?: 'pc' | 'mobile'
+  onNavigate?: () => void
 }
 
 export default function Navigation(props: Props) {
-  const { platform = 'pc' } = props
+  const { platform = 'pc', onNavigate } = props
   const pathname = usePathname()
   const t = useTranslations('app.nav.menu')
   const filteredItems = useMemo(() => {
@@ -35,38 +36,39 @@ export default function Navigation(props: Props) {
 
   return (
     <>
-      {filteredItems.map((item) =>
-        platform === 'pc' ? (
+      {filteredItems.map((item) => {
+        const isExternal = item.href.startsWith('http')
+        const itemClassName = classNames(
+          item.current ? styles.active : '',
+          styles.item,
+          props.className
+        )
+        if (isExternal || platform === 'mobile') {
+          return (
+            <a
+              key={item.key}
+              href={item.href}
+              className={itemClassName}
+              aria-current={item.current ? 'page' : undefined}
+              target={isExternal ? '_blank' : undefined}
+              rel={isExternal ? 'noopener noreferrer' : undefined}
+              onClick={onNavigate}
+            >
+              {t(item.key)}
+            </a>
+          )
+        }
+        return (
           <Link
             key={item.key}
             href={item.href as never}
-            className={classNames(
-              item.current ? styles.active : '',
-              styles.item,
-              props.className
-            )}
+            className={itemClassName}
             aria-current={item.current ? 'page' : undefined}
-            target={item.href.startsWith('http') ? '_blank' : undefined}
           >
             {t(item.key)}
           </Link>
-        ) : (
-          <Disclosure.Button
-            key={item.key}
-            as="a"
-            href={item.href}
-            className={classNames(
-              item.current ? styles.active : '',
-              styles.item,
-              props.className
-            )}
-            aria-current={item.current ? 'page' : undefined}
-            target={item.href.startsWith('http') ? '_blank' : undefined}
-          >
-            {t(item.key)}
-          </Disclosure.Button>
         )
-      )}
+      })}
     </>
   )
 }

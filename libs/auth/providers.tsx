@@ -1,14 +1,14 @@
-import GitHubIcon from '~icons/mdi/github'
-import GoogleIcon from '~icons/mdi/google'
+import { FaGithub, FaGoogle } from 'react-icons/fa6'
+
 export const providers = [
   {
     id: 'github',
     name: 'GitHub',
-    icon: <GitHubIcon />
+    icon: <FaGithub />
   },
   {
     id: 'google',
     name: 'Google',
-    icon: <GoogleIcon />
+    icon: <FaGoogle />
   }
 ]

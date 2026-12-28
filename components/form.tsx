@@ -4,8 +4,11 @@ import {
   submitPasteNormalAction
 } from '@/actions/paste'
 import { ResponseCode } from '@/enums/response'
+import { useSubmitForm } from '@/hooks/actions'
 import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
 import { CreateNormalSnippetForm } from '@/libs/validation/paste'
+import { classNames } from '@/utils/helper'
+import { translateIfKey } from '@/utils/strings'
 import { ReducerDispatcher } from '@/utils/types'
 import { Box, Card, Flex, Input, Textarea } from '@chakra-ui/react'
 import { Button } from './ui/button'

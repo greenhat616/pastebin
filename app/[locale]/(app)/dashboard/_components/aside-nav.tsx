@@ -1,6 +1,7 @@
 'use client'
 import { Link } from '@/libs/navigation'
 import { SidebarNavItem } from '@/types'
+import { classNames } from '@/utils/helper'
 import { Flex, Text } from '@chakra-ui/react'
 import { usePathname } from 'next/navigation'
 

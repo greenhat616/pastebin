@@ -1,6 +1,7 @@
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { Box } from '@chakra-ui/react'
 import { motion } from 'framer-motion'
+import { HiOutlineClipboardDocument, HiOutlineShare } from 'react-icons/hi2'
 import styles from '../CodePreview.module.scss'
 type Props = {
   lang: string
@@ -31,7 +32,7 @@ export default function ShikiHeader(props: Props) {
             if (props.onShareClick) props.onShareClick(e)
           }}
         >
-          <ISolarShareLinear className="h-7 w-7" />
+          <HiOutlineShare className="h-7 w-7" />
         </motion.div>
         <motion.div
           className={styles['copy-button']}
@@ -49,7 +50,7 @@ export default function ShikiHeader(props: Props) {
             if (props.onCopyClick) props.onCopyClick(e)
           }}
         >
-          <ISolarClipboardBroken className="h-7 w-7" />
+          <HiOutlineClipboardDocument className="h-7 w-7" />
         </motion.div>
       </Box>
     </Box>

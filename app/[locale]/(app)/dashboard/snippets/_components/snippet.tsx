@@ -2,6 +2,7 @@
 
 import { PasteType } from '@/enums/paste'
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
+import { formatPasteType, newDayjs } from '@/utils/formatter'
 import { Card, Flex } from '@chakra-ui/react'
 import { Tag } from '@/components/ui/tag'
 import { type Paste } from '@prisma/client'

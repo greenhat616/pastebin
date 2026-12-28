@@ -1,16 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
-import { Icon } from '@chakra-ui/react'
+import { classNames } from '@/utils/helper'
 import { AnimatePresence, motion } from 'framer-motion'
 import { usePathname } from 'next/navigation'
-import {
-  JSXElementConstructor,
-  ReactElement,
-  SVGProps,
-  useEffect,
-  useMemo,
-  useState
-} from 'react'
+import { useEffect, useState } from 'react'
 
 type EmojiProps = {
   className?: string
@@ -18,67 +10,37 @@ type EmojiProps = {
   setIndex: (index: number) => void
 }
 
-const emojis = [
-  ['face-with-tears-of-joy', IFluentEmojiFlatFaceWithTearsOfJoy],
-  ['grinning-squinting-face', IFluentEmojiFlatGrinningSquintingFace],
-  ['face-with-symbols-on-mouth', IFluentEmojiFlatFaceWithSymbolsOnMouth],
-  ['zany-face', IFluentEmojiFlatZanyFace],
-  ['woozy-face', IFluentEmojiFlatWoozyFace],
-  [
-    'beaming-face-with-smiling-eyes',
-    IFluentEmojiFlatBeamingFaceWithSmilingEyes
-  ],
-  ['clown-face', IFluentEmojiFlatClownFace],
-  ['exploding-head', IFluentEmojiFlatExplodingHead],
-  ['face-with-diagonal-mouth', IFluentEmojiFlatFaceWithDiagonalMouth],
-  ['angry-face', IFluentEmojiFlatAngryFace],
-  ['face-holding-back-tears', IFluentEmojiFlatFaceHoldingBackTears],
-  ['anxious-face-with-sweat', IFluentEmojiFlatAnxiousFaceWithSweat],
-  ['downcast-face-with-sweat', IFluentEmojiFlatDowncastFaceWithSweat],
-  ['face-savoring-food', IFluentEmojiFlatFaceSavoringFood],
-  ['grinning-face-with-big-eyes', IFluentEmojiFlatGrinningFaceWithBigEyes],
-  ['hot-face', IFluentEmojiFlatHotFace],
-  ['loudly-crying-face', IFluentEmojiFlatLoudlyCryingFace],
-  ['lying-face', IFluentEmojiFlatLyingFace],
-  ['ghost', IFluentEmojiFlatGhost],
-  ['grinning-face-with-sweat', IFluentEmojiFlatGrinningFaceWithSweat],
-  ['knocked-out-face', IFluentEmojiFlatKnockedOutFace],
-  ['face-with-raised-eyebrow', IFluentEmojiFlatFaceWithRaisedEyebrow],
-  ['face-with-rolling-eyes', IFluentEmojiFlatFaceWithRollingEyes],
-  ['partying-face', IFluentEmojiFlatPartyingFace],
-  ['smirking-face', IFluentEmojiFlatSmirkingFace],
-  ['smiling-face-with-sunglasses', IFluentEmojiFlatSmilingFaceWithSunglasses]
-] as Array<
-  [
-    string,
-    (
-      props: SVGProps<SVGSVGElement>
-    ) => ReactElement<any, string | JSXElementConstructor<any>>
-  ]
->
+const emojis: ReadonlyArray<[string, string]> = [
+  ['face-with-tears-of-joy', '😂'],
+  ['grinning-squinting-face', '😆'],
+  ['face-with-symbols-on-mouth', '🤬'],
+  ['zany-face', '🤪'],
+  ['woozy-face', '🥴'],
+  ['beaming-face-with-smiling-eyes', '😁'],
+  ['clown-face', '🤡'],
+  ['exploding-head', '🤯'],
+  ['face-with-diagonal-mouth', '🫤'],
+  ['angry-face', '😠'],
+  ['face-holding-back-tears', '🥹'],
+  ['anxious-face-with-sweat', '😰'],
+  ['downcast-face-with-sweat', '😓'],
+  ['face-savoring-food', '😋'],
+  ['grinning-face-with-big-eyes', '😃'],
+  ['hot-face', '🥵'],
+  ['loudly-crying-face', '😭'],
+  ['lying-face', '🤥'],
+  ['ghost', '👻'],
+  ['grinning-face-with-sweat', '😅'],
+  ['knocked-out-face', '😵'],
+  ['face-with-raised-eyebrow', '🤨'],
+  ['face-with-rolling-eyes', '🙄'],
+  ['partying-face', '🥳'],
+  ['smirking-face', '😏'],
+  ['smiling-face-with-sunglasses', '😎']
+]
 
 function Emoji(props: EmojiProps) {
   const { index, setIndex } = props
-  const extraProps = useMemo(
-    () => ({
-      className: classNames('w-10 h-10', props.className)
-    }),
-    [props]
-  )
-
-  const mergedEmojis = useMemo(
-    () =>
-      emojis.map((emoji) => {
-        const EmojiIcon = emoji[1]
-        return (
-          <Icon key={emoji[0]} {...extraProps}>
-            <EmojiIcon {...extraProps} />
-          </Icon>
-        )
-      }),
-    [extraProps]
-  )
-
   const [isClient, setIsClient] = useState(false) // prevent SSR
   const pathname = usePathname()
   // random pick emoji while route change
@@ -93,7 +55,20 @@ function Emoji(props: EmojiProps) {
     setIsClient(true)
   }, [])
 
-  return <>{isClient && mergedEmojis[index]}</>
+  if (!isClient) return null
+  const [label, symbol] = emojis[index] ?? emojis[0]
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={classNames(
+        'inline-flex items-center justify-center w-10 h-10 text-3xl leading-none select-none',
+        props.className
+      )}
+    >
+      {symbol}
+    </span>
+  )
 }
 
 export type AnimatedLogoProps = {

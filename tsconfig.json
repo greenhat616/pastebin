@@ -22,17 +22,8 @@
     "skipDefaultLibCheck": true,
     "skipLibCheck": true,
     "strict": true,
-    "target": "ESNext",
-    "types": ["unplugin-icons/types/react"]
+    "target": "ESNext"
   },
   "exclude": ["node_modules"],
-  "include": [
-    "next-env.d.ts",
-    "auto-imports.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    "app/[locale]/(auth)/_components/layouts/go-back.-buttontsx",
-    "scripts/tools/gen-oauth.mts"
-  ]
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"]
 }

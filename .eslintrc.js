@@ -9,8 +9,7 @@ module.exports = {
     'next/core-web-vitals',
     'plugin:@typescript-eslint/recommended',
     'prettier',
-    'plugin:prettier/recommended',
-    './.eslintrc-auto-import.json'
+    'plugin:prettier/recommended'
   ],
   rules: {
     'react/jsx-no-undef': 'off',

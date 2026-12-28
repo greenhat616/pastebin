@@ -1,5 +1,6 @@
 'use client'
 import { providers } from '@/libs/auth/providers'
+import { getUserAvatar } from '@/utils/user'
 import { Card, Heading, useDisclosure } from '@chakra-ui/react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
