@@ -4,10 +4,11 @@ import { ZodError } from 'zod'
 
 export interface State<T, E> {
   error?: string
-  issues?: ZodError<T>['issues'] // Validation issues
+  issues?: ZodError['issues'] // Validation issues
   status: ResponseCode
   data?: E
   ts: number
+  _phantom?: T
 }
 
 export type ActionReturn<T, E> = State<T, E>
@@ -39,8 +40,9 @@ export async function ok<T, E extends object>(
 
 type NOkProps<T, E> = {
   error?: string
-  issues?: ZodError<T>['issues'] // Validation issues
+  issues?: ZodError['issues'] // Validation issues
   data?: E
+  _phantom?: T
 }
 
 export async function nok<T, E extends object>(

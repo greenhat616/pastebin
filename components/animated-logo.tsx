@@ -1,6 +1,6 @@
 'use client'
 import { classNames } from '@/utils/helper'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'motion/react'
 import { usePathname } from 'next/navigation'
 import { useSyncExternalStore } from 'react'
 

@@ -56,7 +56,7 @@ export async function checkTwiceSignedCookie(expectedUserId?: string) {
   if (arr.length !== 2 && arr.length !== 3) {
     throw new Error('Invalid signed token')
   }
-  z.string().uuid().parse(arr[0]) // Check token
+  z.uuid().parse(arr[0]) // Check token
   const issuedAt = Number(arr[1])
   if (!Number.isFinite(issuedAt) || Date.now() - issuedAt > 1000 * 60 * 15) {
     // 15 minutes

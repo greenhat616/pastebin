@@ -1,6 +1,6 @@
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { Box } from '@chakra-ui/react'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { HiOutlineClipboardDocument, HiOutlineShare } from 'react-icons/hi2'
 import styles from '../CodePreview.module.scss'
 type Props = {
