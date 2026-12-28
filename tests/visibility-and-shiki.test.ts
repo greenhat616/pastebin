@@ -69,9 +69,6 @@ vi.mock('@/components/ui/toaster', () => ({
     create: mockToasterCreate
   }
 }))
-vi.mock('ahooks', () => ({
-  useMemoizedFn: <T extends (...args: never[]) => unknown>(fn: T) => fn
-}))
 vi.mock('@/components/server-provider', () => ({
   IntlClientProvider: ({ children }: { children: unknown }) => children
 }))

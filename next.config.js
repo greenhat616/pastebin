@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 const withBundleAnalyzer =
   process.env.ANALYZE === 'true'
     ? require('@next/bundle-analyzer')({
@@ -12,6 +11,7 @@ import('./env.mjs')
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  reactCompiler: true,
   skipTrailingSlashRedirect: true,
   serverExternalPackages: ['@node-rs/argon2'],
   experimental: {

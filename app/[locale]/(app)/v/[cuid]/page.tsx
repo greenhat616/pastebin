@@ -1,7 +1,7 @@
 import { getVisiblePasteById } from '@/libs/dal/paste'
 import { codeToHTMLWithTransformers } from '@/libs/shiki'
 import { Content } from '@/libs/validation/paste'
-import { formatDateTime, newDayjs } from '@/utils/formatter'
+import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
 import { Flex, Text } from '@chakra-ui/react'
 import { Avatar } from '@/components/ui/avatar'
 import { useTranslations } from 'next-intl'
@@ -69,10 +69,7 @@ function PosterInfo({
         <Text fontSize="sm">
           {t('code-preview.info.expiration', {
             expiration: data!.expiredAt
-              ? newDayjs(data!.expiredAt, {
-                  timeZone,
-                  locale
-                }).fromNow()
+              ? formatRelativeTime(data!.expiredAt, { locale })
               : t('code-preview.info.expiration_never')
           })}
         </Text>

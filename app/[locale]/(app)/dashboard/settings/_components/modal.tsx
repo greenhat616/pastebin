@@ -13,7 +13,7 @@ import { authClient } from '@/libs/auth/client'
 import type { SafePasskeyDTO } from '@/libs/dal/user'
 import { getFieldError } from '@/libs/validation/messages'
 import { ChangePasswordSchema } from '@/libs/validation/user'
-import { formatDateTime, newDayjs } from '@/utils/formatter'
+import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
 import {
   DialogBody,
   DialogCloseTrigger,
@@ -222,7 +222,7 @@ function PasskeysListContent({
                     content={`Created at: ${formatDateTime(passkey.createdAt)}`}
                   >
                     <p className="text-xs">
-                      Added: {newDayjs(passkey.createdAt).fromNow()}
+                      Added: {formatRelativeTime(passkey.createdAt)}
                     </p>
                   </Tooltip>
                 </div>
