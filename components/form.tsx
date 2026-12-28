@@ -216,7 +216,6 @@ export function CreateNormalSnippet(props: Props) {
             instanceId="syntax"
             name="syntax"
             className="cursor-text"
-            useBasicStyles
             options={syntaxOptions}
             placeholder={t('components.code_form.form.syntax.placeholder')}
             value={syntaxOptions.find((o) => o.value === formState.syntax)}
@@ -240,7 +239,6 @@ export function CreateNormalSnippet(props: Props) {
             instanceId="expiration"
             name="expiration"
             className="cursor-text"
-            useBasicStyles
             options={expirationOptions}
             placeholder={t('components.code_form.form.expiration.placeholder')}
             value={expirationOptions.find(

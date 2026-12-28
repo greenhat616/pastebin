@@ -16,7 +16,6 @@ export default function AppSettings() {
             instanceId="lang"
             name="syntax"
             className="cursor-text"
-            useBasicStyles
           ></Select>
         </Field>
         <Field
@@ -27,7 +26,6 @@ export default function AppSettings() {
             instanceId="theme"
             name="syntax"
             className="cursor-text"
-            useBasicStyles
           ></Select>
         </Field>
       </div>

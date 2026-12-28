@@ -37,11 +37,22 @@ async function main() {
   // run prisma generate, and pipe the output to stdout, stderr, and stdin of the current process
   console.log(chalk.cyan('Generating...'))
   console.log(chalk.cyan(`  - ${configuredDriver}`))
-  const command = `./node_modules/.bin/prisma generate --schema=./prisma/${configuredDriver}/schema.prisma`
-  console.log(chalk.gray(`    $ ${chalk.reset(command)}`))
+  const prismaBin = path.join(
+    rootDir,
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? 'prisma.cmd' : 'prisma'
+  )
+  const args = [
+    'generate',
+    `--schema=./prisma/${configuredDriver}/schema.prisma`
+  ]
+  console.log(
+    chalk.gray(`    $ ${chalk.reset(`${prismaBin} ${args.join(' ')}`)}`)
+  )
   await new Promise<void>((resolve, reject) => {
-    const p = spawn(command, {
-      shell: true,
+    const p = spawn(prismaBin, args, {
+      shell: process.platform === 'win32',
       stdio: [process.stdin, process.stdout, process.stderr],
       cwd: rootDir,
       env: process.env

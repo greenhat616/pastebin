@@ -11,9 +11,9 @@ import { notFound } from 'next/navigation'
 // import { Inter } from 'next/font/google'
 
 import { Metadata } from 'next'
-import { useLocale } from 'next-intl'
 import {
   getFormatter,
+  getLocale,
   getNow,
   getTimeZone,
   getTranslations
@@ -30,8 +30,9 @@ const firaCode = Fira_Code({
 })
 
 export async function generateMetadata({
-  params: { locale }
+  params
 }: Omit<Props, 'children'>): Promise<Metadata> {
+  const { locale } = await params
   const t = await getTranslations({
     locale: locale,
     namespace: 'app'
@@ -52,12 +53,13 @@ export async function generateMetadata({
 
 type Props = {
   children: React.ReactNode
-  params: { locale: string }
+  params: Promise<{ locale: string }>
 }
 
-export default function LocaleLayout({ children, params }: Props) {
-  const locale = useLocale()
-  if (params.locale !== locale) notFound()
+export default async function LocaleLayout({ children, params }: Props) {
+  const { locale: paramLocale } = await params
+  const locale = await getLocale()
+  if (paramLocale !== locale) notFound()
   return (
     <html lang={locale} suppressHydrationWarning>
       <body className={`${firaCode.variable} font-sans`}>
