@@ -1,6 +1,7 @@
 'use client'
 import AnimatedLogo from '@/components/animated-logo'
 import { Avatar } from '@/components/ui/avatar'
+import { ColorModeButton } from '@/components/ui/color-mode'
 import {
   MenuContent,
   MenuItem,
@@ -10,9 +11,9 @@ import {
 import { toaster } from '@/components/ui/toaster'
 import { authClient } from '@/libs/auth/client'
 import type { HeaderSessionDTO } from '@/libs/dal/auth'
-import { useRouter } from '@/libs/navigation'
+import { Link, useRouter } from '@/libs/navigation'
 import { classNames } from '@/utils/helper'
-import { Box, Link } from '@chakra-ui/react'
+import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import {
@@ -34,8 +35,15 @@ export function Header(props: Props) {
   const t = useTranslations()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
+  const handleSignInClick = () => {
+    router.push({
+      pathname: '/auth/signin',
+      query: { callbackUrl: window.location.href }
+    })
+  }
+
   return (
-    <nav className={classNames('bg-gray-800', props.className)}>
+    <nav className={classNames(styles.navbar, props.className)}>
       <Box className={styles['header-container']}>
         <Box className={styles['header']}>
           <Box className={styles['hamburger-menu-container']}>
@@ -54,10 +62,13 @@ export function Header(props: Props) {
             </button>
           </Box>
           <Box className={styles.main}>
-            <AnimatedLogo
-              className={classNames(styles.logo, 'h-10 w-10')}
-              emojiClassName="!w-10 !h-10"
-            />
+            <Link href={'/' as never} className={styles.brand}>
+              <AnimatedLogo
+                className={classNames(styles.logo, 'h-9 w-9')}
+                emojiClassName="!w-9 !h-9 !text-2xl"
+              />
+              <span className={styles['brand-name']}>{t('app.name')}</span>
+            </Link>
             <Box className={styles['menu-container']}>
               <Box className={styles.menu}>
                 <Navigation platform="pc" />
@@ -65,45 +76,39 @@ export function Header(props: Props) {
             </Box>
           </Box>
           <Box className={styles['info-panel']}>
+            <ColorModeButton />
             {!props.session ? (
               <>
                 <button
                   type="button"
+                  aria-label={t('app.nav.accounts.sign_in')}
                   className={classNames(styles['sign-in'], styles.icon)}
-                  onClick={() => {
-                    router.push({
-                      pathname: '/auth/signin',
-                      query: { callbackUrl: window.location.href }
-                    })
-                  }}
+                  onClick={handleSignInClick}
                 >
                   <HiOutlineArrowRightOnRectangle
-                    className="h-6 w-6"
+                    className="h-5 w-5"
                     aria-hidden="true"
                   />
                 </button>
-                <Link
-                  onClick={() => {
-                    router.push({
-                      pathname: '/auth/signin',
-                      query: { callbackUrl: window.location.href }
-                    })
-                  }}
+                <button
+                  type="button"
+                  onClick={handleSignInClick}
                   className={classNames(styles['sign-in'], styles.text)}
                 >
                   {t('app.nav.accounts.sign_in')}
-                </Link>
+                </button>
               </>
             ) : (
               <>
                 <button
                   type="button"
+                  aria-label="Notifications"
                   className={styles.notification}
                   onClick={() => {
                     router.push('/dashboard/notifications')
                   }}
                 >
-                  <HiOutlineBell className="h-6 w-6" aria-hidden="true" />
+                  <HiOutlineBell className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <Box className={styles.user}>
                   <MenuRoot positioning={{ placement: 'bottom-end' }}>

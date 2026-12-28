@@ -1,40 +1,38 @@
 'use client'
 
-import {
-  // AlertIcon,
-  AlertTitle,
-  AlertDescription,
-  Box,
-  useDisclosure
-} from '@chakra-ui/react'
 import { Alert } from '@/components/ui/alert'
-import { CloseButton } from '@/components/ui/close-button'
+import { useDisclosure } from '@chakra-ui/react'
 
-export default function Announcement() {
-  const {
-    open: isVisible,
-    onClose,
-    onOpen
-  } = useDisclosure({ defaultOpen: true })
+export type AnnouncementProps = {
+  title?: string
+  description?: string
+  status?: 'info' | 'warning' | 'success' | 'error'
+  closable?: boolean
+}
+
+export default function Announcement({
+  title,
+  description,
+  status = 'info',
+  closable = true
+}: AnnouncementProps) {
+  const { open: isVisible, onClose } = useDisclosure({ defaultOpen: true })
+
+  if (!isVisible || (!title && !description)) {
+    return null
+  }
 
   return (
-    isVisible && (
-      <Alert className="w-full rounded-md" status="info">
-        <Box className="flex-1">
-          <AlertTitle>Success!</AlertTitle>
-          <AlertDescription>
-            Your application has been received. We will review your application
-            and respond within the next 48 hours.
-          </AlertDescription>
-        </Box>
-        <CloseButton
-          alignSelf="flex-start"
-          position="relative"
-          right={-1}
-          top={-1}
-          onClick={onClose}
-        />
-      </Alert>
-    )
+    <Alert
+      className="w-full"
+      rounded="xl"
+      variant="subtle"
+      status={status}
+      title={title}
+      closable={closable}
+      onClose={onClose}
+    >
+      {description}
+    </Alert>
   )
 }

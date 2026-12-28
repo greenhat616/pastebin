@@ -30,6 +30,11 @@
       }
     }
   },
+  "home": {
+    "badge": "代码片段分享",
+    "title": "快速创建并分享代码片段",
+    "subtitle": "支持多种编程语言语法高亮、即时预览与自定义失效时间，一键生成分享链接。"
+  },
   "errors": {
     "unauthorized": "请先登录",
     "account_suspended": "您的账户已被停用",
@@ -159,8 +164,10 @@
         },
         "content": {
           "label": "内容",
-          "placeholder": "在此输入您的代码、片段或文本..."
+          "placeholder": "在此输入您的代码、片段或文本...",
+          "characters": "{count} / {max} 字符"
         },
+        "hint": "支持 Shiki 语法高亮与实时预览",
         "actions": {
           "submit": "提交",
           "preview": "预览",

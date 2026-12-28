@@ -48,6 +48,7 @@ export function CreateSnippetModal({
         </DialogCloseTrigger>
         <DialogBody>
           <CreateNormalSnippet
+            variant="plain"
             defaultNickname={nickname}
             onSuccess={onSuccess}
           />

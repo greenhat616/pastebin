@@ -1,7 +1,17 @@
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid hsl(var(--border));
+  background-color: hsl(var(--card) / 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
 .header-container {
   margin-inline: auto;
   max-width: 80rem;
-  padding-inline: 0.5rem;
+  padding-inline: 1rem;
 }
 
 @media (min-width: 640px) {
@@ -18,25 +28,37 @@
 
 .mobile-hamburger-dropdown {
   display: block;
+  border-top: 1px solid hsl(var(--border));
+  background-color: hsl(var(--card));
 
   .menu {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    padding: 0.5rem 0.5rem 0.75rem;
+    padding: 0.75rem 1rem 1rem;
 
     .item {
       display: block;
       text-decoration: none;
-      border-radius: 0.375rem;
+      border-radius: 0.5rem;
       padding: 0.5rem 0.75rem;
-      font-size: 1rem;
+      font-size: 0.9375rem;
       line-height: 1.5rem;
       font-weight: 500;
-      color: #ffffff;
+      color: hsl(var(--muted-foreground));
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+
+      &:hover {
+        background-color: hsl(var(--accent));
+        color: hsl(var(--accent-foreground));
+      }
 
       &.active {
-        background-color: #111827;
+        background-color: hsl(var(--accent));
+        color: hsl(var(--foreground));
+        font-weight: 600;
       }
     }
   }
@@ -54,11 +76,9 @@
   height: 4rem;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
 
   .hamburger-menu-container {
-    position: absolute;
-    inset-block: 0;
-    left: 0;
     display: flex;
     align-items: center;
 
@@ -68,24 +88,27 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 0.375rem;
+      border-radius: 0.5rem;
       padding: 0.5rem;
-      color: #9ca3af;
+      color: hsl(var(--muted-foreground));
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
 
       &:hover {
-        background-color: #374151;
-        color: #ffffff;
+        background-color: hsl(var(--accent));
+        color: hsl(var(--foreground));
       }
 
-      &:focus {
-        outline: 2px solid #ffffff;
-        outline-offset: -2px;
+      &:focus-visible {
+        outline: 2px solid hsl(var(--ring));
+        outline-offset: 2px;
       }
 
       .icon {
         display: block;
-        height: 1.5rem;
-        width: 1.5rem;
+        height: 1.375rem;
+        width: 1.375rem;
         background-color: transparent;
       }
     }
@@ -96,6 +119,21 @@
     flex: 1 1 0%;
     align-items: center;
     justify-content: center;
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      text-decoration: none;
+      color: hsl(var(--foreground));
+    }
+
+    .brand-name {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: hsl(var(--foreground));
+    }
 
     .logo {
       display: flex;
@@ -108,25 +146,30 @@
 
       .menu {
         display: flex;
-        gap: 1rem;
+        align-items: center;
+        gap: 0.25rem;
 
         .item {
-          border-radius: 0.375rem;
+          border-radius: 0.5rem;
           text-decoration: none;
-          padding: 0.5rem 0.75rem;
+          padding: 0.4375rem 0.75rem;
           font-size: 0.875rem;
           line-height: 1.25rem;
           font-weight: 500;
-          color: #d1d5db;
+          color: hsl(var(--muted-foreground));
+          transition:
+            background-color 150ms ease,
+            color 150ms ease;
 
           &:hover {
-            background-color: #374151;
-            color: #ffffff;
+            background-color: hsl(var(--accent));
+            color: hsl(var(--foreground));
           }
 
           &.active {
-            background-color: #111827;
-            color: #ffffff;
+            background-color: hsl(var(--accent));
+            color: hsl(var(--foreground));
+            font-weight: 600;
           }
         }
       }
@@ -134,59 +177,66 @@
   }
 
   .info-panel {
-    position: absolute;
-    inset-block: 0;
-    right: 0;
     display: flex;
     align-items: center;
-    padding-right: 0.5rem;
+    gap: 0.5rem;
 
     .notification,
     .sign-in.icon,
     .user .avatar {
-      border-radius: 9999px;
-      background-color: #1f2937;
-      padding: 0.25rem;
-      color: #9ca3af;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.5rem;
+      background-color: transparent;
+      padding: 0.375rem;
+      color: hsl(var(--muted-foreground));
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
 
       &:hover {
-        color: #ffffff;
+        background-color: hsl(var(--accent));
+        color: hsl(var(--foreground));
       }
 
-      &:focus {
-        outline: 2px solid #ffffff;
+      &:focus-visible {
+        outline: 2px solid hsl(var(--ring));
         outline-offset: 2px;
       }
     }
 
     .sign-in {
       &.icon {
-        display: block;
+        display: inline-flex;
       }
 
       &.text {
         display: none;
-        border-radius: 0.375rem;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.5rem;
         text-decoration: none;
-        padding: 0.5rem 0.75rem;
+        padding: 0.4375rem 0.9375rem;
         font-size: 0.875rem;
         line-height: 1.25rem;
-        font-weight: 500;
-        color: #d1d5db;
+        font-weight: 600;
+        background-color: hsl(var(--primary));
+        color: hsl(var(--primary-foreground));
+        transition: opacity 150ms ease;
 
         &:hover {
-          background-color: #374151;
-          color: #ffffff;
+          opacity: 0.9;
         }
       }
     }
 
     .user {
       position: relative;
-      margin-left: 0.75rem;
 
       .avatar {
-        padding: 1px;
+        border-radius: 9999px;
+        padding: 2px;
 
         img {
           height: 2rem;
@@ -198,18 +248,18 @@
       .dropdown-menu {
         position: absolute;
         right: 0;
-        z-index: 10;
+        z-index: 50;
         margin-top: 0.5rem;
         width: 12rem;
         transform-origin: top right;
-        border-radius: 0.375rem;
+        border-radius: 0.75rem;
         background-color: hsl(var(--popover));
         color: hsl(var(--popover-foreground));
         border: 1px solid hsl(var(--border));
         padding-block: 0.25rem;
         box-shadow:
-          0 10px 15px -3px rgb(0 0 0 / 0.1),
-          0 4px 6px -4px rgb(0 0 0 / 0.1);
+          0 10px 15px -3px rgb(0 0 0 / 0.12),
+          0 4px 6px -4px rgb(0 0 0 / 0.08);
 
         &:focus {
           outline: none;
@@ -241,7 +291,7 @@
     }
 
     .main {
-      align-items: stretch;
+      align-items: center;
       justify-content: flex-start;
 
       .menu-container {
@@ -252,10 +302,7 @@
     }
 
     .info-panel {
-      position: static;
-      inset: auto;
-      margin-left: 1.5rem;
-      padding-right: 0;
+      margin-left: 1rem;
     }
   }
 }
@@ -267,7 +314,7 @@
     }
 
     &.text {
-      display: block;
+      display: inline-flex;
     }
   }
 }
