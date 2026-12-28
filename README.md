@@ -1,4 +1,4 @@
-# PasteBin
+# Pesto
 
 A lightweight and modern paste bin.
 
