@@ -42,12 +42,13 @@ export default async function SnippetsPage() {
       </Header>
       {snippets.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-          {snippets.map((snippet) => (
+          {snippets.map((snippet, index) => (
             <Snippet
               key={snippet.id}
               snippet={snippet as Paste}
               timeZone={timeZone}
               locale={locale}
+              index={index}
             />
           ))}
         </div>

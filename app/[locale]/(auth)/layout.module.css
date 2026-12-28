@@ -35,14 +35,17 @@
     z-index: 1;
 
     .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 5rem;
       height: 5rem;
       margin-inline: auto;
       margin-bottom: 2.5rem;
 
       .inner {
-        width: 5rem;
-        height: 5rem;
+        width: 100%;
+        height: 100%;
       }
     }
 

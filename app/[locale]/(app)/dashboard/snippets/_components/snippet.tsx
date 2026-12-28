@@ -1,27 +1,33 @@
 'use client'
 
+import { Tag } from '@/components/ui/tag'
 import { PasteType } from '@/enums/paste'
+import { type Paste } from '@/generated/prisma/client'
+import { getStaggerDelay, MOTION_ENTER, MOTION_SPRING } from '@/libs/motion'
+import { Link } from '@/libs/navigation'
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { formatPasteType, formatRelativeTime } from '@/utils/formatter'
 import { Card, Flex } from '@chakra-ui/react'
-import { Tag } from '@/components/ui/tag'
-import { type Paste } from '@/generated/prisma/client'
-
-import { Link } from '@/libs/navigation'
-import { motion } from 'motion/react'
+import { m } from 'motion/react'
 
 export type SnippetProps = {
   locale: string
   timeZone: string
   snippet: Paste
+  index?: number
 }
 
-export default function Snippet({ locale, snippet }: SnippetProps) {
+export default function Snippet({ locale, snippet, index = 0 }: SnippetProps) {
   return (
-    <motion.div
-      whileHover={{ scale: 1.03 }}
-      transition={{ duration: 0.2 }}
-      whileTap={{ scale: 0.98 }}
+    <m.div
+      layout="position"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        ...MOTION_ENTER,
+        delay: getStaggerDelay(index),
+        layout: MOTION_SPRING
+      }}
     >
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
       <Link href={`/v/${snippet.id}` as any}>
@@ -30,6 +36,8 @@ export default function Snippet({ locale, snippet }: SnippetProps) {
           variant="outline"
           rounded="2xl"
           className="flex"
+          transition="border-color 120ms cubic-bezier(0.2, 0, 0, 1), background-color 120ms cubic-bezier(0.2, 0, 0, 1)"
+          _hover={{ borderColor: 'border.emphasized', bg: 'bg.subtle' }}
         >
           <Card.Header>
             <Flex>
@@ -64,6 +72,6 @@ export default function Snippet({ locale, snippet }: SnippetProps) {
           </Card.Body>
         </Card.Root>
       </Link>
-    </motion.div>
+    </m.div>
   )
 }

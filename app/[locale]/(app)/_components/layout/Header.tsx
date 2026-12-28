@@ -105,7 +105,7 @@ export function Header(props: Props) {
             <Link href={'/' as never} className={styles.brand}>
               <AnimatedLogo
                 className={classNames(styles.logo, 'h-8 w-8')}
-                emojiClassName="!w-8 !h-8 !text-2xl"
+                emojiClassName="text-2xl"
               />
               <span className={styles['brand-name']}>{t('app.name')}</span>
             </Link>
