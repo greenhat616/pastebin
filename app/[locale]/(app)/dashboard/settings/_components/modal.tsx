@@ -17,7 +17,6 @@ import { DialogRoot } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
 import { Tooltip } from '@/components/ui/tooltip'
-import { ResponseCode } from '@/enums/response'
 import { useUserAuthenticatorsQuery } from '@/hooks/requests/user'
 import { getFieldError } from '@/libs/validation/messages'
 import { ChangePasswordSchema } from '@/libs/validation/user'
@@ -32,11 +31,10 @@ import {
   Input
 } from '@chakra-ui/react'
 import { startRegistration } from '@simplewebauthn/browser'
-import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/types'
 import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { useCallback, useState, useTransition } from 'react'
+import { useCallback, useState } from 'react'
 import { HiShieldCheck } from 'react-icons/hi2'
 import { BlockButtonSkeleton } from '../../_components/skeleton'
 
@@ -172,21 +170,20 @@ export function ManagePasskeysModal({
     void refetchAuthenticators()
   }, [refetchAuthenticators])
 
-  const [addAuthenticatorPending, startAddAuthenticatorTransition] =
-    useTransition()
+  const [addAuthenticatorPending, setAddAuthenticatorPending] = useState(false)
+  const { executeAsync: requestAddWebAuthn } = useAction(
+    requestAddWebAuthnAction
+  )
+  const { executeAsync: verifyAddWebAuthn } = useAction(verifyAddWebAuthnAction)
 
-  const onAddAuthenticator = useCallback(() => {
-    startAddAuthenticatorTransition(async () => {
-      let options
-      try {
-        const result = await requestAddWebAuthnAction()
-        if (result.status !== ResponseCode.OK)
-          throw new Error(result.error || 'Unknown error')
-        options = result.data
-      } catch (e) {
+  const onAddAuthenticator = useCallback(async () => {
+    setAddAuthenticatorPending(true)
+    try {
+      const challengeRes = await requestAddWebAuthn()
+      if (!challengeRes?.data) {
         toaster.error({
           title: 'Failed to request challenge.',
-          description: (e as Error).message,
+          description: challengeRes?.serverError?.message ?? 'Unknown error',
           duration: 5000
         })
         return
@@ -194,9 +191,7 @@ export function ManagePasskeysModal({
 
       let authResp
       try {
-        authResp = await startRegistration(
-          options as PublicKeyCredentialCreationOptionsJSON
-        )
+        authResp = await startRegistration(challengeRes.data)
       } catch (e) {
         toaster.error({
           title: 'Failed to request authenticator.',
@@ -211,27 +206,26 @@ export function ManagePasskeysModal({
         return
       }
 
-      try {
-        const result = await verifyAddWebAuthnAction({
-          ctx: authResp
-        })
-        if (result.status !== ResponseCode.OK)
-          throw new Error(result.error || 'Unknown error')
-        toaster.success({
-          title: 'Passkey added.',
-          description: 'Your passkey has been added.',
-          duration: 5000
-        })
-        void refetchAuthenticators()
-      } catch (e) {
+      const verifyRes = await verifyAddWebAuthn({ ctx: authResp })
+      if (!verifyRes?.data?.verified) {
         toaster.error({
           title: 'Failed to add passkey.',
-          description: (e as Error).message,
+          description: verifyRes?.serverError?.message ?? 'Unknown error',
           duration: 5000
         })
+        return
       }
-    })
-  }, [refetchAuthenticators])
+
+      toaster.success({
+        title: 'Passkey added.',
+        description: 'Your passkey has been added.',
+        duration: 5000
+      })
+      void refetchAuthenticators()
+    } finally {
+      setAddAuthenticatorPending(false)
+    }
+  }, [refetchAuthenticators, requestAddWebAuthn, verifyAddWebAuthn])
 
   return (
     <DialogRoot

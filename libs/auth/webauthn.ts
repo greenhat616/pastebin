@@ -121,15 +121,15 @@ export const baseConfig = {
   attestationType: 'none'
 } satisfies Omit<GenerateRegistrationOptionsOpts, 'userID' | 'userName'>
 
-function getRegistrationSubject(
-  user: User | { name: string | null; email: string }
-) {
+type WebAuthnRegistrationUser =
+  | Pick<User, 'id' | 'email' | 'name'>
+  | { email: string; name: string | null }
+
+function getRegistrationSubject(user: WebAuthnRegistrationUser) {
   return 'id' in user ? `user:${user.id}` : `email:${user.email}`
 }
 
-export async function getUserRegisterOptions(
-  user: User | { name: string | null; email: string }
-) {
+export async function getUserRegisterOptions(user: WebAuthnRegistrationUser) {
   const authenticators =
     'id' in user
       ? await client.authenticator.findMany({
@@ -168,7 +168,7 @@ export type VerifyUserResult =
     }
 
 export async function verifyUserRegistration(
-  user: User | { email: string; name: string },
+  user: WebAuthnRegistrationUser,
   ctx: RegistrationResponseJSON
 ): Promise<VerifyUserResult> {
   const expectedChallenge = await consumeWebAuthnChallenge(

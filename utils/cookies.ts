@@ -1,7 +1,4 @@
 import { env } from '@/env.mjs'
-import { verifyStepUpCookie } from '@/libs/auth/step-up'
-import type { StepUpPurpose } from '@/libs/auth/step-up-types'
-import { getCurrentSessionId } from '@/libs/dal/auth'
 import { sign, unsign } from 'cookie-signature'
 import type { ResponseCookie } from 'next/dist/compiled/@edge-runtime/cookies'
 import { cookies } from 'next/headers'
@@ -47,16 +44,4 @@ export async function getCookie(
 export async function deleteCookie(name: string) {
   const cookies_jar = await cookies()
   cookies_jar.delete(name)
-}
-
-export async function checkTwiceSignedCookie(
-  expectedUserId: string,
-  expectedPurpose?: StepUpPurpose
-) {
-  const sessionId = await getCurrentSessionId(expectedUserId)
-  await verifyStepUpCookie({
-    expectedUserId,
-    expectedSessionId: sessionId,
-    expectedPurpose
-  })
 }

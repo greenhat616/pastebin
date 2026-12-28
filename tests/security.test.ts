@@ -1,4 +1,3 @@
-import { ResponseCode } from '@/enums/response'
 import { Role } from '@/enums/user'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { NextRequest } from 'next/server'
@@ -309,8 +308,8 @@ describe('P0 Security Regression Tests', () => {
       })
       const r5 = await removeAuthenticatorAction({ credentialID: 'cred-1' })
 
-      expect(r1.status).not.toBe(ResponseCode.OK)
-      expect(r2.status).not.toBe(ResponseCode.OK)
+      expect(r1?.serverError?.code).toBe('STEP_UP_REQUIRED')
+      expect(r2?.serverError?.code).toBe('STEP_UP_REQUIRED')
       expect(r3?.serverError?.code).toBe('STEP_UP_REQUIRED')
       expect(r4?.serverError?.code).toBe('STEP_UP_REQUIRED')
       expect(r5?.serverError?.code).toBe('STEP_UP_REQUIRED')
@@ -354,12 +353,18 @@ describe('P0 Security Regression Tests', () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
         email: 'alice@example.com',
-        name: 'Alice'
+        name: 'Alice',
+        avatar: null,
+        website: null,
+        bio: null,
+        role: Role.User,
+        isSuspend: false,
+        deletedAt: null
       })
       mockVerifyRegistrationResponse.mockResolvedValue({ verified: false })
 
       const res = await verifyAddWebAuthnAction({ ctx: sampleRegResponse })
-      expect(res.status).toBe(ResponseCode.OperationFailed)
+      expect(res?.serverError?.code).toBe('WEBAUTHN_INVALID')
       expect(mockPrisma.authenticator.create).not.toHaveBeenCalled()
     })
   })
