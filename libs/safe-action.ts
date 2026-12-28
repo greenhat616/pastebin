@@ -1,5 +1,10 @@
-import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
-import { checkTwiceSignedCookie } from '@/utils/cookies'
+import { verifyStepUpCookie } from '@/libs/auth/step-up'
+import { StepUpPurposeSchema } from '@/libs/auth/step-up-types'
+import {
+  getCurrentSession,
+  getCurrentSessionId,
+  getCurrentUserAuthRecord
+} from '@/libs/dal/auth'
 import { getTranslations } from 'next-intl/server'
 import { createSafeActionClient } from 'next-safe-action'
 import crypto from 'node:crypto'
@@ -75,7 +80,7 @@ export async function resolveServerMessage(
 
 const ActionMetadataSchema = z.object({
   actionName: z.string().min(1),
-  stepUpPurpose: z.string().min(1).optional()
+  stepUpPurpose: StepUpPurposeSchema.optional()
 })
 
 /**
@@ -167,23 +172,28 @@ export const authActionClient = publicActionClient.use(async ({ next }) => {
 
 /**
  * Layer 3: Step-up Re-authenticated Safe Action Client
- * - Requires fresh step-up verification bound to the authenticated user
+ * - Requires fresh jose JWE step-up token bound to userId + sessionId + purpose
  */
 export const stepUpActionClient = authActionClient.use(
-  async ({ ctx, next }) => {
+  async ({ ctx, metadata, next }) => {
+    const sessionId = await getCurrentSessionId(ctx.user.id)
     try {
-      await checkTwiceSignedCookie(ctx.user.id)
+      const stepUpClaims = await verifyStepUpCookie({
+        expectedUserId: ctx.user.id,
+        expectedSessionId: sessionId,
+        expectedPurpose: metadata?.stepUpPurpose
+      })
+      return next({
+        ctx: {
+          ...ctx,
+          stepUpVerified: true as const,
+          stepUpClaims
+        }
+      })
     } catch {
       throw new ActionError('STEP_UP_REQUIRED', 'errors.step_up_required', {
         fallbackMessage: 'Additional verification is required.'
       })
     }
-
-    return next({
-      ctx: {
-        ...ctx,
-        stepUpVerified: true as const
-      }
-    })
   }
 )

@@ -1,29 +1,40 @@
 'use server'
 
 import { CredentialsAuthType } from '@/enums/app'
-import { ResponseCode } from '@/enums/response'
-import { auth, signIn } from '@/libs/auth'
+import type { Prisma } from '@/generated/prisma/client'
+import { signIn } from '@/libs/auth'
+import {
+  clearStepUpCookie,
+  consumeStepUpChallengeCookie,
+  issueStepUpChallengeCookie,
+  issueStepUpCookie
+} from '@/libs/auth/step-up'
+import { StepUpPurposeSchema } from '@/libs/auth/step-up-types'
 import {
   getUserAuthenticationOptions,
   verifyUserAuthentication
 } from '@/libs/auth/webauthn'
+import { getCurrentSessionId } from '@/libs/dal/auth'
 import client from '@/libs/prisma/client'
+import {
+  ActionError,
+  authActionClient,
+  stepUpActionClient
+} from '@/libs/safe-action'
 import {
   findUserById,
   hashPassword,
+  hasUserSetPassword,
+  parseUserExtraFields,
   verifyPassword
 } from '@/libs/services/users/user'
+import { AuthenticationResponseJSONSchema } from '@/libs/validation/auth'
 import {
-  AuthenticationResponseJSONSchema,
-  CredentialsAuthTypeSchema,
-  SignInWithPasswordSchema
-} from '@/libs/validation/auth'
-import { authActionClient } from '@/libs/safe-action'
-import { UserProfileSchema } from '@/libs/validation/user'
-import { ActionReturn, nok, ok } from '@/utils/actions'
-import { checkTwiceSignedCookie, getCookie, setCookie } from '@/utils/cookies'
-import { wrapTranslationKey } from '@/utils/strings'
-import md5 from 'md5'
+  ChangePasswordSchema,
+  SupportedOAuthProviderSchema,
+  UserProfileSchema
+} from '@/libs/validation/user'
+import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/types'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 
@@ -60,285 +71,373 @@ export const modifyProfileAction = authActionClient
     }
   })
 
-export async function requestTwiceConfirmationTokenAction({
-  token
-}: {
-  token: string
-}) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  const result = z.uuid().safeParse(token)
-  if (!result.success)
-    return nok(ResponseCode.ValidationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.request_twice_confirmation.invalid_token'
-      )
-    })
-  const authenticatorCount = await client.authenticator.count({
-    where: { userId: session.user.id }
-  })
-  // Set signed token, to prevent CSRF
-  await setCookie('user.twice_confirmed_id', md5(result.data), {
-    httpOnly: true,
-    maxAge: 60 * 15, // 15 minutes,
-    sign: true,
-    sameSite: 'strict'
-  })
-  if (authenticatorCount > 0) {
-    const options = await getUserAuthenticationOptions(session.user)
-    return ok(options)
-  } else {
-    return nok(ResponseCode.OperationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.request_twice_confirmation.no_authenticator_found'
-      )
-    })
-  }
-}
+const RequestTwiceConfirmationSchema = z.object({
+  token: z.uuid({
+    error: 'actions.user.request_twice_confirmation.invalid_token'
+  }),
+  purpose: StepUpPurposeSchema.default('general')
+})
 
-export async function confirmTwiceAction(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  input: Record<string, any>
-) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  let authType
-  let token
-  try {
-    const data = z
-      .object({
-        authType: CredentialsAuthTypeSchema,
-        token: z.uuid()
+export const requestTwiceConfirmationTokenAction = authActionClient
+  .metadata({ actionName: 'requestTwiceConfirmationToken' })
+  .inputSchema(RequestTwiceConfirmationSchema)
+  .action(
+    async ({
+      parsedInput,
+      ctx
+    }): Promise<
+      | { mode: 'webauthn'; options: PublicKeyCredentialRequestOptionsJSON }
+      | { mode: 'password' }
+    > => {
+      const sessionId = await getCurrentSessionId(ctx.user.id)
+      await issueStepUpChallengeCookie({
+        userId: ctx.user.id,
+        sessionId,
+        purpose: parsedInput.purpose,
+        nonce: parsedInput.token
       })
-      .parse(input)
-    authType = data.authType
-    token = data.token
-    const signedToken = await getCookie('user.twice_confirmed_id', {
-      signed: true
-    })
-    if (!signedToken || md5(token) !== signedToken.value)
-      throw new Error('Invalid token')
-  } catch {
-    return nok(ResponseCode.ValidationFailed, {
-      error: wrapTranslationKey('actions.user.confirm_twice.invalid_ctx')
-    })
-  }
-  switch (authType) {
-    case CredentialsAuthType.Password:
-      const result = SignInWithPasswordSchema.safeParse({
-        password: input.password,
-        email: session.user.email
+
+      const authenticatorCount = await client.authenticator.count({
+        where: { userId: ctx.user.id }
       })
-      if (!result.success)
-        return nok(ResponseCode.ValidationFailed, {
-          error: wrapTranslationKey(
-            'actions.user.confirm_twice.invalid_password'
-          ),
-          issues: result.error.issues
-        })
-      const user = await findUserById(session.user.id)
-      const bool = await verifyPassword(result.data.password, user!.password)
-      if (!bool)
-        return nok(ResponseCode.ValidationFailed, {
-          error: wrapTranslationKey(
-            'actions.user.confirm_twice.invalid_password'
-          )
-        })
-      break
-    case CredentialsAuthType.WebAuthn:
-      const res = AuthenticationResponseJSONSchema.safeParse(input.ctx)
-      if (!res.success)
-        return nok(ResponseCode.ValidationFailed, {
-          error: wrapTranslationKey(
-            'actions.user.confirm_twice.invalid_authentication_response'
-          ),
-          issues: res.error.issues
-        })
-      const verification = await verifyUserAuthentication(
-        session.user,
-        res.data
-      )
-      if (!verification.verified)
-        return nok(ResponseCode.ValidationFailed, {
-          error: wrapTranslationKey(
-            'actions.user.confirm_twice.invalid_authentication_response'
-          )
-        })
-      break
-  }
-  await setCookie(
-    'user.twice_confirmed',
-    `${token}.${Date.now()}.${session.user.id}`,
-    {
-      httpOnly: true,
-      maxAge: 60 * 15, // 15 minutes,
-      sign: true,
-      sameSite: 'strict'
+
+      if (authenticatorCount > 0) {
+        const options = await getUserAuthenticationOptions({ id: ctx.user.id })
+        return { mode: 'webauthn', options }
+      }
+
+      return { mode: 'password' }
     }
   )
-  return ok()
-}
 
-export async function modifyPasswordAction(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  input: Record<string, any>
-) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  const password = z.string().min(1).max(256).safeParse(input.password)
-  if (!password.success)
-    return nok(ResponseCode.ValidationFailed, {
-      error: wrapTranslationKey('actions.user.modify_password.invalid_password')
-    })
-  // Check twice confirmation
-  try {
-    await checkTwiceSignedCookie(session.user.id)
-  } catch (e) {
-    return nok(ResponseCode.NotAuthorized, {
-      error: (e as Error).message
-    })
-  }
-  // Update password
-  const hashedPassword = await hashPassword(password.data)
-  await client.user.update({
-    where: { id: session.user.id },
-    data: { password: hashedPassword }
+const ConfirmTwiceSchema = z.discriminatedUnion('authType', [
+  z.object({
+    authType: z.literal(CredentialsAuthType.Password),
+    token: z.uuid(),
+    purpose: StepUpPurposeSchema.default('general'),
+    password: z
+      .string()
+      .min(1, { error: 'actions.user.confirm_twice.invalid_password' })
+      .max(256)
+  }),
+  z.object({
+    authType: z.literal(CredentialsAuthType.WebAuthn),
+    token: z.uuid(),
+    purpose: StepUpPurposeSchema.default('general'),
+    ctx: AuthenticationResponseJSONSchema
   })
-  return ok()
-}
+])
 
-export async function modifyAuthenticatorName(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  input: Record<string, any>
-) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  const result = z
-    .object({
-      name: z.string().min(1).max(256),
-      credential_id: z.string().min(1)
-    })
-    .safeParse(input)
-  if (!result.success)
-    return nok(ResponseCode.ValidationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.modify_authenticator_name.invalid_input'
+export const confirmTwiceAction = authActionClient
+  .metadata({ actionName: 'confirmTwice' })
+  .inputSchema(ConfirmTwiceSchema)
+  .outputSchema(z.object({ confirmed: z.literal(true) }))
+  .action(async ({ parsedInput, ctx }) => {
+    const sessionId = await getCurrentSessionId(ctx.user.id)
+
+    try {
+      await consumeStepUpChallengeCookie({
+        expectedUserId: ctx.user.id,
+        expectedSessionId: sessionId,
+        expectedPurpose: parsedInput.purpose,
+        expectedNonce: parsedInput.token
+      })
+    } catch {
+      throw new ActionError(
+        'VALIDATION_FAILED',
+        'actions.user.confirm_twice.invalid_ctx',
+        { fallbackMessage: 'Invalid verification context.' }
       )
-    })
-  // Check twice confirmation
-  try {
-    await checkTwiceSignedCookie(session.user.id)
-  } catch {
-    return nok(ResponseCode.NotAuthorized)
-  }
-
-  // Only update one
-  const res = await client.authenticator.updateMany({
-    where: {
-      credentialID: result.data.credential_id,
-      userId: session.user.id
-    },
-    data: { name: result.data.name }
-  })
-  if (res.count === 0) {
-    return nok(ResponseCode.OperationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.modify_authenticator_name.no_authenticator_found'
-      )
-    })
-  }
-  return ok()
-}
-
-export async function removeAuthenticatorAction({
-  credentialID
-}: {
-  credentialID: string
-}) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  // Check twice confirmation
-  try {
-    await checkTwiceSignedCookie(session.user.id)
-  } catch {
-    return nok(ResponseCode.NotAuthorized)
-  }
-  // Only remove one
-  const res = await client.authenticator.deleteMany({
-    where: {
-      credentialID: credentialID,
-      userId: session.user.id
     }
-  })
-  if (res.count === 0) {
-    return nok(ResponseCode.OperationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.remove_authenticator.no_authenticator_found'
-      )
-    })
-  }
-  return ok()
-}
 
-/**
- * SSO Operation
- */
-
-export async function linkAccountAction(
-  providerID: string
-): Promise<ActionReturn<never, { url: string }>> {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  const record = await client.account.findFirst({
-    where: { provider: providerID, userId: session.user.id }
-  })
-  if (record) {
-    return nok(ResponseCode.OperationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.link_account.account_already_linked'
+    if (parsedInput.authType === CredentialsAuthType.Password) {
+      const user = await findUserById(ctx.user.id)
+      if (!user) {
+        throw new ActionError('UNAUTHORIZED', 'errors.unauthorized', {
+          fallbackMessage: 'Authentication required.'
+        })
+      }
+      const valid = await verifyPassword(parsedInput.password, user.password)
+      if (!valid) {
+        throw new ActionError(
+          'INVALID_CREDENTIALS',
+          'actions.user.confirm_twice.invalid_password',
+          { fallbackMessage: 'Incorrect password.' }
+        )
+      }
+    } else {
+      const verification = await verifyUserAuthentication(
+        { id: ctx.user.id },
+        parsedInput.ctx
       )
-    })
-  }
-  try {
-    const url = await signIn(providerID, {
-      redirect: false
-    })
-    return ok({ url })
-  } catch (e) {
-    return nok(ResponseCode.OperationFailed, {
-      error: (e as Error).message
-    })
-  }
-}
+      if (!verification.verified) {
+        throw new ActionError(
+          'WEBAUTHN_INVALID',
+          'actions.user.confirm_twice.invalid_authentication_response',
+          { fallbackMessage: 'Invalid passkey authentication response.' }
+        )
+      }
+    }
 
-export async function unlinkAccountAction(providerID: string) {
-  const session = await auth()
-  if (!session) return nok(ResponseCode.NotAuthorized)
-  const record = await client.account.findFirst({
-    where: { provider: providerID, userId: session.user.id }
-  })
-  if (!record) {
-    return nok(ResponseCode.OperationFailed, {
-      error: wrapTranslationKey(
-        'actions.user.unlink_account.account_not_linked'
-      )
+    await issueStepUpCookie({
+      userId: ctx.user.id,
+      sessionId,
+      purpose: parsedInput.purpose,
+      jti: parsedInput.token
     })
-  }
-  // Do unlink
-  try {
-    await client.account.delete({
-      where: {
-        provider_providerAccountId: {
-          provider: providerID,
-          providerAccountId: record.providerAccountId
-        }
+
+    return { confirmed: true as const }
+  })
+
+export const modifyPasswordAction = stepUpActionClient
+  .metadata({
+    actionName: 'modifyPassword',
+    stepUpPurpose: 'modify_password'
+  })
+  .inputSchema(ChangePasswordSchema)
+  .outputSchema(z.object({ updated: z.literal(true) }))
+  .action(async ({ parsedInput, ctx }) => {
+    const currentUser = await client.user.findUnique({
+      where: { id: ctx.user.id },
+      select: { extraFields: true }
+    })
+    const nextExtraFields: Prisma.InputJsonObject = {
+      ...(parseUserExtraFields(
+        currentUser?.extraFields
+      ) as Prisma.InputJsonObject),
+      hasPassword: true,
+      passwordGenerated: false
+    }
+
+    const hashedPassword = await hashPassword(parsedInput.password)
+    await client.user.update({
+      where: { id: ctx.user.id },
+      data: {
+        password: hashedPassword,
+        extraFields: nextExtraFields
       }
     })
-  } catch (e) {
-    return nok(ResponseCode.OperationFailed, {
-      error: (e as Error).message
-    })
-  }
 
-  return ok()
-}
+    await clearStepUpCookie()
+    return { updated: true as const }
+  })
+
+const ModifyAuthenticatorNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, { error: 'actions.user.modify_authenticator_name.invalid_input' })
+    .max(256, {
+      error: 'actions.user.modify_authenticator_name.invalid_input'
+    }),
+  credentialID: z.string().min(1)
+})
+
+export const modifyAuthenticatorName = stepUpActionClient
+  .metadata({
+    actionName: 'modifyAuthenticatorName',
+    stepUpPurpose: 'manage_passkeys'
+  })
+  .inputSchema(ModifyAuthenticatorNameSchema)
+  .outputSchema(
+    z.object({
+      credentialID: z.string(),
+      name: z.string()
+    })
+  )
+  .action(async ({ parsedInput, ctx }) => {
+    const res = await client.authenticator.updateMany({
+      where: {
+        credentialID: parsedInput.credentialID,
+        userId: ctx.user.id
+      },
+      data: { name: parsedInput.name }
+    })
+
+    if (res.count === 0) {
+      throw new ActionError(
+        'NOT_FOUND',
+        'actions.user.modify_authenticator_name.no_authenticator_found',
+        { fallbackMessage: 'Passkey not found.' }
+      )
+    }
+
+    return {
+      credentialID: parsedInput.credentialID,
+      name: parsedInput.name
+    }
+  })
+
+const RemoveAuthenticatorSchema = z.object({
+  credentialID: z.string().min(1)
+})
+
+export const removeAuthenticatorAction = stepUpActionClient
+  .metadata({
+    actionName: 'removeAuthenticator',
+    stepUpPurpose: 'manage_passkeys'
+  })
+  .inputSchema(RemoveAuthenticatorSchema)
+  .outputSchema(z.object({ credentialID: z.string() }))
+  .action(async ({ parsedInput, ctx }) => {
+    await client.$transaction(async (tx) => {
+      const target = await tx.authenticator.findFirst({
+        where: {
+          credentialID: parsedInput.credentialID,
+          userId: ctx.user.id
+        },
+        select: { id: true }
+      })
+      if (!target) {
+        throw new ActionError(
+          'NOT_FOUND',
+          'actions.user.remove_authenticator.no_authenticator_found',
+          { fallbackMessage: 'Passkey not found.' }
+        )
+      }
+
+      const [userRecord, authenticatorCount, accountCount] = await Promise.all([
+        tx.user.findUnique({
+          where: { id: ctx.user.id },
+          select: { extraFields: true }
+        }),
+        tx.authenticator.count({ where: { userId: ctx.user.id } }),
+        tx.account.count({ where: { userId: ctx.user.id } })
+      ])
+
+      const remainingAuthMethods =
+        authenticatorCount -
+        1 +
+        accountCount +
+        (hasUserSetPassword(userRecord?.extraFields) ? 1 : 0)
+
+      if (remainingAuthMethods < 1) {
+        throw new ActionError(
+          'LAST_AUTH_METHOD',
+          'actions.user.remove_authenticator.last_auth_method',
+          {
+            fallbackMessage: 'Cannot remove your last remaining sign-in method.'
+          }
+        )
+      }
+
+      await tx.authenticator.deleteMany({
+        where: {
+          credentialID: parsedInput.credentialID,
+          userId: ctx.user.id
+        }
+      })
+    })
+
+    return { credentialID: parsedInput.credentialID }
+  })
+
+const LinkAccountSchema = z.object({
+  providerID: SupportedOAuthProviderSchema
+})
+
+export const linkAccountAction = authActionClient
+  .metadata({ actionName: 'linkAccount' })
+  .inputSchema(LinkAccountSchema)
+  .outputSchema(z.object({ url: z.string().min(1) }))
+  .action(async ({ parsedInput, ctx }) => {
+    const existing = await client.account.findFirst({
+      where: {
+        provider: parsedInput.providerID,
+        userId: ctx.user.id
+      },
+      select: { providerAccountId: true }
+    })
+
+    if (existing) {
+      throw new ActionError(
+        'CONFLICT',
+        'actions.user.link_account.account_already_linked',
+        { fallbackMessage: 'This account is already linked.' }
+      )
+    }
+
+    const url = await signIn(parsedInput.providerID, {
+      redirect: false,
+      redirectTo: '/dashboard/settings'
+    })
+
+    if (typeof url !== 'string' || !url) {
+      throw new ActionError('OPERATION_FAILED', 'errors.operation_failed', {
+        fallbackMessage: 'Failed to generate OAuth link URL.'
+      })
+    }
+
+    return { url }
+  })
+
+const UnlinkAccountSchema = z.object({
+  providerID: SupportedOAuthProviderSchema
+})
+
+export const unlinkAccountAction = stepUpActionClient
+  .metadata({
+    actionName: 'unlinkAccount',
+    stepUpPurpose: 'unlink_account'
+  })
+  .inputSchema(UnlinkAccountSchema)
+  .outputSchema(z.object({ providerID: SupportedOAuthProviderSchema }))
+  .action(async ({ parsedInput, ctx }) => {
+    await client.$transaction(async (tx) => {
+      const record = await tx.account.findFirst({
+        where: {
+          provider: parsedInput.providerID,
+          userId: ctx.user.id
+        },
+        select: {
+          provider: true,
+          providerAccountId: true
+        }
+      })
+
+      if (!record) {
+        throw new ActionError(
+          'NOT_FOUND',
+          'actions.user.unlink_account.account_not_linked',
+          { fallbackMessage: 'This account is not linked.' }
+        )
+      }
+
+      const [userRecord, accountCount, authenticatorCount] = await Promise.all([
+        tx.user.findUnique({
+          where: { id: ctx.user.id },
+          select: { extraFields: true }
+        }),
+        tx.account.count({ where: { userId: ctx.user.id } }),
+        tx.authenticator.count({ where: { userId: ctx.user.id } })
+      ])
+
+      const remainingAuthMethods =
+        accountCount -
+        1 +
+        authenticatorCount +
+        (hasUserSetPassword(userRecord?.extraFields) ? 1 : 0)
+
+      if (remainingAuthMethods < 1) {
+        throw new ActionError(
+          'LAST_AUTH_METHOD',
+          'actions.user.unlink_account.last_auth_method',
+          {
+            fallbackMessage: 'Cannot unlink your last remaining sign-in method.'
+          }
+        )
+      }
+
+      await tx.account.delete({
+        where: {
+          provider_providerAccountId: {
+            provider: record.provider,
+            providerAccountId: record.providerAccountId
+          }
+        }
+      })
+    })
+
+    revalidatePath('/dashboard/settings')
+    return { providerID: parsedInput.providerID }
+  })

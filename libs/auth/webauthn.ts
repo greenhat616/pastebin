@@ -200,7 +200,8 @@ export async function verifyUserRegistration(
       user.email,
       randomBytes(16).toString('hex'),
       {
-        name: user.name
+        name: user.name,
+        extraFields: { passwordGenerated: true }
       }
     )
     userID = newUser.id
