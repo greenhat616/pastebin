@@ -1,2 +1,3 @@
 .next/
+generated/
 pnpm-lock.yaml

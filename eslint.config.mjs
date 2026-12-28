@@ -7,7 +7,13 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+  globalIgnores([
+    '.next/**',
+    'out/**',
+    'build/**',
+    'generated/**',
+    'next-env.d.ts'
+  ]),
   {
     rules: {
       '@typescript-eslint/no-empty-object-type': 'warn',

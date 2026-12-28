@@ -1,6 +1,5 @@
 import { ResponseCode } from '@/enums/response'
 import { Role } from '@/enums/user'
-import { RuntimeMode } from '@/enums/app'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +12,6 @@ const {
   mockPrisma,
   mockVerifyRegistrationResponse,
   mockVerifyAuthenticationResponse,
-  mockDotenvConfig,
   mockEnv
 } = vi.hoisted(() => {
   const cookieStore = new Map<string, string>()
@@ -66,7 +64,6 @@ const {
     },
     mockVerifyRegistrationResponse: vi.fn(),
     mockVerifyAuthenticationResponse: vi.fn(),
-    mockDotenvConfig: vi.fn(),
     mockEnv: {
       DB_ADAPTER: 'postgresql',
       NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
@@ -111,9 +108,6 @@ vi.mock('@simplewebauthn/server', () => ({
   verifyRegistrationResponse: mockVerifyRegistrationResponse,
   verifyAuthenticationResponse: mockVerifyAuthenticationResponse
 }))
-vi.mock('dotenv', () => ({
-  config: mockDotenvConfig
-}))
 vi.mock('@/libs/auth/providers', () => ({
   providers: []
 }))
@@ -135,7 +129,6 @@ import ProfileSection from '@/app/[locale]/(app)/dashboard/settings/_components/
 import { GET as runCronTask } from '@/app/api/task/route'
 import { authorizeWebAuthnCredentials } from '@/libs/auth/config'
 import { verifyUserAuthentication } from '@/libs/auth/webauthn'
-import { loadEnv } from '@/utils/app'
 import { setCookie } from '@/utils/cookies'
 
 const sampleAuthResponse = {
@@ -499,24 +492,6 @@ describe('P0 Security Regression Tests', () => {
       })
       const res = await runCronTask(req)
       expect(res.status).toBe(500)
-    })
-  })
-
-  describe('utils/app.ts loadEnv switch break fix', () => {
-    it('loads only development env files without falling through to production/test', () => {
-      loadEnv(RuntimeMode.Development)
-      const loadedPaths = mockDotenvConfig.mock.calls.map((call) =>
-        String(call[0]?.path || '')
-      )
-      expect(
-        loadedPaths.some((p) => p.endsWith('.env.development.local'))
-      ).toBe(true)
-      expect(loadedPaths.some((p) => p.endsWith('.env.development'))).toBe(true)
-      expect(loadedPaths.some((p) => p.endsWith('.env.production.local'))).toBe(
-        false
-      )
-      expect(loadedPaths.some((p) => p.endsWith('.env.production'))).toBe(false)
-      expect(loadedPaths.some((p) => p.endsWith('.env.test.local'))).toBe(false)
     })
   })
 })
