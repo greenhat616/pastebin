@@ -2,10 +2,11 @@ import { IntlClientProvider } from '@/components/server-provider'
 import { auth } from '@/libs/auth'
 import client from '@/libs/prisma/client'
 import { visiblePasteWhere } from '@/libs/prisma/visibility'
-import { Paste } from '@prisma/client'
+import { type Paste } from '@/generated/prisma/client'
 import { pick } from 'lodash-es'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
-import { getTimeZone } from 'next-intl/server'
+import { getLocale, getTimeZone } from 'next-intl/server'
+import { HiOutlineInbox } from 'react-icons/hi2'
 import Header from '../_components/header'
 import Shell from '../_components/shell'
 import { AddButton } from './_components/button'
@@ -46,8 +47,7 @@ function AddButtonIntlProvider({ children }: { children: React.ReactNode }) {
 }
 
 export default async function SnippetsPage() {
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const locale = useLocale()
+  const locale = await getLocale()
   const timeZone = await getTimeZone({ locale })
   const session = await auth()
   const snippets = await getSnippets(session!.user.id)
@@ -73,11 +73,7 @@ export default async function SnippetsPage() {
       ) : (
         <div className="rounded-2xl mt-10">
           <div className="flex items-center h-[150px] justify-center">
-            <ISolarInboxLinear
-              width={50}
-              height={50}
-              className="text-gray-200"
-            />
+            <HiOutlineInbox size={50} className="text-gray-200" />
           </div>
 
           <h2 className="text-center text-sm text-gray-400">

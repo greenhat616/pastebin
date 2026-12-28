@@ -16,19 +16,17 @@ export const CreateSnippetSupportedExpiration = [
 
 export const CreateNormalSnippetFormSchema = z.object({
   poster: z.string().min(1, {
-    message: wrapTranslationKey(
-      'components.code_form.validation.poster.required'
-    )
+    error: wrapTranslationKey('components.code_form.validation.poster.required')
   }),
   syntax: z
     .string()
     .min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.syntax.required'
       )
     })
     .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.syntax.invalid'
       )
     }),
@@ -40,7 +38,7 @@ export const CreateNormalSnippetFormSchema = z.object({
       .refine(
         (expiration) => CreateSnippetSupportedExpiration.includes(expiration),
         {
-          message: wrapTranslationKey(
+          error: wrapTranslationKey(
             'components.code_form.validation.expiration.invalid'
           )
         }
@@ -49,12 +47,12 @@ export const CreateNormalSnippetFormSchema = z.object({
   content: z
     .string()
     .min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.content.required'
       )
     })
     .max(65535, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.content.too_long'
       )
     }),
@@ -66,33 +64,33 @@ export type CreateNormalSnippetForm = z.infer<
 >
 
 export const ContentSchema = z.object({
-  type: z.nativeEnum(PasteType).default(PasteType.Normal),
+  type: z.enum(PasteType).default(PasteType.Normal),
   syntax: z
     .string()
     .min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.syntax.required'
       )
     })
     .refine((syntax) => isSupportedShikiLanguage(syntax) || syntax === 'text', {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.syntax.invalid'
       )
     }),
   filename: z.string().min(1, {
-    message: wrapTranslationKey(
+    error: wrapTranslationKey(
       'components.code_form.validation.filename.required' // Filename is required
     )
   }),
   content: z
     .string()
     .min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.content.required' // Content is required
       )
     })
     .max(65535, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'components.code_form.validation.content.too_long' // Content is too long
       )
     })

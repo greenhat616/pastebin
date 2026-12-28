@@ -1,19 +1,12 @@
-import {
-  createLocalizedPathnamesNavigation,
-  Pathnames
-} from 'next-intl/navigation'
+import { createNavigation } from 'next-intl/navigation'
+import { defineRouting } from 'next-intl/routing'
 
 export const config = {
-  // A list of all locales that are supported
-  locales: ['en', 'zh-CN'],
-
-  // If this locale is matched, pathnames work without a prefix (e.g. `/about`)
-  defaultLocale: 'en'
+  locales: ['en', 'zh-CN'] as const,
+  defaultLocale: 'en' as const
 }
 
 export const pathnames = {
-  // If all locales use the same pathname, a
-  // single external path can be provided.
   '/auth/signin': '/auth/signin',
   '/auth/signout': '/auth/signout',
   '/auth/error': '/auth/error',
@@ -27,7 +20,14 @@ export const pathnames = {
   '/dashboard/notifications': '/dashboard/notifications',
   '/dashboard/snippets': '/dashboard/snippets',
   '/dashboard/settings': '/dashboard/settings'
-} satisfies Pathnames<typeof config.locales>
+} as const
+
+export const routing = defineRouting({
+  locales: config.locales,
+  defaultLocale: config.defaultLocale,
+  localePrefix: 'never',
+  pathnames
+})
 
 export const { Link, redirect, usePathname, useRouter, getPathname } =
-  createLocalizedPathnamesNavigation({ locales: config.locales, pathnames })
+  createNavigation(routing)

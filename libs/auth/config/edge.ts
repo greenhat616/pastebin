@@ -42,10 +42,16 @@ export const authConfig = {
     async authorized({ request, auth }) {
       if (!request.nextUrl) return true
       if (request.nextUrl.pathname.startsWith('/admin')) {
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore ts(2339)
-        if (!auth || auth?.user?.role !== Role.Admin) {
-          return NextResponse.redirect(request.nextUrl.href)
+        if (!auth) {
+          const redirectUrl = new URL('/auth/signin', request.nextUrl.origin)
+          redirectUrl.searchParams.set(
+            'callbackUrl',
+            `${request.nextUrl.pathname}${request.nextUrl.search}`
+          )
+          return NextResponse.redirect(redirectUrl)
+        }
+        if (auth.user?.role !== Role.Admin) {
+          return NextResponse.redirect(new URL('/', request.nextUrl.origin))
         }
         return true
       }

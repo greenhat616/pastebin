@@ -1,7 +1,7 @@
 import { auth } from '@/libs/auth'
 import { providers } from '@/libs/auth/providers'
 import client from '@/libs/prisma/client'
-import Profiles, { type SafeUserProfile } from '../_components/profiles'
+import Profiles, { type SafeUserProfile } from './profiles'
 
 async function getSSOs(userID: string) {
   const accounts = await client.account.findMany({
@@ -17,7 +17,7 @@ async function getSSOs(userID: string) {
   })
 }
 
-export default async function ProfilePage() {
+export default async function ProfileSection() {
   const session = await auth()
   if (!session) return null
   const user: SafeUserProfile | null = await client.user.findUnique({

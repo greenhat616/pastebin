@@ -1,5 +1,5 @@
 import { hash, verify } from '@node-rs/argon2'
-import { User } from '@prisma/client'
+import { type User } from '@/generated/prisma/client'
 
 import prisma from '@/libs/prisma/client'
 

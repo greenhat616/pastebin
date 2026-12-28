@@ -1,13 +1,12 @@
 import { auth } from '@/libs/auth'
-import { useLocale } from 'next-intl'
-import { getTimeZone } from 'next-intl/server'
+import { newDayjs } from '@/utils/formatter'
+import { getLocale, getTimeZone } from 'next-intl/server'
 import Header from './_components/header'
 import Shell from './_components/shell'
 
 export default async function DashboardPage() {
   const session = await auth()
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const locale = useLocale()
+  const locale = await getLocale()
   const timeZone = await getTimeZone({ locale })
   const now = newDayjs(undefined, { locale, timeZone })
   return (

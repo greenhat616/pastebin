@@ -1,12 +1,10 @@
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["multiSchema"]
+  provider = "prisma-client"
+  output   = "../../generated/prisma"
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("PG_URL")
-  directUrl = env("PG_DIRECT_URL")
+  provider = "postgresql"
 }
 
 model User {
@@ -52,6 +50,7 @@ model Authenticator {
   user User @relation(fields: [userId], references: [id])
 
   @@index([credentialID], map: "credential_id")
+  @@index([userId], map: "user_id")
   @@map("authenticators")
 }
 
@@ -70,8 +69,8 @@ model UserVerification {
 }
 
 model Notification {
-  id        BigInt    @id
-  userIds   BigInt[]  @map("user_ids")
+  id        BigInt    @id @default(autoincrement())
+  userIds   String[]  @map("user_ids")
   title     String
   content   String
   expiredAt DateTime  @map("expired_at")
@@ -111,11 +110,13 @@ model Paste {
   comment Comment[]
   user    User?     @relation(fields: [userId], references: [id])
 
+  @@index([userId, createdAt(sort: Desc)], map: "pastes_user_id_created_at_idx")
+  @@index([expiredAt], map: "pastes_expired_at_idx")
   @@map("pastes")
 }
 
 model Comment {
-  id        BigInt    @id
+  id        BigInt    @id @default(autoincrement())
   content   String
   deletedAt DateTime? @map("deleted_at")
   createdAt DateTime  @default(now()) @map("created_at")
@@ -123,9 +124,11 @@ model Comment {
   userId    String    @map("user_id")
   pasteId   String    @map("paste_id")
 
-  paste Paste @relation(fields: [pasteId], references: [id])
-  user  User  @relation(fields: [userId], references: [id])
+  paste Paste @relation(fields: [pasteId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([pasteId], map: "comments_paste_id_idx")
+  @@index([userId], map: "comments_user_id_idx")
   @@map("comments")
 }
 

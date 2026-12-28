@@ -1,5 +1,5 @@
 import { env } from '@/env.mjs'
-import { User } from '@prisma/client'
+import { type User } from '@/generated/prisma/client'
 import md5 from 'md5'
 import { type Session } from 'next-auth'
 

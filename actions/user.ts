@@ -69,7 +69,7 @@ export async function requestTwiceConfirmationTokenAction({
 }) {
   const session = await auth()
   if (!session) return nok(ResponseCode.NotAuthorized)
-  const result = z.string().uuid().safeParse(token)
+  const result = z.uuid().safeParse(token)
   if (!result.success)
     return nok(ResponseCode.ValidationFailed, {
       error: wrapTranslationKey(
@@ -110,7 +110,7 @@ export async function confirmTwiceAction(
     const data = z
       .object({
         authType: CredentialsAuthTypeSchema,
-        token: z.string().uuid()
+        token: z.uuid()
       })
       .parse(input)
     authType = data.authType

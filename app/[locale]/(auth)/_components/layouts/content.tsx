@@ -1,6 +1,7 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { classNames } from '@/utils/helper'
+import { motion } from 'motion/react'
 import React from 'react'
 
 type Props = {

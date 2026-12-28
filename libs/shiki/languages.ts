@@ -10,12 +10,32 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'ABAP'
   },
   {
+    id: 'abnf',
+    name: 'ABNF'
+  },
+  {
     id: 'actionscript-3',
     name: 'ActionScript'
   },
   {
     id: 'ada',
     name: 'Ada'
+  },
+  {
+    id: 'agda',
+    name: 'Agda'
+  },
+  {
+    id: 'ahk',
+    name: 'AutoHotkey'
+  },
+  {
+    id: 'ahk2',
+    name: 'AutoHotkey2'
+  },
+  {
+    id: 'al',
+    name: 'AL'
   },
   {
     id: 'angular-html',
@@ -66,6 +86,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Ballerina'
   },
   {
+    id: 'baml',
+    name: 'BAML'
+  },
+  {
     id: 'bat',
     name: 'Batch File'
   },
@@ -86,6 +110,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Bicep'
   },
   {
+    id: 'bird2',
+    name: 'BIRD2 Configuration'
+  },
+  {
     id: 'blade',
     name: 'Blade'
   },
@@ -98,12 +126,20 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'C'
   },
   {
+    id: 'c3',
+    name: 'C3'
+  },
+  {
     id: 'cadence',
     name: 'Cadence'
   },
   {
     id: 'cairo',
     name: 'Cairo'
+  },
+  {
+    id: 'chapel',
+    name: 'Chapel'
   },
   {
     id: 'clarity',
@@ -139,7 +175,7 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   },
   {
     id: 'coq',
-    name: 'Coq'
+    name: 'Rocq'
   },
   {
     id: 'cpp',
@@ -172,6 +208,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'd',
     name: 'D'
+  },
+  {
+    id: 'd2',
+    name: 'D2'
   },
   {
     id: 'dart',
@@ -216,6 +256,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'emacs-lisp',
     name: 'Emacs Lisp'
+  },
+  {
+    id: 'env-spec',
+    name: '@env-spec'
   },
   {
     id: 'erb',
@@ -294,12 +338,20 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'GLSL'
   },
   {
+    id: 'gn',
+    name: 'GN'
+  },
+  {
     id: 'gnuplot',
     name: 'Gnuplot'
   },
   {
     id: 'go',
     name: 'Go'
+  },
+  {
+    id: 'go-template',
+    name: 'Go Template'
   },
   {
     id: 'graphql',
@@ -334,6 +386,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'HashiCorp HCL'
   },
   {
+    id: 'heex',
+    name: 'HEEx'
+  },
+  {
     id: 'hjson',
     name: 'Hjson'
   },
@@ -354,6 +410,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'HTTP'
   },
   {
+    id: 'hurl',
+    name: 'Hurl'
+  },
+  {
     id: 'hxml',
     name: 'HXML'
   },
@@ -370,6 +430,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'INI'
   },
   {
+    id: 'janet',
+    name: 'Janet'
+  },
+  {
     id: 'java',
     name: 'Java'
   },
@@ -384,6 +448,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'jison',
     name: 'Jison'
+  },
+  {
+    id: 'jq',
+    name: 'jq'
   },
   {
     id: 'json',
@@ -418,6 +486,14 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Julia'
   },
   {
+    id: 'just',
+    name: 'Just'
+  },
+  {
+    id: 'kdl',
+    name: 'KDL'
+  },
+  {
     id: 'kotlin',
     name: 'Kotlin'
   },
@@ -442,6 +518,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Liquid'
   },
   {
+    id: 'llvm',
+    name: 'LLVM IR'
+  },
+  {
     id: 'log',
     name: 'Log file'
   },
@@ -456,6 +536,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'luau',
     name: 'Luau'
+  },
+  {
+    id: 'macaulay2',
+    name: 'Macaulay2'
   },
   {
     id: 'make',
@@ -494,6 +578,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Mojo'
   },
   {
+    id: 'moonbit',
+    name: 'MoonBit'
+  },
+  {
     id: 'move',
     name: 'Move'
   },
@@ -506,6 +594,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Nextflow'
   },
   {
+    id: 'nextflow-groovy',
+    name: 'Nextflow Groovy'
+  },
+  {
     id: 'nginx',
     name: 'Nginx'
   },
@@ -516,6 +608,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'nix',
     name: 'Nix'
+  },
+  {
+    id: 'nsis',
+    name: 'NSIS'
   },
   {
     id: 'nushell',
@@ -534,6 +630,18 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'OCaml'
   },
   {
+    id: 'odin',
+    name: 'Odin'
+  },
+  {
+    id: 'openscad',
+    name: 'OpenSCAD'
+  },
+  {
+    id: 'org',
+    name: 'Org Markup'
+  },
+  {
     id: 'pascal',
     name: 'Pascal'
   },
@@ -544,6 +652,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'php',
     name: 'PHP'
+  },
+  {
+    id: 'pkl',
+    name: 'Pkl'
   },
   {
     id: 'plsql',
@@ -579,7 +691,7 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   },
   {
     id: 'proto',
-    name: 'Protocol Buffer 3'
+    name: 'Protocol Buffers'
   },
   {
     id: 'pug',
@@ -626,6 +738,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'ASP.NET Razor'
   },
   {
+    id: 'rbs',
+    name: 'RBS'
+  },
+  {
     id: 'reg',
     name: 'Windows Registry Script'
   },
@@ -638,8 +754,28 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Rel'
   },
   {
+    id: 'rescript',
+    name: 'ReScript'
+  },
+  {
+    id: 'rhai',
+    name: 'Rhai'
+  },
+  {
     id: 'riscv',
     name: 'RISC-V'
+  },
+  {
+    id: 'ron',
+    name: 'RON'
+  },
+  {
+    id: 'rosmsg',
+    name: 'ROS Interface'
+  },
+  {
+    id: 'routeros',
+    name: 'RouterOS Script'
   },
   {
     id: 'rst',
@@ -690,8 +826,16 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Shell Session'
   },
   {
+    id: 'slim',
+    name: 'Slim'
+  },
+  {
     id: 'smalltalk',
-    name: 'Smalltalk'
+    name: 'GNU Smalltalk'
+  },
+  {
+    id: 'smithy',
+    name: 'Smithy'
   },
   {
     id: 'solidity',
@@ -724,6 +868,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'stylus',
     name: 'Stylus'
+  },
+  {
+    id: 'surrealql',
+    name: 'SurrealQL'
   },
   {
     id: 'svelte',
@@ -774,12 +922,20 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'TypeScript with Tags'
   },
   {
+    id: 'tsrx',
+    name: 'TSRX'
+  },
+  {
     id: 'tsv',
     name: 'TSV'
   },
   {
     id: 'tsx',
     name: 'TSX'
+  },
+  {
+    id: 'tsx-tags',
+    name: 'TSX with Tags'
   },
   {
     id: 'turtle',
@@ -818,6 +974,14 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
     name: 'Verilog'
   },
   {
+    id: 'verse',
+    name: 'Verse'
+  },
+  {
+    id: 'veryl',
+    name: 'Veryl'
+  },
+  {
     id: 'vhdl',
     name: 'VHDL'
   },
@@ -832,6 +996,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'vue-html',
     name: 'Vue HTML'
+  },
+  {
+    id: 'vue-vine',
+    name: 'Vue Vine'
   },
   {
     id: 'vyper',
@@ -852,6 +1020,10 @@ export const SHIKI_SUPPORTED_LANGUAGES: ReadonlyArray<ShikiLanguage> = [
   {
     id: 'wikitext',
     name: 'Wikitext'
+  },
+  {
+    id: 'wit',
+    name: 'WebAssembly Interface Types'
   },
   {
     id: 'wolfram',

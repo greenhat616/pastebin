@@ -1,19 +1,25 @@
-// import YAML from 'yaml'
+import { routing } from '@/libs/navigation'
+import { hasLocale } from 'next-intl'
 import { getRequestConfig } from 'next-intl/server'
 import { headers } from 'next/headers'
+import type React from 'react'
 
-export default getRequestConfig(async ({ locale }) => {
+export default getRequestConfig(async ({ requestLocale }) => {
+  const requested = await requestLocale
+  const locale = hasLocale(routing.locales, requested)
+    ? requested
+    : routing.defaultLocale
   const header = await headers()
   const now = header.get('x-now')
   const timeZone = header.get('x-time-zone') ?? 'Asia/Shanghai'
   return {
+    locale,
     now: now ? new Date(now) : undefined,
     timeZone,
-    // messages: YAML.parse((await import(`./messages/${locale}.yml`)).default)
-    messages: (await import(`@/messages/${locale}.yml`)).default,
+    messages: (await import(`@/messages/${locale}.json`)).default,
     defaultTranslationValues: {
       globalString: 'Global string',
-      highlight: (chunks) => <strong>{chunks}</strong>
+      highlight: (chunks: React.ReactNode) => <strong>{chunks}</strong>
     },
     formats: {
       dateTime: {

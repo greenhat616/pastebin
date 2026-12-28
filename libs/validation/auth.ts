@@ -1,13 +1,13 @@
 import { CredentialsAuthType } from '@/enums/app'
 import { wrapTranslationKey } from '@/utils/strings'
-import z from 'zod'
+import { z } from 'zod'
 
 /**
  * Verify the auth type
  */
 export const CredentialsAuthTypeSchema = z
-  .nativeEnum(CredentialsAuthType, {
-    invalid_type_error: wrapTranslationKey('auth.credentials.auth_type.invalid')
+  .enum(CredentialsAuthType, {
+    error: wrapTranslationKey('auth.credentials.auth_type.invalid')
   })
   .default(CredentialsAuthType.Password)
 
@@ -15,13 +15,15 @@ export const RequestSignUpWithWebAuthnSchema = z.object({
   email: z
     .string()
     .min(1, {
-      message: wrapTranslationKey('auth.signup.form.feedback.email.required')
+      error: wrapTranslationKey('auth.signup.form.feedback.email.required')
     })
-    .email({
-      message: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
-    }),
+    .pipe(
+      z.email({
+        error: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
+      })
+    ),
   nickname: z.string().min(1, {
-    message: wrapTranslationKey('auth.signup.form.feedback.nickname.required')
+    error: wrapTranslationKey('auth.signup.form.feedback.nickname.required')
   })
 })
 
@@ -66,7 +68,7 @@ export const RegistrationResponseJSONSchema = z.object(
     type: z.enum(['public-key'])
   },
   {
-    invalid_type_error: wrapTranslationKey(
+    error: wrapTranslationKey(
       'auth.credentials.feedback.webauthn_registration.invalid'
     )
   }
@@ -76,13 +78,15 @@ export const VerifySignUpWithWebAuthnSchema = z.object({
   email: z
     .string()
     .min(1, {
-      message: wrapTranslationKey('auth.signup.form.feedback.email.required')
+      error: wrapTranslationKey('auth.signup.form.feedback.email.required')
     })
-    .email({
-      message: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
-    }),
+    .pipe(
+      z.email({
+        error: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
+      })
+    ),
   name: z.string().min(1, {
-    message: wrapTranslationKey('auth.signup.form.feedback.nickname.required')
+    error: wrapTranslationKey('auth.signup.form.feedback.nickname.required')
   }),
   ctx: RegistrationResponseJSONSchema
 })
@@ -110,7 +114,7 @@ export const AuthenticationResponseJSONSchema = z.object(
     type: z.enum(['public-key'])
   },
   {
-    invalid_type_error: wrapTranslationKey(
+    error: wrapTranslationKey(
       'auth.credentials.feedback.webauthn_authentication.invalid'
     )
   }
@@ -120,11 +124,13 @@ export const VerifySignInWithWebAuthnSchema = z.object({
   email: z
     .string()
     .min(1, {
-      message: wrapTranslationKey('auth.signup.form.feedback.email.required')
+      error: wrapTranslationKey('auth.signup.form.feedback.email.required')
     })
-    .email({
-      message: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
-    }),
+    .pipe(
+      z.email({
+        error: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
+      })
+    ),
   ctx: AuthenticationResponseJSONSchema
 })
 
@@ -133,28 +139,30 @@ export const SignUpWithPasswordSchema = z
     email: z
       .string()
       .min(1, {
-        message: wrapTranslationKey('auth.signup.form.feedback.email.required')
+        error: wrapTranslationKey('auth.signup.form.feedback.email.required')
       })
-      .email({
-        message: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
-      }),
+      .pipe(
+        z.email({
+          error: wrapTranslationKey('auth.signup.form.feedback.email.invalid')
+        })
+      ),
     nickname: z.string().min(1, {
-      message: wrapTranslationKey('auth.signup.form.feedback.nickname.required')
+      error: wrapTranslationKey('auth.signup.form.feedback.nickname.required')
     }),
     password: z.string().min(1, {
-      message: wrapTranslationKey('auth.signup.form.feedback.password.required')
+      error: wrapTranslationKey('auth.signup.form.feedback.password.required')
     }),
     password_confirmation: z.string().min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'auth.signup.form.feedback.password_confirmation.required'
       )
     })
   })
   .refine((data) => data.password === data.password_confirmation, {
-    message: wrapTranslationKey(
+    error: wrapTranslationKey(
       'auth.signup.form.feedback.password_confirmation.mismatch'
     ),
-    path: ['password_confirmation'] // path of error
+    path: ['password_confirmation']
   })
 
 export type SignUpWithPassword = z.infer<typeof SignUpWithPasswordSchema>
@@ -163,15 +171,17 @@ export const SignInWithWebAuthnSchema = z.object({
   email: z
     .string()
     .min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'auth.signin.credentials.feedback.email.required'
       )
     })
-    .email({
-      message: wrapTranslationKey(
-        'auth.signin.credentials.feedback.email.invalid'
-      )
-    })
+    .pipe(
+      z.email({
+        error: wrapTranslationKey(
+          'auth.signin.credentials.feedback.email.invalid'
+        )
+      })
+    )
 })
 
 export type SignInWithWebAuthn = z.infer<typeof SignInWithWebAuthnSchema>
@@ -180,17 +190,19 @@ export const SignInWithPasswordSchema = z.object({
   email: z
     .string()
     .min(1, {
-      message: wrapTranslationKey(
+      error: wrapTranslationKey(
         'auth.signin.credentials.feedback.email.required'
       )
     })
-    .email({
-      message: wrapTranslationKey(
-        'auth.signin.credentials.feedback.email.invalid'
-      )
-    }),
+    .pipe(
+      z.email({
+        error: wrapTranslationKey(
+          'auth.signin.credentials.feedback.email.invalid'
+        )
+      })
+    ),
   password: z.string().min(1, {
-    message: wrapTranslationKey(
+    error: wrapTranslationKey(
       'auth.signin.credentials.feedback.password.required'
     )
   })
@@ -199,17 +211,11 @@ export const SignInWithPasswordSchema = z.object({
 export type SignInWithPassword = z.infer<typeof SignInWithPasswordSchema>
 
 export const ForgotPasswordSchema = z.object({
-  email: z
-    .string({
-      required_error: wrapTranslationKey(
-        'auth.forgot_password.form.feedback.email.required'
-      )
-    })
-    .email({
-      message: wrapTranslationKey(
-        'auth.forgot_password.form.feedback.email.invalid'
-      )
-    })
+  email: z.email({
+    error: wrapTranslationKey(
+      'auth.forgot_password.form.feedback.email.invalid'
+    )
+  })
 })
 
 export type ForgotPassword = z.infer<typeof ForgotPasswordSchema>
@@ -218,31 +224,31 @@ export const PasswordResetSchema = z
   .object({
     token: z
       .string({
-        required_error: wrapTranslationKey(
+        error: wrapTranslationKey(
           'auth.reset_password.form.feedback.token.required'
         )
       })
       .length(32, {
-        message: wrapTranslationKey(
+        error: wrapTranslationKey(
           'auth.reset_password.form.feedback.token.invalid'
         )
       }),
     password: z.string({
-      required_error: wrapTranslationKey(
+      error: wrapTranslationKey(
         'auth.reset_password.form.feedback.password.required'
       )
     }),
     password_confirmation: z.string({
-      required_error: wrapTranslationKey(
+      error: wrapTranslationKey(
         'auth.reset_password.form.feedback.password_confirmation.required'
       )
     })
   })
   .refine((data) => data.password === data.password_confirmation, {
-    message: wrapTranslationKey(
+    error: wrapTranslationKey(
       'auth.reset_password.form.feedback.password_confirmation.required'
     ),
-    path: ['password_confirmation'] // path of error
+    path: ['password_confirmation']
   })
 
 export type PasswordReset = z.infer<typeof PasswordResetSchema>

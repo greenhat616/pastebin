@@ -29,7 +29,9 @@ import { startRegistration } from '@simplewebauthn/browser'
 import { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/types'
 import { useBoolean, useMemoizedFn } from 'ahooks'
 import { useState, useTransition } from 'react'
+import { HiShieldCheck } from 'react-icons/hi2'
 import { ZodError } from 'zod'
+import { formatDateTime, newDayjs } from '@/utils/formatter'
 import { BlockButtonSkeleton } from '../../_components/skeleton'
 import { toaster } from '@/components/ui/toaster'
 import { CloseButton } from '@/components/ui/close-button'
@@ -275,7 +277,7 @@ export function ManagePasskeysModal({ isOpen, onClose }: ModalProps) {
                       className="py-3 flex gap-4 w-full items-center"
                     >
                       <div className="flex flex-1 min-w-[33.6%] items-center gap-3">
-                        <ISolarShieldKeyholeBold className="w-8 h-8" />
+                        <HiShieldCheck className="w-8 h-8" />
                         <div className="flex-1 flex flex-col gap-1">
                           <EditableAuthenticatorName
                             name={authenticator.name || 'Unnamed passkey'}

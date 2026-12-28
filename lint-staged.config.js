@@ -1,9 +1,9 @@
 module.exports = {
   '**.{ts,tsx}': [
     'prettier --write',
-    'eslint -c .eslintrc.js',
+    'eslint',
     () => 'tsc -p tsconfig.json --noEmit'
   ],
-  '**.{js,jsx}': ['prettier --write', 'eslint -c .eslintrc.js'],
-  '*.scss,*.css': ['stylelint --config .stylelintrc.json']
+  '**.{js,jsx,mjs}': ['prettier --write', 'eslint'],
+  '*.scss,*.css': ['stylelint --config .stylelintrc.js']
 }

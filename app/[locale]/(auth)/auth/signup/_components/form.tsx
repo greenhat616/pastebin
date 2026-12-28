@@ -3,7 +3,9 @@
 import { signUpAction, verifySignUpWithWebAuthnAction } from '@/actions/auth'
 import { CredentialsAuthType } from '@/enums/app'
 import { ResponseCode } from '@/enums/response'
+import { useSubmitForm } from '@/hooks/actions'
 import { SignUpWithPassword } from '@/libs/validation/auth'
+import { translateIfKey } from '@/utils/strings'
 import { Input } from '@chakra-ui/react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -18,7 +20,7 @@ import {
 } from '@simplewebauthn/types'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useState, useTransition } from 'react'
+import { useState, useSyncExternalStore, useTransition } from 'react'
 
 import { useFormStatus } from 'react-dom'
 
@@ -68,6 +70,8 @@ function Submit({ pending }: { pending: boolean }) {
 //   ts: 0
 // } as ActionReturn<SignUp, object>
 
+const subscribeNoop = () => () => {}
+
 export default function SignUpForm() {
   const t = useTranslations()
   const [isVerifyWebauthnPending, startTransition] = useTransition()
@@ -75,6 +79,14 @@ export default function SignUpForm() {
 
   // Form
   const [authType, setAuthType] = useState(CredentialsAuthType.WebAuthn) // Prefer WebAuthn
+  const webAuthnSupported = useSyncExternalStore(
+    subscribeNoop,
+    () => browserSupportsWebAuthn(),
+    () => true
+  )
+  const effectiveAuthType = webAuthnSupported
+    ? authType
+    : CredentialsAuthType.Password
   const signUp = signUpAction.bind(null, callbackURL || undefined)
   const { state, action } = useSubmitForm<
     SignUpWithPassword,
@@ -158,15 +170,6 @@ export default function SignUpForm() {
     }
   )
 
-  // If browser doesn't support WebAuthn, fallback to password
-  useEffect(() => {
-    if (
-      !browserSupportsWebAuthn() &&
-      authType === CredentialsAuthType.WebAuthn
-    ) {
-      setAuthType(CredentialsAuthType.Password)
-    }
-  }, [authType])
   return (
     <form className="grid cols-1 gap-4" action={action}>
       <Field invalid={!!msgs?.email} errorText={msgs?.email}>
@@ -176,10 +179,6 @@ export default function SignUpForm() {
           name="email"
           rounded="xl"
           size="lg"
-          // value={state.form.email}
-          // onChange={(e) => {
-          //   state.form.email = e.target.value
-          // }}
         />
       </Field>
 
@@ -190,13 +189,9 @@ export default function SignUpForm() {
           name="nickname"
           rounded="xl"
           size="lg"
-          // value={state.form.nickname}
-          // onChange={(e) => {
-          //   state.form.nickname = e.target.value
-          // }}
         />
       </Field>
-      {authType === CredentialsAuthType.Password && (
+      {effectiveAuthType === CredentialsAuthType.Password && (
         <>
           <Field invalid={!!msgs?.password} errorText={msgs?.password}>
             <Input
@@ -206,10 +201,6 @@ export default function SignUpForm() {
               type="password"
               name="password"
               size="lg"
-              // value={state.form.password}
-              // onChange={(e) => {
-              //   state.form.password = e.target.value
-              // }}
             />
           </Field>
           <Field
@@ -225,10 +216,6 @@ export default function SignUpForm() {
               name="password_confirmation"
               rounded="xl"
               size="lg"
-              // value={state.form.password_confirmation}
-              // onChange={(e) => {
-              //   state.form.password_confirmation = e.target.value
-              // }}
             />
           </Field>
         </>
@@ -237,7 +224,7 @@ export default function SignUpForm() {
         className="hidden"
         type="hidden"
         name="auth_type"
-        value={authType}
+        value={effectiveAuthType}
       />
       <Submit pending={isVerifyWebauthnPending} />
       <Button
@@ -246,7 +233,7 @@ export default function SignUpForm() {
         rounded="xl"
         onClick={() => {
           setAuthType(
-            authType === CredentialsAuthType.WebAuthn
+            effectiveAuthType === CredentialsAuthType.WebAuthn
               ? CredentialsAuthType.Password
               : CredentialsAuthType.WebAuthn
           )
@@ -255,7 +242,7 @@ export default function SignUpForm() {
         {t('auth.signup.form.buttons.toggle', {
           auth_type: t(
             `auth.type.${
-              authType === CredentialsAuthType.WebAuthn
+              effectiveAuthType === CredentialsAuthType.WebAuthn
                 ? 'credentials'
                 : 'webauthn'
             }`

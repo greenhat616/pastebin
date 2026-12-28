@@ -1,6 +1,9 @@
 'use client'
 
-import { Box, Card, CardBody } from '@chakra-ui/react'
+import { useToastFeedback } from '@/hooks/toast'
+import { classNames } from '@/utils/helper'
+import { getLines } from '@/utils/strings'
+import { Box, Card } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import React, { useMemo } from 'react'
 import styles from './CodePreview.module.scss'

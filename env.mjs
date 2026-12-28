@@ -10,10 +10,10 @@ export const env = createEnv({
     DB_ADAPTER: z
       .enum(['postgresql', 'mongodb', 'mysql'])
       .default('postgresql'),
-    PG_URL: z.string().url().optional(),
-    PG_DIRECT_URL: z.string().url().optional(),
+    PG_URL: z.url().optional(),
+    PG_DIRECT_URL: z.url().optional(),
     CRON_TASK_TOKEN: z.string().optional(),
-    NEXTAUTH_URL: z.string().url().optional(),
+    NEXTAUTH_URL: z.url().optional(),
     NEXTAUTH_SECRET: z.string().min(1),
     AUTH_GITHUB_ID: z.string().min(1),
     AUTH_GITHUB_SECRET: z.string().min(1),
@@ -28,7 +28,6 @@ export const env = createEnv({
   client: {
     NEXT_PUBLIC_APP_URL: z.string().min(1),
     NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR: z
-      .string()
       .url()
       .optional()
       .default('https://cravatar.cn/avatar/{hash}?d=mm&s=500')

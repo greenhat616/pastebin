@@ -2,7 +2,9 @@
 import { signInAction, verifySignInWithWebAuthnAction } from '@/actions/auth'
 import { CredentialsAuthType } from '@/enums/app'
 import { ResponseCode } from '@/enums/response'
+import { useSubmitForm } from '@/hooks/actions'
 import { SignInWithPassword } from '@/libs/validation/auth'
+import { translateIfKey, wrapTranslationKey } from '@/utils/strings'
 import { Input } from '@chakra-ui/react'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -14,7 +16,7 @@ import {
 import { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/types'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useState, useTransition } from 'react'
+import { useState, useSyncExternalStore, useTransition } from 'react'
 
 import { useFormStatus } from 'react-dom'
 
@@ -65,8 +67,18 @@ function Submit({ pending }: { pending: boolean }) {
   )
 }
 
+const subscribeNoop = () => () => {}
+
 export default function Credentials(props: Props) {
   const [authType, setAuthType] = useState(CredentialsAuthType.WebAuthn)
+  const webAuthnSupported = useSyncExternalStore(
+    subscribeNoop,
+    () => browserSupportsWebAuthn(),
+    () => true
+  )
+  const effectiveAuthType = webAuthnSupported
+    ? authType
+    : CredentialsAuthType.Password
   const [pending, startTransition] = useTransition()
 
   const searchParams = useSearchParams()
@@ -239,16 +251,6 @@ export default function Credentials(props: Props) {
   //     })
   // })
 
-  // If browser doesn't support WebAuthn, fallback to password
-  useEffect(() => {
-    if (
-      !browserSupportsWebAuthn() &&
-      authType === CredentialsAuthType.WebAuthn
-    ) {
-      setAuthType(CredentialsAuthType.Password)
-    }
-  }, [authType])
-
   return (
     <form className="grid cols-1 gap-4" action={action}>
       <Field invalid={!!msgs?.email} errorText={msgs?.email}>
@@ -259,13 +261,9 @@ export default function Credentials(props: Props) {
           size="lg"
           type="email"
           name="email"
-          // value={state.form.email}
-          // onChange={(e) => {
-          //   state.form.email = e.target.value
-          // }}
         />
       </Field>
-      {authType === CredentialsAuthType.Password && (
+      {effectiveAuthType === CredentialsAuthType.Password && (
         <Field invalid={!!msgs?.password} errorText={msgs?.password}>
           <Input
             variant="outline"
@@ -274,10 +272,6 @@ export default function Credentials(props: Props) {
             size="lg"
             type="password"
             name="password"
-            // value={state.form.password}
-            // onChange={(e) => {
-            //   state.form.password = e.target.value
-            // }}
           />
         </Field>
       )}
@@ -285,7 +279,7 @@ export default function Credentials(props: Props) {
         className="hidden"
         type="hidden"
         name="auth_type"
-        value={authType}
+        value={effectiveAuthType}
       />
 
       <Submit pending={pending} />

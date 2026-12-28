@@ -1,99 +1,46 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 'use client'
-import { Icon } from '@chakra-ui/react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { classNames } from '@/utils/helper'
+import { AnimatePresence, motion } from 'motion/react'
 import { usePathname } from 'next/navigation'
-import {
-  JSXElementConstructor,
-  ReactElement,
-  SVGProps,
-  useEffect,
-  useMemo,
-  useState
-} from 'react'
+import { useSyncExternalStore } from 'react'
 
-type EmojiProps = {
-  className?: string
-  index: number
-  setIndex: (index: number) => void
-}
+const emojis: ReadonlyArray<[string, string]> = [
+  ['face-with-tears-of-joy', '😂'],
+  ['grinning-squinting-face', '😆'],
+  ['face-with-symbols-on-mouth', '🤬'],
+  ['zany-face', '🤪'],
+  ['woozy-face', '🥴'],
+  ['beaming-face-with-smiling-eyes', '😁'],
+  ['clown-face', '🤡'],
+  ['exploding-head', '🤯'],
+  ['face-with-diagonal-mouth', '🫤'],
+  ['angry-face', '😠'],
+  ['face-holding-back-tears', '🥹'],
+  ['anxious-face-with-sweat', '😰'],
+  ['downcast-face-with-sweat', '😓'],
+  ['face-savoring-food', '😋'],
+  ['grinning-face-with-big-eyes', '😃'],
+  ['hot-face', '🥵'],
+  ['loudly-crying-face', '😭'],
+  ['lying-face', '🤥'],
+  ['ghost', '👻'],
+  ['grinning-face-with-sweat', '😅'],
+  ['knocked-out-face', '😵'],
+  ['face-with-raised-eyebrow', '🤨'],
+  ['face-with-rolling-eyes', '🙄'],
+  ['partying-face', '🥳'],
+  ['smirking-face', '😏'],
+  ['smiling-face-with-sunglasses', '😎']
+]
 
-const emojis = [
-  ['face-with-tears-of-joy', IFluentEmojiFlatFaceWithTearsOfJoy],
-  ['grinning-squinting-face', IFluentEmojiFlatGrinningSquintingFace],
-  ['face-with-symbols-on-mouth', IFluentEmojiFlatFaceWithSymbolsOnMouth],
-  ['zany-face', IFluentEmojiFlatZanyFace],
-  ['woozy-face', IFluentEmojiFlatWoozyFace],
-  [
-    'beaming-face-with-smiling-eyes',
-    IFluentEmojiFlatBeamingFaceWithSmilingEyes
-  ],
-  ['clown-face', IFluentEmojiFlatClownFace],
-  ['exploding-head', IFluentEmojiFlatExplodingHead],
-  ['face-with-diagonal-mouth', IFluentEmojiFlatFaceWithDiagonalMouth],
-  ['angry-face', IFluentEmojiFlatAngryFace],
-  ['face-holding-back-tears', IFluentEmojiFlatFaceHoldingBackTears],
-  ['anxious-face-with-sweat', IFluentEmojiFlatAnxiousFaceWithSweat],
-  ['downcast-face-with-sweat', IFluentEmojiFlatDowncastFaceWithSweat],
-  ['face-savoring-food', IFluentEmojiFlatFaceSavoringFood],
-  ['grinning-face-with-big-eyes', IFluentEmojiFlatGrinningFaceWithBigEyes],
-  ['hot-face', IFluentEmojiFlatHotFace],
-  ['loudly-crying-face', IFluentEmojiFlatLoudlyCryingFace],
-  ['lying-face', IFluentEmojiFlatLyingFace],
-  ['ghost', IFluentEmojiFlatGhost],
-  ['grinning-face-with-sweat', IFluentEmojiFlatGrinningFaceWithSweat],
-  ['knocked-out-face', IFluentEmojiFlatKnockedOutFace],
-  ['face-with-raised-eyebrow', IFluentEmojiFlatFaceWithRaisedEyebrow],
-  ['face-with-rolling-eyes', IFluentEmojiFlatFaceWithRollingEyes],
-  ['partying-face', IFluentEmojiFlatPartyingFace],
-  ['smirking-face', IFluentEmojiFlatSmirkingFace],
-  ['smiling-face-with-sunglasses', IFluentEmojiFlatSmilingFaceWithSunglasses]
-] as Array<
-  [
-    string,
-    (
-      props: SVGProps<SVGSVGElement>
-    ) => ReactElement<any, string | JSXElementConstructor<any>>
-  ]
->
+const subscribeNoop = () => () => {}
 
-function Emoji(props: EmojiProps) {
-  const { index, setIndex } = props
-  const extraProps = useMemo(
-    () => ({
-      className: classNames('w-10 h-10', props.className)
-    }),
-    [props]
-  )
-
-  const mergedEmojis = useMemo(
-    () =>
-      emojis.map((emoji) => {
-        const EmojiIcon = emoji[1]
-        return (
-          <Icon key={emoji[0]} {...extraProps}>
-            <EmojiIcon {...extraProps} />
-          </Icon>
-        )
-      }),
-    [extraProps]
-  )
-
-  const [isClient, setIsClient] = useState(false) // prevent SSR
-  const pathname = usePathname()
-  // random pick emoji while route change
-  const [prevPathname, setPrevPathname] = useState(pathname)
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname)
-    setIndex(Math.floor(Math.random() * emojis.length))
+function getEmojiIndexForPath(pathname: string): number {
+  let hash = 0
+  for (let i = 0; i < pathname.length; i++) {
+    hash = (hash * 31 + pathname.charCodeAt(i)) >>> 0
   }
-
-  useEffect(() => {
-    // prevent SSR
-    setIsClient(true)
-  }, [])
-
-  return <>{isClient && mergedEmojis[index]}</>
+  return hash % emojis.length
 }
 
 export type AnimatedLogoProps = {
@@ -102,7 +49,15 @@ export type AnimatedLogoProps = {
 }
 
 export default function AnimatedLogo(props: AnimatedLogoProps) {
-  const [index, setIndex] = useState(Math.floor(Math.random() * emojis.length))
+  const pathname = usePathname() || '/'
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  )
+  const index = getEmojiIndexForPath(pathname)
+  const [label, symbol] = emojis[index] ?? emojis[0]
+
   return (
     <AnimatePresence>
       <motion.div
@@ -120,11 +75,18 @@ export default function AnimatedLogo(props: AnimatedLogoProps) {
         whileTap={{ scale: 0.8, rotate: -90 }}
         className={classNames('w-10 h-10', props.className)}
       >
-        <Emoji
-          className={props.emojiClassName}
-          index={index}
-          setIndex={setIndex}
-        />
+        {isClient && (
+          <span
+            role="img"
+            aria-label={label}
+            className={classNames(
+              'inline-flex items-center justify-center w-10 h-10 text-3xl leading-none select-none',
+              props.emojiClassName
+            )}
+          >
+            {symbol}
+          </span>
+        )}
       </motion.div>
     </AnimatePresence>
   )
