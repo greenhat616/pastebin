@@ -197,6 +197,9 @@ function PasskeysListContent({
     <div className="flex flex-col gap-3">
       <Button
         width="100%"
+        colorPalette="teal"
+        variant="solid"
+        rounded="lg"
         onClick={() => void onAddPasskey()}
         loading={adding}
         loadingText="Adding Passkey"
@@ -229,6 +232,9 @@ function PasskeysListContent({
 
               <Button
                 size="sm"
+                variant="outline"
+                colorPalette="red"
+                rounded="lg"
                 loading={isMutating}
                 loadingText="Removing"
                 disabled={isMutating}
@@ -417,6 +423,9 @@ export function ChangePasswordModal({
                   return (
                     <Button
                       className="mt-3"
+                      colorPalette="teal"
+                      variant="solid"
+                      rounded="lg"
                       type="submit"
                       loading={loading}
                       loadingText="Applying"

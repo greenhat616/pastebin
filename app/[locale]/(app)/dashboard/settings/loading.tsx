@@ -1,26 +1,32 @@
 'use client'
 
-import { Card, CardBody, Heading } from '@chakra-ui/react'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Card, CardBody, Grid, SimpleGrid } from '@chakra-ui/react'
 import { FormInputSkeleton } from '../_components/skeleton'
+import ProfilesLoading from './_components/profile-loading'
 
 export default function SettingsLoading() {
   return (
-    <Card.Root variant="outline" className="!rounded-2xl">
-      <Card.Header>
-        <Heading size="md">Apps</Heading>
-      </Card.Header>
-      <CardBody pt="0">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-          <FormInputSkeleton />
-        </div>
-      </CardBody>
-    </Card.Root>
+    <Grid gap={6}>
+      <ProfilesLoading />
+      <Card.Root
+        variant="outline"
+        bg="bg.panel"
+        borderColor="border"
+        rounded="xl"
+        shadow="xs"
+      >
+        <Card.Header>
+          <Skeleton height="22px" width="100px" />
+        </Card.Header>
+        <CardBody pt="0">
+          <SimpleGrid columns={{ base: 1, md: 2 }} gap="5">
+            <FormInputSkeleton />
+            <FormInputSkeleton />
+          </SimpleGrid>
+          <Skeleton height="38px" width="88px" rounded="lg" mt="5" />
+        </CardBody>
+      </Card.Root>
+    </Grid>
   )
 }

@@ -75,50 +75,52 @@
 
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 95%;
-    --muted-foreground: 215.4 16.3% 44%;
+    /* Chakra UI v3 Native Zinc Neutral + Teal Primary (Light) */
+    --background: 0 0% 100%;
+    --foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
+    --muted-foreground: 240 3.8% 46.1%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 47.4% 11.2%;
-    --border: 214.3 31.8% 89%;
-    --input: 214.3 31.8% 88%;
+    --popover-foreground: 240 5.9% 10%;
+    --border: 240 5.9% 90%;
+    --input: 240 4.9% 83.9%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 47.4% 11.2%;
+    --card-foreground: 240 5.9% 10%;
     --surface-field: 0 0% 100%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 95%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --accent: 210 40% 95%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --ring: 221.2 83.2% 53.3%;
+    --primary: 175 84% 32%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 100%;
+    --ring: 175 84% 32%;
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 224 45% 6%;
-    --foreground: 213 31% 92%;
-    --muted: 220 35% 13%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 17%;
-    --accent-foreground: 210 40% 98%;
-    --popover: 222 40% 10%;
-    --popover-foreground: 213 31% 92%;
-    --border: 217 30% 18%;
-    --input: 217 30% 20%;
-    --card: 222 40% 9.5%;
-    --card-foreground: 213 31% 92%;
-    --surface-field: 224 45% 6.5%;
-    --primary: 217.2 91.2% 56%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 217 33% 15%;
-    --secondary-foreground: 210 40% 98%;
-    --destructive: 0 63% 35%;
-    --destructive-foreground: 210 40% 98%;
-    --ring: 217.2 91.2% 59.8%;
+    /* Chakra UI v3 Native Zinc Neutral + Teal Primary (Dark) */
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --muted: 240 5.9% 10%;
+    --muted-foreground: 240 5% 64.9%;
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
+    --popover: 240 5.9% 7%;
+    --popover-foreground: 0 0% 98%;
+    --border: 240 3.7% 15.9%;
+    --input: 240 3.7% 15.9%;
+    --card: 240 5.9% 7%;
+    --card-foreground: 0 0% 98%;
+    --surface-field: 240 10% 3.9%;
+    --primary: 173 80% 40%;
+    --primary-foreground: 176 84% 10%;
+    --secondary: 240 5.9% 10%;
+    --secondary-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --ring: 173 80% 40%;
     --radius: 0.75rem;
   }
 
@@ -140,5 +142,16 @@
   button {
     cursor: pointer;
     border-width: 0;
+  }
+
+  .shiki {
+    background-color: transparent !important;
+    margin: 0;
+  }
+
+  .dark .shiki,
+  .dark .shiki span {
+    color: var(--shiki-dark) !important;
+    background-color: transparent !important;
   }
 }

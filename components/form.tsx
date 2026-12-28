@@ -8,12 +8,37 @@ import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
 import { getFieldError } from '@/libs/validation/messages'
 import { CreateNormalSnippetClientFormSchema } from '@/libs/validation/paste'
 import { classNames } from '@/utils/helper'
-import { Box, Card, Flex, Input, Textarea } from '@chakra-ui/react'
+import {
+  Box,
+  Card,
+  chakra,
+  Flex,
+  Input,
+  SegmentGroup,
+  Separator,
+  SimpleGrid,
+  Text,
+  Textarea
+} from '@chakra-ui/react'
 import { useForm, useStore } from '@tanstack/react-form'
-import { Select } from 'chakra-react-select'
+import { Select, type ChakraStylesConfig } from 'chakra-react-select'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
+import {
+  HiOutlineCheck,
+  HiOutlineClipboardDocument,
+  HiOutlineEye,
+  HiOutlinePencil
+} from 'react-icons/hi2'
+import styles from './form.module.css'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
 import { toaster } from './ui/toaster'
@@ -32,6 +57,59 @@ type SelectOption<T> = {
 
 const MAX_CONTENT_LENGTH = 65535
 const syntaxes = getShikiAllSupportedLanguages()
+
+function buildSelectStyles<T>(): ChakraStylesConfig<SelectOption<T>, false> {
+  return {
+    container: (provided) => ({
+      ...provided,
+      width: '100%'
+    }),
+    control: (provided, state) => ({
+      ...provided,
+      minHeight: '40px',
+      borderRadius: 'var(--chakra-radii-lg)',
+      borderColor: state.isFocused
+        ? 'var(--chakra-colors-teal-solid)'
+        : 'var(--chakra-colors-border)',
+      backgroundColor: 'var(--chakra-colors-bg-canvas)',
+      boxShadow: state.isFocused
+        ? '0 0 0 1px var(--chakra-colors-teal-solid)'
+        : 'none',
+      _hover: {
+        borderColor: state.isFocused
+          ? 'var(--chakra-colors-teal-solid)'
+          : 'var(--chakra-colors-border-emphasized)'
+      }
+    }),
+    menu: (provided) => ({
+      ...provided,
+      zIndex: 30
+    }),
+    menuList: (provided) => ({
+      ...provided,
+      backgroundColor: 'var(--chakra-colors-bg-panel)',
+      borderColor: 'var(--chakra-colors-border)',
+      borderWidth: '1px',
+      borderRadius: 'var(--chakra-radii-lg)',
+      boxShadow: 'var(--chakra-shadows-lg)',
+      padding: '4px'
+    }),
+    option: (provided, state) => ({
+      ...provided,
+      borderRadius: 'var(--chakra-radii-md)',
+      fontSize: 'var(--chakra-font-sizes-sm)',
+      backgroundColor: state.isSelected
+        ? 'var(--chakra-colors-teal-subtle)'
+        : state.isFocused
+          ? 'var(--chakra-colors-bg-subtle)'
+          : 'transparent',
+      color: state.isSelected
+        ? 'var(--chakra-colors-teal-fg)'
+        : 'var(--chakra-colors-fg)',
+      fontWeight: state.isSelected ? 600 : 400
+    })
+  }
+}
 
 export function CreateNormalSnippet(props: Props) {
   const { variant = 'card' } = props
@@ -85,7 +163,12 @@ export function CreateNormalSnippet(props: Props) {
     [t]
   )
 
+  const syntaxSelectStyles = useMemo(() => buildSelectStyles<string>(), [])
+  const expirationSelectStyles = useMemo(() => buildSelectStyles<number>(), [])
+
   const [isPreview, setPreview] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [previewState, setPreviewState] = useState<{
     key: string
     html: string
@@ -148,12 +231,31 @@ export function CreateNormalSnippet(props: Props) {
     form.store,
     (state) => state.values.syntax || 'text'
   )
+
+  const currentSyntaxLabel = useMemo(() => {
+    const matched = syntaxOptions.find((o) => o.value === currentSyntax)
+    return matched ? matched.label : currentSyntax
+  }, [syntaxOptions, currentSyntax])
+
+  const lineCount = useMemo(() => {
+    if (!currentContent.trim()) return 0
+    return currentContent.split('\n').length
+  }, [currentContent])
+
+  const isOverLimit = currentContent.length > MAX_CONTENT_LENGTH
   const previewKey = `${currentSyntax}:${deferredContent}`
   const contentPreview =
     previewState.key === previewKey ? previewState.html : 'Rendering...'
 
   useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!isPreview) return
+    if (!deferredContent.trim()) return
     const seq = ++previewSeqRef.current
     const currentKey = `${currentSyntax}:${deferredContent}`
     void renderPastePreviewAction({
@@ -183,26 +285,33 @@ export function CreateNormalSnippet(props: Props) {
       })
   }, [isPreview, deferredContent, currentSyntax])
 
+  const handleCopyPreview = useCallback(async () => {
+    if (!currentContent) return
+    try {
+      await navigator.clipboard?.writeText(currentContent)
+      setCopied(true)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1800)
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  }, [currentContent])
+
   const isCard = variant === 'card'
 
-  return (
+  const formContent = (
     <form
-      className={classNames(
-        isCard &&
-          'overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm',
-        props.className
-      )}
+      className={classNames(!isCard && props.className)}
       onSubmit={(e) => {
         e.preventDefault()
         e.stopPropagation()
         void form.handleSubmit()
       }}
     >
-      <div
-        className={classNames(
-          'grid grid-cols-1 gap-4 md:grid-cols-3',
-          isCard && 'border-b border-border bg-muted/30 p-5 sm:p-6'
-        )}
+      <SimpleGrid
+        columns={{ base: 1, md: 3 }}
+        gap="4"
+        p={isCard ? { base: 4, sm: 6 } : 0}
       >
         <form.Field name="poster">
           {(field) => {
@@ -222,9 +331,15 @@ export function CreateNormalSnippet(props: Props) {
                 <Input
                   name={field.name}
                   type="text"
-                  bg="hsl(var(--surface-field))"
-                  borderColor="hsl(var(--border))"
+                  h="10"
+                  bg="bg.canvas"
+                  borderColor="border"
                   rounded="lg"
+                  _hover={{ borderColor: 'border.emphasized' }}
+                  _focusVisible={{
+                    borderColor: 'teal.solid',
+                    boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                  }}
                   placeholder={t(
                     'components.code_form.form.poster.placeholder'
                   )}
@@ -255,18 +370,7 @@ export function CreateNormalSnippet(props: Props) {
                   instanceId="syntax"
                   name={field.name}
                   className="w-full cursor-text"
-                  chakraStyles={{
-                    container: (provided) => ({
-                      ...provided,
-                      width: '100%'
-                    }),
-                    control: (provided) => ({
-                      ...provided,
-                      borderRadius: 'var(--chakra-radii-lg)',
-                      borderColor: 'hsl(var(--border))',
-                      backgroundColor: 'hsl(var(--surface-field))'
-                    })
-                  }}
+                  chakraStyles={syntaxSelectStyles}
                   options={syntaxOptions}
                   placeholder={t(
                     'components.code_form.form.syntax.placeholder'
@@ -305,18 +409,7 @@ export function CreateNormalSnippet(props: Props) {
                   instanceId="expiration"
                   name={field.name}
                   className="w-full cursor-text"
-                  chakraStyles={{
-                    container: (provided) => ({
-                      ...provided,
-                      width: '100%'
-                    }),
-                    control: (provided) => ({
-                      ...provided,
-                      borderRadius: 'var(--chakra-radii-lg)',
-                      borderColor: 'hsl(var(--border))',
-                      backgroundColor: 'hsl(var(--surface-field))'
-                    })
-                  }}
+                  chakraStyles={expirationSelectStyles}
                   options={expirationOptions}
                   placeholder={t(
                     'components.code_form.form.expiration.placeholder'
@@ -334,57 +427,85 @@ export function CreateNormalSnippet(props: Props) {
             )
           }}
         </form.Field>
-      </div>
+      </SimpleGrid>
 
-      <Box className={classNames(isCard ? 'p-5 sm:p-6' : 'mt-4')}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-medium text-foreground">
+      {isCard && <Separator borderColor="border" />}
+
+      <Box p={isCard ? { base: 4, sm: 6 } : 0} mt={isCard ? 0 : 4}>
+        <Flex
+          mb="3"
+          wrap="wrap"
+          align="center"
+          justify="space-between"
+          gap="2.5"
+        >
+          <chakra.label
+            htmlFor="snippet-content-textarea"
+            fontSize="sm"
+            fontWeight="medium"
+            color="fg"
+          >
             {t('components.code_form.form.content.label')}
-          </span>
-          <div className="flex items-center gap-3">
-            <span className="text-xs tabular-nums text-muted-foreground">
+          </chakra.label>
+
+          <Flex align="center" gap="3" wrap="wrap">
+            <Text
+              fontSize="xs"
+              fontFamily="mono"
+              fontVariantNumeric="tabular-nums"
+              color={isOverLimit ? 'fg.error' : 'fg.muted'}
+              fontWeight={isOverLimit ? 'semibold' : 'normal'}
+            >
               {t('components.code_form.form.content.characters', {
                 count: currentContent.length,
                 max: MAX_CONTENT_LENGTH
               })}
-            </span>
-            <div
-              role="group"
-              aria-label="Editor mode"
-              className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5 text-xs"
+            </Text>
+
+            <SegmentGroup.Root
+              size="sm"
+              value={isPreview ? 'preview' : 'edit'}
+              onValueChange={(details) => {
+                const nextPreview = details.value === 'preview'
+                setPreview(nextPreview)
+                if (!nextPreview) {
+                  requestAnimationFrame(() => contentRef.current?.focus())
+                }
+              }}
+              bg="bg.subtle"
+              borderWidth="1px"
+              borderColor="border"
+              rounded="lg"
+              p="0.5"
             >
-              <button
-                type="button"
-                aria-pressed={!isPreview}
-                onClick={() => {
-                  setPreview(false)
-                  contentRef.current?.focus()
-                }}
-                className={classNames(
-                  'rounded-md px-2.5 py-1 font-medium transition-colors',
-                  !isPreview
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {t('components.code_form.form.actions.edit')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={isPreview}
-                onClick={() => setPreview(true)}
-                className={classNames(
-                  'rounded-md px-2.5 py-1 font-medium transition-colors',
-                  isPreview
-                    ? 'bg-card text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {t('components.code_form.form.actions.preview')}
-              </button>
-            </div>
-          </div>
-        </div>
+              <SegmentGroup.Indicator bg="bg.panel" rounded="md" shadow="xs" />
+              <SegmentGroup.Item value="edit" cursor="pointer" px="2.5">
+                <SegmentGroup.ItemText
+                  display="inline-flex"
+                  alignItems="center"
+                  gap="1.5"
+                  fontSize="xs"
+                >
+                  <HiOutlinePencil className="h-3.5 w-3.5" aria-hidden />
+                  <span>{t('components.code_form.form.actions.edit')}</span>
+                </SegmentGroup.ItemText>
+                <SegmentGroup.ItemHiddenInput />
+              </SegmentGroup.Item>
+              <SegmentGroup.Item value="preview" cursor="pointer" px="2.5">
+                <SegmentGroup.ItemText
+                  display="inline-flex"
+                  alignItems="center"
+                  gap="1.5"
+                  fontSize="xs"
+                >
+                  <HiOutlineEye className="h-3.5 w-3.5" aria-hidden />
+                  <span>{t('components.code_form.form.actions.preview')}</span>
+                </SegmentGroup.ItemText>
+                <SegmentGroup.ItemHiddenInput />
+              </SegmentGroup.Item>
+            </SegmentGroup.Root>
+          </Flex>
+        </Flex>
 
         <form.Field name="content">
           {(field) => {
@@ -395,29 +516,110 @@ export function CreateNormalSnippet(props: Props) {
             )
             return (
               <Field invalid={!!errorText} errorText={errorText}>
-                <Card.Root
-                  variant="outline"
-                  height="380px"
-                  rounded="xl"
-                  p={0}
+                <Box
                   hidden={!isPreview}
+                  w="full"
+                  minH="340px"
+                  rounded="lg"
+                  borderWidth="1px"
+                  borderColor="border"
+                  bg="bg.canvas"
                   overflow="hidden"
+                  className={styles['preview-box']}
                   data-testid="snippet-preview-card"
+                  data-copied={copied ? 'true' : undefined}
                 >
-                  <Card.Body
-                    paddingX="1.25rem"
-                    paddingY="1rem"
-                    lineHeight="tall"
-                    dangerouslySetInnerHTML={{ __html: contentPreview }}
-                    className="font-code h-full overflow-y-auto text-sm"
-                    onClick={() => {
-                      setPreview((s) => !s)
-                      contentRef.current?.focus()
-                    }}
-                  />
-                </Card.Root>
+                  <Flex
+                    align="center"
+                    justify="space-between"
+                    gap="2.5"
+                    minH="38px"
+                    px="3.5"
+                    py="1.5"
+                    borderBottomWidth="1px"
+                    borderColor="border"
+                    bg="bg.subtle"
+                    fontSize="xs"
+                    color="fg.muted"
+                    data-testid="snippet-preview-header"
+                  >
+                    <Text
+                      as="span"
+                      fontFamily="mono"
+                      fontWeight="medium"
+                      color="fg.muted"
+                      data-testid="preview-lang-label"
+                    >
+                      {currentSyntaxLabel}
+                    </Text>
+
+                    <div className={styles['preview-action-slot']}>
+                      <Text
+                        as="span"
+                        fontFamily="mono"
+                        fontSize="xs"
+                        color="fg.subtle"
+                        className={styles['preview-lines']}
+                        data-testid="preview-line-count"
+                      >
+                        {t('components.code_form.form.content.lines', {
+                          count: lineCount
+                        })}
+                      </Text>
+
+                      <button
+                        type="button"
+                        className={styles['preview-copy']}
+                        data-testid="preview-copy-button"
+                        onClick={() => void handleCopyPreview()}
+                        disabled={!currentContent}
+                      >
+                        {copied ? (
+                          <HiOutlineCheck className="h-3.5 w-3.5" aria-hidden />
+                        ) : (
+                          <HiOutlineClipboardDocument
+                            className="h-3.5 w-3.5"
+                            aria-hidden
+                          />
+                        )}
+                        <span>
+                          {copied
+                            ? t('components.code_form.form.actions.copied')
+                            : t('components.code_form.form.actions.copy')}
+                        </span>
+                      </button>
+                    </div>
+                  </Flex>
+
+                  {!currentContent.trim() ? (
+                    <Flex
+                      align="center"
+                      justify="center"
+                      minH="300px"
+                      px="5"
+                      py="12"
+                      textAlign="center"
+                      color="fg.subtle"
+                      fontSize="sm"
+                    >
+                      {t('components.code_form.form.content.empty_preview')}
+                    </Flex>
+                  ) : (
+                    <Box
+                      px="4"
+                      py="3.5"
+                      minH="300px"
+                      maxH="460px"
+                      overflow="auto"
+                      lineHeight="tall"
+                      className="font-code text-sm"
+                      dangerouslySetInnerHTML={{ __html: contentPreview }}
+                    />
+                  )}
+                </Box>
 
                 <Textarea
+                  id="snippet-content-textarea"
                   ref={contentRef}
                   className={classNames(
                     'font-code text-sm leading-relaxed',
@@ -428,11 +630,17 @@ export function CreateNormalSnippet(props: Props) {
                   placeholder={t(
                     'components.code_form.form.content.placeholder'
                   )}
-                  bg="hsl(var(--surface-field))"
-                  borderColor="hsl(var(--border))"
-                  rounded="xl"
-                  padding="1rem"
-                  height="380px"
+                  bg="bg.canvas"
+                  borderColor="border"
+                  rounded="lg"
+                  p="4"
+                  minH="340px"
+                  _hover={{ borderColor: 'border.emphasized' }}
+                  _focusVisible={{
+                    borderColor: 'teal.solid',
+                    boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                  }}
+                  spellCheck={false}
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
@@ -445,49 +653,79 @@ export function CreateNormalSnippet(props: Props) {
       </Box>
 
       <Flex
-        className={classNames(
-          isCard
-            ? 'flex-col gap-3 border-t border-border bg-muted/20 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6'
-            : 'mt-4 justify-end gap-3 md:mt-6'
-        )}
+        justify="flex-end"
+        align="center"
+        gap="2.5"
+        px={isCard ? { base: 4, sm: 6 } : 0}
+        py={isCard ? 4 : 0}
+        mt={isCard ? 0 : 4}
+        borderTopWidth={isCard ? '1px' : 0}
+        borderColor="border"
+        bg={isCard ? 'bg.panel' : 'transparent'}
       >
-        {isCard && (
-          <p className="text-xs text-muted-foreground">
-            {t('components.code_form.form.hint')}
-          </p>
-        )}
-        <Flex justify="flex-end" gap={3}>
-          <Button
-            type="button"
-            variant="outline"
-            rounded="lg"
-            onClick={() => setPreview((s) => !s)}
-          >
-            {isPreview
-              ? t('components.code_form.form.actions.edit')
-              : t('components.code_form.form.actions.preview')}
-          </Button>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => {
-              const loading = isSubmitting || isPending
-              return (
-                <Button
-                  colorPalette="blue"
-                  variant="solid"
-                  rounded="lg"
-                  px={6}
-                  type="submit"
-                  loading={loading}
-                  disabled={loading}
-                  loadingText={t('components.code_form.form.submitting')}
-                >
-                  {t('components.code_form.form.actions.submit')}
-                </Button>
-              )
-            }}
-          </form.Subscribe>
-        </Flex>
+        <Button
+          type="button"
+          variant="outline"
+          colorPalette={isPreview ? 'teal' : 'gray'}
+          rounded="lg"
+          onClick={() => {
+            setPreview((s) => {
+              const next = !s
+              if (!next) {
+                requestAnimationFrame(() => contentRef.current?.focus())
+              }
+              return next
+            })
+          }}
+        >
+          {isPreview ? (
+            <HiOutlinePencil className="h-4 w-4" aria-hidden />
+          ) : (
+            <HiOutlineEye className="h-4 w-4" aria-hidden />
+          )}
+          {isPreview
+            ? t('components.code_form.form.actions.back_to_edit')
+            : t('components.code_form.form.actions.preview')}
+        </Button>
+
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => {
+            const loading = isSubmitting || isPending
+            return (
+              <Button
+                colorPalette="teal"
+                variant="solid"
+                rounded="lg"
+                px="5"
+                type="submit"
+                loading={loading}
+                disabled={loading}
+                loadingText={t('components.code_form.form.submitting')}
+              >
+                {t('components.code_form.form.actions.submit')}
+              </Button>
+            )
+          }}
+        </form.Subscribe>
       </Flex>
     </form>
+  )
+
+  if (!isCard) {
+    return formContent
+  }
+
+  return (
+    <Card.Root
+      variant="outline"
+      bg="bg.panel"
+      borderColor="border"
+      rounded="xl"
+      shadow="xs"
+      overflow="hidden"
+      className={props.className}
+    >
+      {formContent}
+    </Card.Root>
   )
 }

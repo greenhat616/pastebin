@@ -24,7 +24,7 @@ export function AddButton({ username }: AddButtonProps) {
   )
   return (
     <div>
-      <Button rounded="16px" onClick={onOpen}>
+      <Button colorPalette="teal" variant="solid" rounded="lg" onClick={onOpen}>
         Create snippet
       </Button>
       <CreateSnippetModal

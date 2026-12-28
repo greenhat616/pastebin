@@ -6,10 +6,11 @@ import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
 import { getFieldError } from '@/libs/validation/messages'
 import { UserProfileFormSchema } from '@/libs/validation/user'
-import { Input, Textarea } from '@chakra-ui/react'
+import { Box, Flex, Input, Text, Textarea } from '@chakra-ui/react'
 import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
+import { HiOutlineLockClosed } from 'react-icons/hi2'
 
 export type ProfileFormProps = {
   defaultValues: {
@@ -19,6 +20,8 @@ export type ProfileFormProps = {
     bio?: string
   }
 }
+
+const MAX_BIO_LENGTH = 500
 
 export function ProfileForm({ defaultValues }: ProfileFormProps) {
   const t = useTranslations()
@@ -81,14 +84,28 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
           )
           return (
             <Field
-              label="Nickname"
-              helperText="This is how your name will be displayed in the account."
+              label={t('dashboard.settings.profiles.fields.nickname.label')}
+              helperText={t(
+                'dashboard.settings.profiles.fields.nickname.helper'
+              )}
               invalid={!!errorText}
               errorText={errorText}
             >
               <Input
                 type="text"
                 name={field.name}
+                h="10"
+                bg="bg.canvas"
+                borderColor="border"
+                rounded="lg"
+                _hover={{ borderColor: 'border.emphasized' }}
+                _focusVisible={{
+                  borderColor: 'teal.solid',
+                  boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                }}
+                placeholder={t(
+                  'dashboard.settings.profiles.fields.nickname.placeholder'
+                )}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
@@ -99,10 +116,33 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
       </form.Field>
 
       <Field
-        label="Email address"
-        helperText="We'll never share your email with anyone else."
+        label={t('dashboard.settings.profiles.fields.email.label')}
+        helperText={t('dashboard.settings.profiles.fields.email.helper')}
       >
-        <Input type="email" disabled value={defaultValues.email} />
+        <Box position="relative" w="full">
+          <Input
+            type="email"
+            disabled
+            h="10"
+            pr="9"
+            fontFamily="mono"
+            bg="bg.subtle"
+            borderColor="border"
+            rounded="lg"
+            value={defaultValues.email}
+          />
+          <Flex
+            position="absolute"
+            right="3"
+            top="50%"
+            transform="translateY(-50%)"
+            color="fg.muted"
+            pointerEvents="none"
+            aria-hidden="true"
+          >
+            <HiOutlineLockClosed className="h-4 w-4" />
+          </Flex>
+        </Box>
       </Field>
 
       <form.Field name="website">
@@ -114,15 +154,28 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
           )
           return (
             <Field
-              label="Website"
-              helperText="Your personal website, blog, or portfolio."
+              label={t('dashboard.settings.profiles.fields.website.label')}
+              helperText={t(
+                'dashboard.settings.profiles.fields.website.helper'
+              )}
               invalid={!!errorText}
               errorText={errorText}
             >
               <Input
                 name={field.name}
                 type="text"
-                placeholder="https://"
+                h="10"
+                bg="bg.canvas"
+                borderColor="border"
+                rounded="lg"
+                _hover={{ borderColor: 'border.emphasized' }}
+                _focusVisible={{
+                  borderColor: 'teal.solid',
+                  boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                }}
+                placeholder={t(
+                  'dashboard.settings.profiles.fields.website.placeholder'
+                )}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
@@ -141,14 +194,42 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
           )
           return (
             <Field
-              label="Bio"
-              helperText="Tell us a little bit about yourself."
+              label={
+                <Flex align="center" justify="space-between" w="full" gap="2">
+                  <span>
+                    {t('dashboard.settings.profiles.fields.bio.label')}
+                  </span>
+                  <Text
+                    as="span"
+                    fontSize="xs"
+                    fontFamily="mono"
+                    fontVariantNumeric="tabular-nums"
+                    color="fg.muted"
+                    fontWeight="normal"
+                  >
+                    {field.state.value.length} / {MAX_BIO_LENGTH}
+                  </Text>
+                </Flex>
+              }
+              helperText={t('dashboard.settings.profiles.fields.bio.helper')}
               invalid={!!errorText}
               errorText={errorText}
             >
               <Textarea
                 name={field.name}
-                placeholder="Bio..."
+                bg="bg.canvas"
+                borderColor="border"
+                rounded="lg"
+                minH="24"
+                maxLength={MAX_BIO_LENGTH}
+                _hover={{ borderColor: 'border.emphasized' }}
+                _focusVisible={{
+                  borderColor: 'teal.solid',
+                  boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                }}
+                placeholder={t(
+                  'dashboard.settings.profiles.fields.bio.placeholder'
+                )}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
@@ -158,19 +239,22 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
         }}
       </form.Field>
 
-      <div className="flex justify-start">
+      <div className="flex justify-start pt-1">
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => {
             const loading = isSubmitting || isPending
             return (
               <Button
-                colorScheme="blue"
+                colorPalette="teal"
+                variant="solid"
+                rounded="lg"
+                px="5"
                 type="submit"
                 disabled={loading}
-                loadingText="Saving"
+                loadingText={t('dashboard.settings.profiles.saving')}
                 loading={loading}
               >
-                Save
+                {t('dashboard.settings.profiles.save')}
               </Button>
             )
           }}

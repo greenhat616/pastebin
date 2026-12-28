@@ -1,25 +1,32 @@
 'use client'
+
 import AnimatedLogo from '@/components/animated-logo'
 import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { ColorModeButton } from '@/components/ui/color-mode'
 import {
   MenuContent,
   MenuItem,
+  MenuItemGroup,
   MenuRoot,
+  MenuSeparator,
   MenuTrigger
 } from '@/components/ui/menu'
 import { toaster } from '@/components/ui/toaster'
 import { authClient } from '@/libs/auth/client'
 import type { HeaderSessionDTO } from '@/libs/dal/auth'
-import { Link, useRouter } from '@/libs/navigation'
+import { Link, usePathname, useRouter } from '@/libs/navigation'
 import { classNames } from '@/utils/helper'
-import { Box } from '@chakra-ui/react'
+import { Box, chakra, Flex, IconButton, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineBars3,
   HiOutlineBell,
+  HiOutlineCog6Tooth,
+  HiOutlineDocumentText,
+  HiOutlineHome,
   HiOutlineXMark
 } from 'react-icons/hi2'
 import styles from './Header.module.css'
@@ -30,8 +37,30 @@ type Props = {
   session: HeaderSessionDTO | null
 }
 
+const ACCOUNT_MENU_ITEMS = [
+  {
+    value: 'overview',
+    href: '/dashboard' as const,
+    labelKey: 'app.nav.accounts.drop_down.overview',
+    icon: HiOutlineHome
+  },
+  {
+    value: 'snippets',
+    href: '/dashboard/snippets' as const,
+    labelKey: 'app.nav.accounts.drop_down.snippets',
+    icon: HiOutlineDocumentText
+  },
+  {
+    value: 'settings',
+    href: '/dashboard/settings' as const,
+    labelKey: 'app.nav.accounts.drop_down.settings',
+    icon: HiOutlineCog6Tooth
+  }
+]
+
 export function Header(props: Props) {
   const router = useRouter()
+  const pathname = usePathname()
   const t = useTranslations()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -42,30 +71,41 @@ export function Header(props: Props) {
     })
   }
 
+  const isMenuRouteActive = (href: string) =>
+    href === '/dashboard'
+      ? pathname === '/dashboard'
+      : pathname === href || pathname.startsWith(`${href}/`)
+
   return (
     <nav className={classNames(styles.navbar, props.className)}>
       <Box className={styles['header-container']}>
-        <Box className={styles['header']}>
+        <Box className={styles.header}>
           <Box className={styles['hamburger-menu-container']}>
-            <button
+            <IconButton
               type="button"
-              className={styles['hamburger-menu']}
+              variant="ghost"
+              colorPalette="gray"
+              size="sm"
+              rounded="lg"
+              color="fg.muted"
+              _hover={{ bg: 'bg.subtle', color: 'fg' }}
               aria-expanded={mobileMenuOpen}
               aria-label="Toggle navigation menu"
               onClick={() => setMobileMenuOpen((open) => !open)}
             >
               {mobileMenuOpen ? (
-                <HiOutlineXMark className={styles.icon} aria-hidden="true" />
+                <HiOutlineXMark className="h-5 w-5" aria-hidden="true" />
               ) : (
-                <HiOutlineBars3 className={styles.icon} aria-hidden="true" />
+                <HiOutlineBars3 className="h-5 w-5" aria-hidden="true" />
               )}
-            </button>
+            </IconButton>
           </Box>
+
           <Box className={styles.main}>
             <Link href={'/' as never} className={styles.brand}>
               <AnimatedLogo
-                className={classNames(styles.logo, 'h-9 w-9')}
-                emojiClassName="!w-9 !h-9 !text-2xl"
+                className={classNames(styles.logo, 'h-8 w-8')}
+                emojiClassName="!w-8 !h-8 !text-2xl"
               />
               <span className={styles['brand-name']}>{t('app.name')}</span>
             </Link>
@@ -75,77 +115,194 @@ export function Header(props: Props) {
               </Box>
             </Box>
           </Box>
+
           <Box className={styles['info-panel']}>
-            <ColorModeButton />
+            <ColorModeButton
+              rounded="lg"
+              color="fg.muted"
+              _hover={{ bg: 'bg.subtle', color: 'fg' }}
+            />
             {!props.session ? (
               <>
-                <button
+                <IconButton
                   type="button"
                   aria-label={t('app.nav.accounts.sign_in')}
-                  className={classNames(styles['sign-in'], styles.icon)}
+                  colorPalette="teal"
+                  variant="solid"
+                  size="sm"
+                  rounded="lg"
+                  display={{ base: 'inline-flex', md: 'none' }}
                   onClick={handleSignInClick}
                 >
                   <HiOutlineArrowRightOnRectangle
                     className="h-5 w-5"
                     aria-hidden="true"
                   />
-                </button>
-                <button
+                </IconButton>
+                <Button
                   type="button"
+                  colorPalette="teal"
+                  variant="solid"
+                  size="sm"
+                  rounded="lg"
+                  px="4"
+                  display={{ base: 'none', md: 'inline-flex' }}
                   onClick={handleSignInClick}
-                  className={classNames(styles['sign-in'], styles.text)}
                 >
                   {t('app.nav.accounts.sign_in')}
-                </button>
+                </Button>
               </>
             ) : (
               <>
-                <button
+                <IconButton
                   type="button"
+                  variant="ghost"
+                  colorPalette="gray"
+                  size="sm"
+                  rounded="lg"
+                  color="fg.muted"
+                  _hover={{ bg: 'bg.subtle', color: 'fg' }}
                   aria-label="Notifications"
-                  className={styles.notification}
                   onClick={() => {
                     router.push('/dashboard/notifications')
                   }}
                 >
                   <HiOutlineBell className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <Box className={styles.user}>
-                  <MenuRoot positioning={{ placement: 'bottom-end' }}>
-                    <MenuTrigger asChild>
-                      <button type="button" className={styles.avatar}>
+                </IconButton>
+
+                <MenuRoot positioning={{ placement: 'bottom-end', gutter: 8 }}>
+                  <MenuTrigger asChild>
+                    <chakra.button
+                      type="button"
+                      aria-label={
+                        props.session.user.name || props.session.user.email
+                      }
+                      display="inline-flex"
+                      alignItems="center"
+                      justifyContent="center"
+                      p="0.5"
+                      rounded="full"
+                      borderWidth="2px"
+                      borderColor="transparent"
+                      transition="border-color 150ms ease"
+                      _hover={{ borderColor: 'teal.solid' }}
+                      _expanded={{ borderColor: 'teal.solid' }}
+                      _focusVisible={{
+                        outline: '2px solid',
+                        outlineColor: 'teal.solid',
+                        outlineOffset: '2px'
+                      }}
+                    >
+                      <Avatar
+                        size="sm"
+                        colorPalette="teal"
+                        variant="subtle"
+                        src={props.session.user.avatarUrl}
+                        name={
+                          props.session.user.name || props.session.user.email
+                        }
+                      />
+                    </chakra.button>
+                  </MenuTrigger>
+
+                  <MenuContent
+                    w="240px"
+                    p="1.5"
+                    bg="bg.panel"
+                    borderWidth="1px"
+                    borderColor="border"
+                    rounded="lg"
+                    shadow="lg"
+                    zIndex="popover"
+                  >
+                    <MenuItemGroup>
+                      <Flex align="center" gap="2.5" px="2.5" py="2">
                         <Avatar
                           size="sm"
+                          colorPalette="teal"
+                          variant="subtle"
                           src={props.session.user.avatarUrl}
-                          name={props.session.user.name || undefined}
+                          name={
+                            props.session.user.name || props.session.user.email
+                          }
                         />
-                      </button>
-                    </MenuTrigger>
-                    <MenuContent className={styles['dropdown-menu']}>
-                      <MenuItem
-                        value="overview"
-                        className={styles.item}
-                        onClick={() => router.push('/dashboard')}
-                      >
-                        {t('app.nav.accounts.drop_down.overview')}
-                      </MenuItem>
-                      <MenuItem
-                        value="snippets"
-                        className={styles.item}
-                        onClick={() => router.push('/dashboard/snippets')}
-                      >
-                        {t('app.nav.accounts.drop_down.snippets')}
-                      </MenuItem>
-                      <MenuItem
-                        value="settings"
-                        className={styles.item}
-                        onClick={() => router.push('/dashboard/settings')}
-                      >
-                        {t('app.nav.accounts.drop_down.settings')}
-                      </MenuItem>
+                        <Box minW="0" flex="1">
+                          <Text
+                            fontSize="sm"
+                            fontWeight="semibold"
+                            color="fg"
+                            lineClamp={1}
+                          >
+                            {props.session.user.name ||
+                              props.session.user.email}
+                          </Text>
+                          <Text
+                            fontSize="xs"
+                            fontFamily="mono"
+                            color="fg.muted"
+                            lineClamp={1}
+                          >
+                            {props.session.user.email}
+                          </Text>
+                        </Box>
+                      </Flex>
+                    </MenuItemGroup>
+
+                    <MenuSeparator my="1" borderColor="border" />
+
+                    <MenuItemGroup>
+                      {ACCOUNT_MENU_ITEMS.map((item) => {
+                        const Icon = item.icon
+                        const active = isMenuRouteActive(item.href)
+                        return (
+                          <MenuItem
+                            key={item.value}
+                            value={item.value}
+                            cursor="pointer"
+                            rounded="md"
+                            px="2.5"
+                            py="2"
+                            gap="2.5"
+                            fontSize="sm"
+                            fontWeight={active ? 'semibold' : 'medium'}
+                            bg={active ? 'teal.subtle' : 'transparent'}
+                            color={active ? 'teal.fg' : 'fg'}
+                            _highlighted={{
+                              bg: active ? 'teal.muted' : 'bg.subtle'
+                            }}
+                            onClick={() => router.push(item.href)}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                            <Text as="span" flex="1">
+                              {t(item.labelKey)}
+                            </Text>
+                            {active && (
+                              <Box
+                                boxSize="1.5"
+                                rounded="full"
+                                bg="teal.solid"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </MenuItem>
+                        )
+                      })}
+                    </MenuItemGroup>
+
+                    <MenuSeparator my="1" borderColor="border" />
+
+                    <MenuItemGroup>
                       <MenuItem
                         value="sign-out"
-                        className={classNames(styles.item, 'cursor-pointer')}
+                        cursor="pointer"
+                        rounded="md"
+                        px="2.5"
+                        py="2"
+                        gap="2.5"
+                        fontSize="sm"
+                        fontWeight="medium"
+                        color="fg.error"
+                        _highlighted={{ bg: 'bg.error', color: 'fg.error' }}
                         onClick={() => {
                           void authClient.signOut().then(() => {
                             toaster.create({
@@ -162,11 +319,15 @@ export function Header(props: Props) {
                           })
                         }}
                       >
-                        {t('app.nav.accounts.sign_out.label')}
+                        <HiOutlineArrowRightOnRectangle
+                          className="h-4 w-4 shrink-0"
+                          aria-hidden
+                        />
+                        <span>{t('app.nav.accounts.sign_out.label')}</span>
                       </MenuItem>
-                    </MenuContent>
-                  </MenuRoot>
-                </Box>
+                    </MenuItemGroup>
+                  </MenuContent>
+                </MenuRoot>
               </>
             )}
           </Box>

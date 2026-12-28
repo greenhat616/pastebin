@@ -13,8 +13,9 @@ export default function Content(props: Props) {
   return (
     <motion.div
       className={classNames(props.className)}
-      initial={{ scaleX: 0, scaleY: 0.1, scaleZ: 0.2 }}
-      animate={{ scaleX: 1, scaleY: 1, scaleZ: 1 }}
+      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
     >
       {props.children}
     </motion.div>

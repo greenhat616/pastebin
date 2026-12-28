@@ -8,7 +8,7 @@ describe('Tailwind CSS v4 + Chakra UI v3 build CSS regression checks', () => {
   const repoRoot = process.cwd()
   const globalCssPath = path.join(repoRoot, 'styles/global.css')
 
-  it('declares Chakra reset/tokens/recipes layers before Tailwind utilities and compiles core utilities', async () => {
+  it('declares Chakra reset/tokens/recipes layers before Tailwind utilities and compiles Zinc + Teal tokens', async () => {
     const rawCss = fs.readFileSync(globalCssPath, 'utf8')
     const result = await postcss([tailwindcss()]).process(rawCss, {
       from: globalCssPath
@@ -28,10 +28,10 @@ describe('Tailwind CSS v4 + Chakra UI v3 build CSS regression checks', () => {
     const requiredSelectors = [
       '.mx-auto',
       '.max-w-7xl',
-      '.max-w-5xl',
+      '.max-w-4xl',
       '.px-4',
       '.py-8',
-      '.rounded-2xl',
+      '.rounded-xl',
       '.border-border',
       '.bg-card',
       '.bg-background',
@@ -52,6 +52,17 @@ describe('Tailwind CSS v4 + Chakra UI v3 build CSS regression checks', () => {
     expect(compiled).toContain('--primary:')
     expect(compiled).toContain('--border:')
     expect(compiled).toContain('.dark')
+
+    // Chakra UI v3 Zinc + Teal tokens (light & dark)
+    expect(rawCss).toContain('--background: 0 0% 100%;')
+    expect(rawCss).toContain('--primary: 175 84% 32%;')
+    expect(rawCss).toContain('--background: 240 10% 3.9%;')
+    expect(rawCss).toContain('--card: 240 5.9% 7%;')
+    expect(rawCss).toContain('--primary: 173 80% 40%;')
+
+    // Guard against legacy deep-blue-gray / blue primary regressions
+    expect(rawCss).not.toContain('224 45% 6%')
+    expect(rawCss).not.toContain('217.2 91.2% 56%')
 
     // Guard against self-referential circular `--font-sans: var(--font-sans)`
     expect(compiled).not.toMatch(/--font-sans:\s*var\(--font-sans\)/)

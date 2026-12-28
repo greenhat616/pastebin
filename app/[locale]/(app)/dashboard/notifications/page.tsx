@@ -1,21 +1,20 @@
+import { getTranslations } from 'next-intl/server'
 import { HiOutlineInbox } from 'react-icons/hi2'
 import Header from '../_components/header'
 import Shell from '../_components/shell'
 
-export default function NotificationsPage() {
+export default async function NotificationsPage() {
+  const t = await getTranslations('dashboard.notifications')
   return (
     <Shell>
-      <Header
-        heading="Notifications"
-        text="View notifications from your account."
-      />
-      <div className="rounded-2xl mt-10">
+      <Header heading={t('heading')} text={t('subtitle')} />
+      <div className="rounded-xl mt-10">
         <div className="flex items-center h-[150px] justify-center">
-          <HiOutlineInbox size={50} className="text-gray-200" />
+          <HiOutlineInbox size={50} className="text-muted-foreground/40" />
         </div>
 
-        <h2 className="text-center text-sm text-gray-400">
-          No notifications found.
+        <h2 className="text-center text-sm text-muted-foreground">
+          {t('empty')}
         </h2>
       </div>
     </Shell>

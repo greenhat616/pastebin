@@ -12,10 +12,10 @@
         "sign_in": "登录",
         "sign_up": "注册",
         "sign_out": {
-          "label": "注销",
+          "label": "退出登录",
           "toast": {
             "success": {
-              "title": "注销成功",
+              "title": "退出登录成功",
               "description": "我们将在几秒钟内将您重定向至之前的页面。"
             }
           }
@@ -34,6 +34,94 @@
     "badge": "代码片段分享",
     "title": "快速创建并分享代码片段",
     "subtitle": "支持多种编程语言语法高亮、即时预览与自定义失效时间，一键生成分享链接。"
+  },
+  "dashboard": {
+    "nav": {
+      "overview": "概览",
+      "snippets": "片段",
+      "notifications": "通知",
+      "settings": "设置"
+    },
+    "overview": {
+      "heading": "概览",
+      "welcome": "欢迎回来，{name}。今天是 {date}。"
+    },
+    "snippets": {
+      "heading": "片段",
+      "subtitle": "查看您发布的未过期代码片段。",
+      "empty": "暂无代码片段。"
+    },
+    "notifications": {
+      "heading": "通知",
+      "subtitle": "查看来自您账号的通知消息。",
+      "empty": "暂无通知。"
+    },
+    "settings": {
+      "heading": "设置",
+      "subtitle": "管理您的账号资料、登录安全与站点偏好设置。",
+      "profiles": {
+        "title": "个人资料",
+        "description": "编辑公开资料，或在右侧管理密码、Passkeys 与第三方账号绑定。",
+        "gravatar_hint": "由 Gravatar 自动同步",
+        "fields": {
+          "nickname": {
+            "label": "昵称",
+            "placeholder": "输入昵称",
+            "helper": "此名称将展示在您的账号与公开粘贴片段中。"
+          },
+          "email": {
+            "label": "邮箱地址",
+            "helper": "我们绝不会将您的邮箱分享给第三方。"
+          },
+          "website": {
+            "label": "个人网站",
+            "placeholder": "https://",
+            "helper": "您的个人主页、博客或作品集地址。"
+          },
+          "bio": {
+            "label": "个人简介",
+            "placeholder": "介绍一下你自己...",
+            "helper": "用简短的话介绍一下自己。"
+          }
+        },
+        "save": "保存",
+        "saving": "保存中..."
+      },
+      "security": {
+        "change_password": "修改密码",
+        "manage_passkeys": "管理 Passkeys"
+      },
+      "sso": {
+        "title": "SSO",
+        "linked_count": "{count} 已绑定",
+        "linked": "已绑定",
+        "unlinked": "未绑定",
+        "link_provider": "绑定 {provider}",
+        "unlink_provider": "解绑 {provider}",
+        "unlink_dialog_title": "解绑 {provider}",
+        "link_failed": "绑定账号失败。",
+        "unlink_failed": "解绑账号失败。",
+        "unlinked_success": "账号已解绑。"
+      },
+      "apps": {
+        "title": "应用偏好",
+        "language": {
+          "label": "界面语言",
+          "helper": "管理您希望在应用中使用的显示语言。"
+        },
+        "theme": {
+          "label": "外观主题",
+          "helper": "自动跟随系统外观，或为应用手动选择主题。",
+          "options": {
+            "system": "跟随系统 (System)",
+            "light": "亮色模式 (Light)",
+            "dark": "暗色模式 (Dark)"
+          }
+        },
+        "save": "保存",
+        "saved": "应用偏好已保存。"
+      }
+    }
   },
   "errors": {
     "unauthorized": "请先登录",
@@ -165,13 +253,18 @@
         "content": {
           "label": "内容",
           "placeholder": "在此输入您的代码、片段或文本...",
-          "characters": "{count} / {max} 字符"
+          "characters": "{count} / {max} 字符",
+          "lines": "{count} 行",
+          "empty_preview": "暂无内容，返回「编辑」粘贴代码即可预览高亮效果。"
         },
         "hint": "支持 Shiki 语法高亮与实时预览",
         "actions": {
           "submit": "提交",
           "preview": "预览",
-          "edit": "编辑"
+          "back_to_edit": "返回编辑",
+          "edit": "编辑",
+          "copy": "复制",
+          "copied": "已复制"
         }
       }
     }

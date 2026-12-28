@@ -68,7 +68,8 @@ vi.mock('next-intl', () => ({
 }))
 vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'en'),
-  getTimeZone: vi.fn(async () => 'UTC')
+  getTimeZone: vi.fn(async () => 'UTC'),
+  getTranslations: vi.fn(async () => (k: string) => k)
 }))
 vi.mock('@/components/ui/toaster', () => ({
   toaster: {
