@@ -1,42 +1,43 @@
 'use client'
 
-import {
-  requestSignUpWithWebAuthnAction,
-  signUpWithPasswordAction,
-  verifySignUpWithWebAuthnAction
-} from '@/actions/auth'
+import { signUpWithPasswordAction } from '@/actions/auth'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
 import { CredentialsAuthType } from '@/enums/app'
+import { authClient } from '@/libs/auth/client'
 import {
   RequestSignUpWithWebAuthnSchema,
   SignUpWithPasswordSchema
 } from '@/libs/validation/auth'
 import { getFieldError } from '@/libs/validation/messages'
+import { sanitizeCallbackUrl } from '@/utils/url'
 import { Input } from '@chakra-ui/react'
-import {
-  browserSupportsWebAuthn,
-  startRegistration
-} from '@simplewebauthn/browser'
-import type { RegistrationResponseJSON } from '@simplewebauthn/types'
 import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 
 const subscribeNoop = () => () => {}
 
+function supportsWebAuthn(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.PublicKeyCredential !== 'undefined'
+  )
+}
+
 export default function SignUpForm() {
   const t = useTranslations()
+  const router = useRouter()
   const callbackUrl = useSearchParams().get('callbackUrl') || undefined
 
   const [authType, setAuthType] = useState(CredentialsAuthType.WebAuthn)
-  const [webAuthnPending, setWebAuthnPending] = useState(false)
+  const [passkeyPending, setPasskeyPending] = useState(false)
   const webAuthnSupported = useSyncExternalStore(
     subscribeNoop,
-    () => browserSupportsWebAuthn(),
+    supportsWebAuthn,
     () => true
   )
   const effectiveAuthType = webAuthnSupported
@@ -60,27 +61,6 @@ export default function SignUpForm() {
       }
     }
   })
-
-  const {
-    executeAsync: requestWebAuthn,
-    isPending: isRequestWebAuthnPending,
-    result: webAuthnRequestResult
-  } = useAction(requestSignUpWithWebAuthnAction, {
-    onError({ error }) {
-      if (error.serverError) {
-        toaster.error({
-          title: t('auth.signup.form.feedback.error.title'),
-          description: t('auth.signup.form.feedback.error.description', {
-            error: error.serverError.message
-          }),
-          duration: 5000
-        })
-      }
-    }
-  })
-
-  const { executeAsync: verifyWebAuthn, isPending: isVerifyWebAuthnPending } =
-    useAction(verifySignUpWithWebAuthnAction)
 
   const form = useForm({
     defaultValues: {
@@ -131,65 +111,37 @@ export default function SignUpForm() {
         return
       }
 
-      const requestRes = await requestWebAuthn({
-        email: value.email,
-        nickname: value.nickname
-      })
-      if (!requestRes?.data) return
-
-      setWebAuthnPending(true)
+      setPasskeyPending(true)
       try {
-        let attResp: RegistrationResponseJSON
-        try {
-          attResp = await startRegistration(requestRes.data)
-        } catch (error) {
-          console.error(error)
+        const res = await authClient.passkey.addPasskey({
+          name: value.nickname,
+          context: JSON.stringify({
+            email: value.email,
+            name: value.nickname
+          }),
+          createSession: true
+        })
+        if (res?.error) {
           toaster.error({
             title: t('auth.signup.form.feedback.error.title'),
             description: t('auth.signup.form.feedback.error.description', {
-              error:
-                error instanceof Error
-                  ? error.name === 'InvalidStateError'
-                    ? t('auth.signup.form.feedback.error.invalid_state_error')
-                    : error.name === 'NotAllowedError'
-                      ? t('auth.signup.form.feedback.error.not_allowed_error')
-                      : 'Unknown error'
-                  : 'Unknown error'
+              error: res.error.message ?? 'Unknown error'
             }),
             duration: 5000
           })
           return
         }
-
-        const verifyRes = await verifyWebAuthn({
-          callbackUrl,
-          ctx: attResp
-        })
-        if (verifyRes?.serverError) {
-          toaster.error({
-            title: t('auth.signup.form.feedback.error.title'),
-            description: t('auth.signup.form.feedback.error.description', {
-              error: verifyRes.serverError.message
-            }),
-            duration: 5000
-          })
-        }
+        const target = sanitizeCallbackUrl(callbackUrl, window.location.origin)
+        router.push(target)
+        router.refresh()
       } finally {
-        setWebAuthnPending(false)
+        setPasskeyPending(false)
       }
     }
   })
 
-  const serverErrors =
-    effectiveAuthType === CredentialsAuthType.Password
-      ? passwordResult.validationErrors?.fieldErrors
-      : webAuthnRequestResult.validationErrors?.fieldErrors
-
-  const isBusy =
-    isPasswordPending ||
-    isRequestWebAuthnPending ||
-    isVerifyWebAuthnPending ||
-    webAuthnPending
+  const serverErrors = passwordResult.validationErrors?.fieldErrors
+  const isBusy = isPasswordPending || passkeyPending
 
   return (
     <form
@@ -254,7 +206,7 @@ export default function SignUpForm() {
             {(field) => {
               const errorText = getFieldError(
                 field.state.meta.errors,
-                passwordResult.validationErrors?.fieldErrors?.password,
+                serverErrors?.password,
                 t
               )
               return (
@@ -279,8 +231,7 @@ export default function SignUpForm() {
             {(field) => {
               const errorText = getFieldError(
                 field.state.meta.errors,
-                passwordResult.validationErrors?.fieldErrors
-                  ?.password_confirmation,
+                serverErrors?.password_confirmation,
                 t
               )
               return (

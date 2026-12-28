@@ -1,20 +1,132 @@
 'use client'
 
-import { Button, Input } from '@chakra-ui/react'
+import { resetPasswordAction } from '@/actions/auth'
+import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { toaster } from '@/components/ui/toaster'
+import { useRouter } from '@/libs/navigation'
+import { PasswordResetSchema } from '@/libs/validation/auth'
+import { getFieldError } from '@/libs/validation/messages'
+import { Input } from '@chakra-ui/react'
+import { useForm } from '@tanstack/react-form'
+import { useTranslations } from 'next-intl'
+import { useAction } from 'next-safe-action/hooks'
 
-export function PasswordResetForm() {
+export function PasswordResetForm({ token }: { token: string }) {
+  const t = useTranslations()
+  const router = useRouter()
+
+  const { executeAsync, isPending, result } = useAction(resetPasswordAction, {
+    onSuccess() {
+      toaster.success({
+        title: 'Password reset successful',
+        description: 'You can now sign in with your new password.',
+        duration: 5000
+      })
+      router.push('/auth/signin')
+    },
+    onError({ error }) {
+      toaster.error({
+        title: 'Failed to reset password',
+        description: error.serverError?.message ?? 'Invalid or expired token',
+        duration: 5000
+      })
+    }
+  })
+
+  const form = useForm({
+    defaultValues: {
+      token,
+      password: '',
+      password_confirmation: ''
+    },
+    validators: {
+      onSubmit: PasswordResetSchema
+    },
+    onSubmit: async ({ value }) => {
+      await executeAsync(value)
+    }
+  })
+
+  const serverFieldErrors = result.validationErrors?.fieldErrors
+
   return (
-    <>
-      <Input variant="outline" placeholder="Password" rounded="xl" size="lg" />
-      <Input
-        variant="outline"
-        placeholder="Confirm Password"
-        rounded="xl"
-        size="lg"
-      />
-      <Button colorScheme="gray" size="lg" rounded="xl">
-        Reset Password
-      </Button>
-    </>
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        void form.handleSubmit()
+      }}
+    >
+      <form.Field name="password">
+        {(field) => {
+          const errorText = getFieldError(
+            field.state.meta.errors,
+            serverFieldErrors?.password,
+            t
+          )
+          return (
+            <Field invalid={!!errorText} errorText={errorText}>
+              <Input
+                variant="outline"
+                type="password"
+                placeholder="New Password"
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                rounded="xl"
+                size="lg"
+              />
+            </Field>
+          )
+        }}
+      </form.Field>
+
+      <form.Field name="password_confirmation">
+        {(field) => {
+          const errorText = getFieldError(
+            field.state.meta.errors,
+            serverFieldErrors?.password_confirmation,
+            t
+          )
+          return (
+            <Field invalid={!!errorText} errorText={errorText}>
+              <Input
+                variant="outline"
+                type="password"
+                placeholder="Confirm Password"
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                rounded="xl"
+                size="lg"
+              />
+            </Field>
+          )
+        }}
+      </form.Field>
+
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(isSubmitting) => {
+          const loading = isSubmitting || isPending
+          return (
+            <Button
+              type="submit"
+              colorScheme="gray"
+              size="lg"
+              rounded="xl"
+              loading={loading}
+              disabled={loading}
+              loadingText="Resetting..."
+            >
+              Reset Password
+            </Button>
+          )
+        }}
+      </form.Subscribe>
+    </form>
   )
 }

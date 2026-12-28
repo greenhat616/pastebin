@@ -3,54 +3,26 @@ import { sanitizeCallbackUrl } from '@/utils/url'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const {
-  mockAuth,
-  mockSignIn,
-  mockRedirect,
-  mockCookiesJar,
-  mockPrisma,
-  mockVerifyRegistrationResponse,
-  mockVerifyAuthenticationResponse,
-  mockEnv
-} = vi.hoisted(() => {
-  const cookieStore = new Map<string, string>()
-  return {
-    mockAuth: vi.fn(),
-    mockSignIn: vi.fn(),
-    mockRedirect: vi.fn((url: string) => {
-      throw new Error(`NEXT_REDIRECT:${url}`)
-    }),
-    mockCookiesJar: {
-      store: cookieStore,
-      get: vi.fn((name: string) => {
-        const value = cookieStore.get(name)
-        return value !== undefined ? { name, value } : undefined
-      }),
-      set: vi.fn((name: string, value: string) => {
-        cookieStore.set(name, value)
-      }),
-      delete: vi.fn((name: string) => {
-        cookieStore.delete(name)
-      })
-    },
-    mockPrisma: {
+const { mockGetServerSession, mockRedirect, mockPrisma, mockEnv } = vi.hoisted(
+  () => {
+    const prismaObj = {
       user: {
         findFirst: vi.fn(),
         findUnique: vi.fn(),
         update: vi.fn(),
         create: vi.fn()
       },
-      authenticator: {
-        findFirst: vi.fn(),
+      passkey: {
         findMany: vi.fn(),
-        count: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-        deleteMany: vi.fn()
+        count: vi.fn()
       },
       account: {
-        findMany: vi.fn()
+        findMany: vi.fn(),
+        count: vi.fn(),
+        upsert: vi.fn()
+      },
+      session: {
+        deleteMany: vi.fn()
       },
       paste: {
         findMany: vi.fn(),
@@ -59,29 +31,48 @@ const {
       comment: {
         deleteMany: vi.fn()
       },
-      $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops))
-    },
-    mockVerifyRegistrationResponse: vi.fn(),
-    mockVerifyAuthenticationResponse: vi.fn(),
-    mockEnv: {
-      DB_ADAPTER: 'postgresql',
-      NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
-      NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR:
-        'https://cravatar.cn/avatar/{hash}?d=mm&s=500',
-      NEXTAUTH_SECRET: 'test-secret-for-unit-tests',
-      AUTH_GITHUB_ID: 'gh-id',
-      AUTH_GITHUB_SECRET: 'gh-secret',
-      AUTH_GOOGLE_ID: 'google-id',
-      AUTH_GOOGLE_SECRET: 'google-secret',
-      CRON_TASK_TOKEN: undefined as string | undefined
+      $transaction: vi.fn()
+    }
+
+    prismaObj.$transaction.mockImplementation(async (arg: unknown) =>
+      typeof arg === 'function'
+        ? (arg as (tx: typeof prismaObj) => Promise<unknown>)(prismaObj)
+        : Promise.all(arg as Promise<unknown>[])
+    )
+
+    return {
+      mockGetServerSession: vi.fn(),
+      mockRedirect: vi.fn((url: string) => {
+        throw new Error(`NEXT_REDIRECT:${url}`)
+      }),
+      mockPrisma: prismaObj,
+      mockEnv: {
+        NODE_ENV: 'test' as const,
+        DB_ADAPTER: 'postgresql' as const,
+        PG_POOL_MAX: 10,
+        NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+        NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR:
+          'https://cravatar.cn/avatar/{hash}?d=mm&s=500',
+        NEXTAUTH_SECRET: 'test-secret-for-unit-tests',
+        BETTER_AUTH_SECRET: 'test-secret-for-unit-tests',
+        AUTH_GITHUB_ID: 'gh-id',
+        AUTH_GITHUB_SECRET: 'gh-secret',
+        AUTH_GOOGLE_ID: 'google-id',
+        AUTH_GOOGLE_SECRET: 'google-secret',
+        CRON_TASK_TOKEN: undefined as string | undefined
+      }
     }
   }
-})
+)
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/env.mjs', () => ({ env: mockEnv }))
 vi.mock('next/headers', () => ({
-  cookies: vi.fn(async () => mockCookiesJar),
+  cookies: vi.fn(async () => ({
+    get: vi.fn(),
+    set: vi.fn(),
+    delete: vi.fn()
+  })),
   headers: vi.fn(async () => new Headers())
 }))
 vi.mock('next/navigation', () => ({
@@ -98,24 +89,11 @@ vi.mock('next-intl/server', () => ({
   })
 }))
 vi.mock('@/libs/auth', () => ({
-  auth: mockAuth,
-  signIn: mockSignIn
+  auth: { api: {} },
+  getServerSession: mockGetServerSession
 }))
 vi.mock('@/libs/prisma/client', () => ({
   default: mockPrisma
-}))
-vi.mock('@auth/prisma-adapter', () => ({
-  PrismaAdapter: vi.fn(() => ({}))
-}))
-vi.mock('@simplewebauthn/server', () => ({
-  generateRegistrationOptions: vi.fn(async () => ({
-    challenge: 'generated-reg-challenge'
-  })),
-  generateAuthenticationOptions: vi.fn(async () => ({
-    challenge: 'generated-auth-challenge'
-  })),
-  verifyRegistrationResponse: mockVerifyRegistrationResponse,
-  verifyAuthenticationResponse: mockVerifyAuthenticationResponse
 }))
 vi.mock('@/libs/auth/providers', () => ({
   providers: []
@@ -124,162 +102,21 @@ vi.mock('@/app/[locale]/(app)/dashboard/settings/_components/profiles', () => ({
   default: vi.fn((props: unknown) => props)
 }))
 
-import {
-  requestAddWebAuthnAction,
-  verifyAddWebAuthnAction
-} from '@/actions/auth'
-import {
-  modifyAuthenticatorName,
-  modifyPasswordAction,
-  modifyProfileAction,
-  removeAuthenticatorAction
-} from '@/actions/user'
+import { modifyPasswordAction, modifyProfileAction } from '@/actions/user'
 import ProfileSection from '@/app/[locale]/(app)/dashboard/settings/_components/profile-section'
 import { GET as runCronTask } from '@/app/api/task/route'
-import { issueStepUpCookie } from '@/libs/auth/step-up'
-import { authorizeWebAuthnCredentials } from '@/libs/auth/config'
-import { verifyUserAuthentication } from '@/libs/auth/webauthn'
-import { setCookie } from '@/utils/cookies'
 
-const sampleAuthResponse = {
-  id: 'cred-1',
-  rawId: 'cred-1',
-  response: {
-    clientDataJSON: 'Y2xpZW50',
-    authenticatorData: 'YXV0aA',
-    signature: 'c2ln'
-  },
-  clientExtensionResults: {},
-  type: 'public-key' as const
-}
-
-const sampleRegResponse = {
-  id: 'cred-1',
-  rawId: 'cred-1',
-  response: {
-    clientDataJSON: 'Y2xpZW50',
-    attestationObject: 'YXR0'
-  },
-  clientExtensionResults: {},
-  type: 'public-key' as const
-}
-
-describe('P0 Security Regression Tests', () => {
+describe('Security Regression Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockCookiesJar.store.clear()
     mockEnv.CRON_TASK_TOKEN = undefined
   })
 
-  describe('P0-1: webauthnCredentials takeover protection & single-use challenge', () => {
-    it('rejects legacy { id, token } takeover payloads without cryptographic verification', async () => {
-      const result = await authorizeWebAuthnCredentials({
-        id: 'user-victim',
-        token: 'leaked-credential-id'
-      })
-      expect(result).toBeNull()
-      expect(mockPrisma.authenticator.findFirst).not.toHaveBeenCalled()
-    })
-
-    it('rejects authentication without a valid signed login_email cookie', async () => {
-      const result = await authorizeWebAuthnCredentials({
-        mode: 'authentication',
-        response: JSON.stringify(sampleAuthResponse)
-      })
-      expect(result).toBeNull()
-    })
-
-    it('rejects authentication when WebAuthn cryptographic verification fails', async () => {
-      await setCookie('next-auth.login_email', 'alice@example.com', {
-        sign: true
-      })
-      await setCookie(
-        'next-auth.challenge',
-        JSON.stringify({
-          challenge: 'challenge-fail-1',
-          purpose: 'authenticate',
-          subject: 'user:user-1'
-        }),
-        { sign: true }
-      )
-      mockPrisma.user.findFirst.mockResolvedValue({
-        id: 'user-1',
-        email: 'alice@example.com',
-        isSuspend: false,
-        deletedAt: null
-      })
-      mockPrisma.authenticator.findFirst.mockResolvedValue({
-        id: BigInt(1),
-        credentialID: 'cred-1',
-        credentialPublicKey: Buffer.from([1, 2, 3]),
-        counter: 1,
-        transports: 'internal',
-        fmt: 'none',
-        userId: 'user-1'
-      })
-      mockVerifyAuthenticationResponse.mockResolvedValue({ verified: false })
-
-      const result = await authorizeWebAuthnCredentials({
-        mode: 'authentication',
-        response: JSON.stringify(sampleAuthResponse)
-      })
-      expect(result).toBeNull()
-      expect(mockCookiesJar.delete).toHaveBeenCalledWith(
-        'next-auth.login_email'
-      )
-      expect(mockCookiesJar.delete).toHaveBeenCalledWith('next-auth.challenge')
-    })
-
-    it('rejects replaying the same signed WebAuthn challenge cookie', async () => {
-      await setCookie(
-        'next-auth.challenge',
-        JSON.stringify({
-          challenge: 'one-time-challenge-replay-test',
-          purpose: 'authenticate',
-          subject: 'user:user-1'
-        }),
-        { sign: true }
-      )
-      const capturedSignedCookie = mockCookiesJar.store.get(
-        'next-auth.challenge'
-      )!
-
-      mockPrisma.authenticator.findFirst.mockResolvedValue({
-        id: BigInt(1),
-        credentialID: 'cred-1',
-        credentialPublicKey: Buffer.from([1, 2, 3]),
-        counter: 1,
-        transports: 'internal',
-        fmt: 'none',
-        userId: 'user-1'
-      })
-      mockVerifyAuthenticationResponse.mockResolvedValue({
-        verified: true,
-        authenticationInfo: {
-          credentialID: 'cred-1',
-          newCounter: 2,
-          credentialDeviceType: 'singleDevice',
-          credentialBackedUp: false
-        }
-      })
-
-      const first = await verifyUserAuthentication(
-        { id: 'user-1' },
-        sampleAuthResponse
-      )
-      expect(first.verified).toBe(true)
-
-      // Attacker replays captured raw Cookie header
-      mockCookiesJar.store.set('next-auth.challenge', capturedSignedCookie)
-      await expect(
-        verifyUserAuthentication({ id: 'user-1' }, sampleAuthResponse)
-      ).rejects.toThrow('Challenge already consumed')
-    })
-  })
-
-  describe('P0-2: Step-up 2FA enforcement & WebAuthn registration verification', () => {
-    beforeEach(() => {
-      mockAuth.mockResolvedValue({
+  describe('Step-up fresh session enforcement (Better Auth freshAge)', () => {
+    it('blocks modifyPasswordAction when Better Auth session is stale (> 15 min old)', async () => {
+      const staleDate = new Date(Date.now() - 20 * 60 * 1000)
+      mockGetServerSession.mockResolvedValue({
+        session: { id: 'sess-stale', createdAt: staleDate },
         user: { id: 'user-1', email: 'alice@example.com' }
       })
       mockPrisma.user.findUnique.mockResolvedValue({
@@ -293,63 +130,20 @@ describe('P0 Security Regression Tests', () => {
         isSuspend: false,
         deletedAt: null
       })
-    })
 
-    it('blocks all 5 sensitive actions when 2FA cookie is missing', async () => {
-      const r1 = await requestAddWebAuthnAction()
-      const r2 = await verifyAddWebAuthnAction({ ctx: sampleRegResponse })
-      const r3 = await modifyPasswordAction({
-        password: 'new-strong-password',
-        password_confirmation: 'new-strong-password'
-      })
-      const r4 = await modifyAuthenticatorName({
-        name: 'My Key',
-        credentialID: 'cred-1'
-      })
-      const r5 = await removeAuthenticatorAction({ credentialID: 'cred-1' })
-
-      expect(r1?.serverError?.code).toBe('STEP_UP_REQUIRED')
-      expect(r2?.serverError?.code).toBe('STEP_UP_REQUIRED')
-      expect(r3?.serverError?.code).toBe('STEP_UP_REQUIRED')
-      expect(r4?.serverError?.code).toBe('STEP_UP_REQUIRED')
-      expect(r5?.serverError?.code).toBe('STEP_UP_REQUIRED')
-
-      expect(mockPrisma.user.update).not.toHaveBeenCalled()
-      expect(mockPrisma.authenticator.updateMany).not.toHaveBeenCalled()
-      expect(mockPrisma.authenticator.deleteMany).not.toHaveBeenCalled()
-    })
-
-    it('blocks cross-user 2FA JWE cookie reuse', async () => {
-      await issueStepUpCookie({
-        userId: 'other-user',
-        sessionId: 'session:other-user',
-        purpose: 'modify_password',
-        jti: '550e8400-e29b-41d4-a716-446655440000'
-      })
       const res = await modifyPasswordAction({
         password: 'new-strong-password',
         password_confirmation: 'new-strong-password'
       })
       expect(res?.serverError?.code).toBe('STEP_UP_REQUIRED')
-      expect(mockPrisma.user.update).not.toHaveBeenCalled()
+      expect(mockPrisma.account.upsert).not.toHaveBeenCalled()
     })
 
-    it('returns OperationFailed in verifyAddWebAuthnAction when registration verification is false', async () => {
-      await issueStepUpCookie({
-        userId: 'user-1',
-        sessionId: 'session:user-1',
-        purpose: 'manage_passkeys',
-        jti: '550e8400-e29b-41d4-a716-446655440000'
+    it('allows modifyPasswordAction when session is fresh and revokes other sessions', async () => {
+      mockGetServerSession.mockResolvedValue({
+        session: { id: 'sess-fresh', createdAt: new Date() },
+        user: { id: 'user-1', email: 'alice@example.com' }
       })
-      await setCookie(
-        'next-auth.challenge',
-        JSON.stringify({
-          challenge: 'reg-challenge-unverified',
-          purpose: 'register',
-          subject: 'user:user-1'
-        }),
-        { sign: true }
-      )
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-1',
         email: 'alice@example.com',
@@ -359,19 +153,26 @@ describe('P0 Security Regression Tests', () => {
         bio: null,
         role: Role.User,
         isSuspend: false,
-        deletedAt: null
+        deletedAt: null,
+        extraFields: {}
       })
-      mockVerifyRegistrationResponse.mockResolvedValue({ verified: false })
 
-      const res = await verifyAddWebAuthnAction({ ctx: sampleRegResponse })
-      expect(res?.serverError?.code).toBe('WEBAUTHN_INVALID')
-      expect(mockPrisma.authenticator.create).not.toHaveBeenCalled()
+      const res = await modifyPasswordAction({
+        password: 'new-strong-password',
+        password_confirmation: 'new-strong-password'
+      })
+      expect(res?.data).toEqual({ updated: true })
+      expect(mockPrisma.account.upsert).toHaveBeenCalledTimes(1)
+      expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', id: { not: 'sess-fresh' } }
+      })
     })
   })
 
-  describe('P0-3a: Password hash leak prevention', () => {
+  describe('Password hash leak prevention', () => {
     it('modifyProfileAction uses explicit select whitelist without password', async () => {
-      mockAuth.mockResolvedValue({
+      mockGetServerSession.mockResolvedValue({
+        session: { id: 'sess-1', createdAt: new Date() },
         user: { id: 'user-1', email: 'alice@example.com' }
       })
       mockPrisma.user.findUnique.mockResolvedValue({
@@ -412,8 +213,9 @@ describe('P0 Security Regression Tests', () => {
       expect(JSON.stringify(res)).not.toContain('password')
     })
 
-    it('ProfileSection queries user with explicit select whitelist excluding password', async () => {
-      mockAuth.mockResolvedValue({
+    it('ProfileSection queries user with explicit select whitelist excluding password and passes un-awaited passkeysPromise', async () => {
+      mockGetServerSession.mockResolvedValue({
+        session: { id: 'sess-1', createdAt: new Date() },
         user: { id: 'user-1', email: 'alice@example.com' }
       })
       mockPrisma.user.findUnique.mockResolvedValue({
@@ -425,6 +227,7 @@ describe('P0 Security Regression Tests', () => {
         bio: null
       })
       mockPrisma.account.findMany.mockResolvedValue([])
+      mockPrisma.passkey.findMany.mockResolvedValue([])
 
       await ProfileSection()
       const queryArg = mockPrisma.user.findUnique.mock.calls[0][0]
@@ -440,7 +243,7 @@ describe('P0 Security Regression Tests', () => {
     })
   })
 
-  describe('P0-3b: Open redirect callbackUrl sanitization', () => {
+  describe('Open redirect callbackUrl sanitization', () => {
     it('blocks external URLs, protocol-relative URLs, backslashes, and dangerous schemes', () => {
       const origin = 'https://pastebin.example.com'
       const malicious = [
@@ -477,7 +280,7 @@ describe('P0 Security Regression Tests', () => {
     })
   })
 
-  describe('P0-3c & P0-4: /api/task mandatory auth, Comment FK cleanup, and error handling', () => {
+  describe('/api/task mandatory auth, Comment FK cleanup, and error handling', () => {
     it('returns 401 when CRON_TASK_TOKEN is not configured', async () => {
       mockEnv.CRON_TASK_TOKEN = undefined
       const req = new NextRequest('http://localhost:3000/api/task')

@@ -221,15 +221,26 @@ export const PasswordResetSchema = z
       .string({
         error: 'auth.reset_password.form.feedback.token.required'
       })
-      .length(32, {
+      .min(1, {
         error: 'auth.reset_password.form.feedback.token.invalid'
       }),
-    password: z.string({
-      error: 'auth.reset_password.form.feedback.password.required'
-    }),
-    password_confirmation: z.string({
-      error: 'auth.reset_password.form.feedback.password_confirmation.required'
-    })
+    password: z
+      .string({
+        error: 'auth.reset_password.form.feedback.password.required'
+      })
+      .min(1, {
+        error: 'auth.reset_password.form.feedback.password.required'
+      })
+      .max(256),
+    password_confirmation: z
+      .string({
+        error:
+          'auth.reset_password.form.feedback.password_confirmation.required'
+      })
+      .min(1, {
+        error:
+          'auth.reset_password.form.feedback.password_confirmation.required'
+      })
   })
   .refine((data) => data.password === data.password_confirmation, {
     error: 'auth.reset_password.form.feedback.password_confirmation.mismatch',

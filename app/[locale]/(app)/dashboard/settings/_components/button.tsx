@@ -1,6 +1,5 @@
 'use client'
 
-import { linkAccountAction, unlinkAccountAction } from '@/actions/user'
 import { TwiceConfirmation } from '@/components/confirmation'
 import { Button } from '@/components/ui/button'
 import { CloseButton } from '@/components/ui/close-button'
@@ -12,8 +11,8 @@ import {
   DialogRoot
 } from '@/components/ui/dialog'
 import { toaster } from '@/components/ui/toaster'
+import { authClient } from '@/libs/auth/client'
 import type { SupportedOAuthProvider } from '@/libs/validation/user'
-import { useAction } from 'next-safe-action/hooks'
 import { useRouter } from 'next/navigation'
 import { useCallback, useState, type ReactNode } from 'react'
 
@@ -23,63 +22,62 @@ export type SSO = {
   icon: ReactNode
 } & {
   connected: boolean
+  linkedAccountId?: string
 }
 
-export function SSOButton({ sso }: { sso: SSO }) {
+export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
   const router = useRouter()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [pending, setPending] = useState(false)
 
-  const { executeAsync: executeLink, isPending: isLinking } = useAction(
-    linkAccountAction,
-    {
-      onSuccess({ data }) {
-        if (data?.url) {
-          window.location.assign(data.url)
-        }
-      },
-      onError({ error }) {
+  const onLink = useCallback(async () => {
+    setPending(true)
+    try {
+      const res = await authClient.linkSocial({
+        provider: sso.id,
+        callbackURL: '/dashboard/settings'
+      })
+      if (res?.error) {
         toaster.create({
           title: 'Link account failed.',
-          description: error.serverError?.message ?? 'Unknown error',
+          description: res.error.message ?? 'Unknown error',
           type: 'error',
           duration: 5000
         })
       }
+    } finally {
+      setPending(false)
     }
-  )
+  }, [sso.id])
 
-  const { executeAsync: executeUnlink, isPending: isUnlinking } = useAction(
-    unlinkAccountAction,
-    {
-      onSuccess() {
-        setConfirmOpen(false)
-        toaster.create({
-          title: 'Account unlinked.',
-          type: 'success',
-          duration: 5000
-        })
-        router.refresh()
-      },
-      onError({ error }) {
+  const onUnlinkConfirmed = useCallback(async () => {
+    if (!sso.linkedAccountId) return
+    setPending(true)
+    try {
+      const res = await authClient.unlinkAccount({
+        accountId: sso.linkedAccountId
+      })
+      if (res?.error) {
         toaster.create({
           title: 'Unlink account failed.',
-          description: error.serverError?.message ?? 'Unknown error',
+          description: res.error.message ?? 'Unknown error',
           type: 'error',
           duration: 5000
         })
+        return
       }
+      setConfirmOpen(false)
+      toaster.create({
+        title: 'Account unlinked.',
+        type: 'success',
+        duration: 5000
+      })
+      router.refresh()
+    } finally {
+      setPending(false)
     }
-  )
+  }, [router, sso.linkedAccountId])
 
-  const onLink = useCallback(() => {
-    void executeLink({ providerID: sso.id })
-  }, [executeLink, sso.id])
-
-  const onUnlinkConfirmed = useCallback(() => {
-    void executeUnlink({ providerID: sso.id })
-  }, [executeUnlink, sso.id])
-
-  const pending = isLinking || isUnlinking
   const text = `${sso.connected ? 'Unlink' : 'Link'} ${sso.name}`
 
   return (
@@ -90,7 +88,9 @@ export function SSOButton({ sso }: { sso: SSO }) {
         loadingText={text}
         colorScheme={sso.connected ? 'blue' : 'gray'}
         className="flex gap-3"
-        onClick={sso.connected ? () => setConfirmOpen(true) : onLink}
+        onClick={
+          sso.connected ? () => setConfirmOpen(true) : () => void onLink()
+        }
       >
         {sso.icon} {text}
       </Button>
@@ -110,8 +110,8 @@ export function SSOButton({ sso }: { sso: SSO }) {
             </DialogCloseTrigger>
             <DialogBody>
               <TwiceConfirmation
-                purpose="unlink_account"
-                onSuccess={onUnlinkConfirmed}
+                userEmail={userEmail}
+                onSuccess={() => void onUnlinkConfirmed()}
               />
             </DialogBody>
           </DialogContent>

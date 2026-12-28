@@ -1,9 +1,7 @@
-import { verifyStepUpCookie } from '@/libs/auth/step-up'
-import { StepUpPurposeSchema } from '@/libs/auth/step-up-types'
 import {
   getCurrentSession,
-  getCurrentSessionId,
-  getCurrentUserAuthRecord
+  getCurrentUserAuthRecord,
+  isSessionFresh
 } from '@/libs/dal/auth'
 import { getTranslations } from 'next-intl/server'
 import { createSafeActionClient } from 'next-safe-action'
@@ -79,8 +77,7 @@ export async function resolveServerMessage(
 }
 
 const ActionMetadataSchema = z.object({
-  actionName: z.string().min(1),
-  stepUpPurpose: StepUpPurposeSchema.optional()
+  actionName: z.string().min(1)
 })
 
 /**
@@ -129,7 +126,7 @@ export const publicActionClient = createSafeActionClient({
 
 /**
  * Layer 2: Authenticated Safe Action Client
- * - Deduplicates session lookup via React.cache() DAL
+ * - Deduplicates Better Auth session lookup via React.cache() DAL
  * - Re-verifies user exists, is not deleted, and is not suspended on every write
  */
 export const authActionClient = publicActionClient.use(async ({ next }) => {
@@ -171,29 +168,22 @@ export const authActionClient = publicActionClient.use(async ({ next }) => {
 })
 
 /**
- * Layer 3: Step-up Re-authenticated Safe Action Client
- * - Requires fresh jose JWE step-up token bound to userId + sessionId + purpose
+ * Layer 3: Step-up Fresh Session Safe Action Client
+ * - Enforces Better Auth `freshAge` (session created/re-authenticated within 15 minutes)
  */
 export const stepUpActionClient = authActionClient.use(
-  async ({ ctx, metadata, next }) => {
-    const sessionId = await getCurrentSessionId(ctx.user.id)
-    try {
-      const stepUpClaims = await verifyStepUpCookie({
-        expectedUserId: ctx.user.id,
-        expectedSessionId: sessionId,
-        expectedPurpose: metadata?.stepUpPurpose
-      })
-      return next({
-        ctx: {
-          ...ctx,
-          stepUpVerified: true as const,
-          stepUpClaims
-        }
-      })
-    } catch {
+  async ({ ctx, next }) => {
+    if (!isSessionFresh(ctx.session)) {
       throw new ActionError('STEP_UP_REQUIRED', 'errors.step_up_required', {
         fallbackMessage: 'Additional verification is required.'
       })
     }
+
+    return next({
+      ctx: {
+        ...ctx,
+        stepUpVerified: true as const
+      }
+    })
   }
 )

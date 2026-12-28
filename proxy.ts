@@ -1,47 +1,53 @@
-import { Role } from '@/enums/user'
-import { authConfig } from '@/libs/auth/config/edge'
 import { routing } from '@/libs/navigation'
 import { sanitizeCallbackUrl } from '@/utils/url'
-import NextAuth from 'next-auth'
+import { getSessionCookie } from 'better-auth/cookies'
 import createMiddleware from 'next-intl/middleware'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
-const { auth } = NextAuth(authConfig)
 const handleI18nRouting = createMiddleware(routing)
 
-export const proxy = auth((req) => {
-  const { pathname, search } = req.nextUrl
+const LOCALE_PREFIX_RE = new RegExp(`^/(${routing.locales.join('|')})(?=/|$)`)
+
+function stripLocalePrefix(pathname: string): string {
+  const stripped = pathname.replace(LOCALE_PREFIX_RE, '')
+  return stripped || '/'
+}
+
+const PROTECTED_PREFIXES = ['/dashboard', '/admin', '/me'] as const
+
+/**
+ * Next.js 16 lightweight request boundary proxy:
+ * - Uses Better Auth's official `getSessionCookie()` for optimistic redirects only.
+ * - Authoritative DB session, role, and suspension verification happens in `libs/dal/auth.ts`.
+ */
+export function proxy(req: NextRequest) {
+  const { pathname, search, origin } = req.nextUrl
+  const normalizedPath = stripLocalePrefix(pathname)
+  const hasSessionCookie = Boolean(getSessionCookie(req))
 
   if (
-    req.auth &&
-    (pathname === '/auth/signin' || pathname === '/auth/signup')
+    hasSessionCookie &&
+    (normalizedPath === '/auth/signin' || normalizedPath === '/auth/signup')
   ) {
     const safeCallbackUrl = sanitizeCallbackUrl(
       req.nextUrl.searchParams.get('callbackUrl'),
-      req.nextUrl.origin
+      origin
     )
-    return NextResponse.redirect(new URL(safeCallbackUrl, req.nextUrl.origin))
+    return NextResponse.redirect(new URL(safeCallbackUrl, origin))
   }
 
-  if (pathname.startsWith('/admin')) {
-    if (!req.auth) {
-      const signInUrl = new URL('/auth/signin', req.nextUrl.origin)
-      signInUrl.searchParams.set('callbackUrl', `${pathname}${search}`)
-      return NextResponse.redirect(signInUrl)
-    }
-    if (req.auth.user?.role !== Role.Admin) {
-      return NextResponse.redirect(new URL('/', req.nextUrl.origin))
-    }
-  }
-
-  if (pathname.startsWith('/me') && !req.auth) {
-    const signInUrl = new URL('/auth/signin', req.nextUrl.origin)
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) =>
+      normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
+  )
+  if (isProtected && !hasSessionCookie) {
+    const signInUrl = new URL('/auth/signin', origin)
     signInUrl.searchParams.set('callbackUrl', `${pathname}${search}`)
     return NextResponse.redirect(signInUrl)
   }
 
   return handleI18nRouting(req)
-})
+}
 
 export const config = {
   matcher: ['/((?!api|_next|_vercel|.*\\..*).*)']

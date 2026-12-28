@@ -1,24 +1,29 @@
 'use client'
-import { providers } from '@/libs/auth/providers'
-import { getUserAvatar } from '@/utils/user'
-import { Card, Heading, useDisclosure } from '@chakra-ui/react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import type { User } from '@/generated/prisma/client'
+import { providers } from '@/libs/auth/providers'
+import type { SafePasskeyDTO, SafeUserProfileDTO } from '@/libs/dal/user'
+import { Card, Heading, useDisclosure } from '@chakra-ui/react'
 import { SSOButton } from './button'
 import { ProfileForm } from './form'
 import { ChangePasswordModal, ManagePasskeysModal } from './modal'
-export type SafeUserProfile = Pick<
-  User,
-  'id' | 'email' | 'name' | 'avatar' | 'website' | 'bio'
->
+
+export type SafeUserProfile = SafeUserProfileDTO
 
 type ProfilesProps = {
   user: SafeUserProfile
-  ssos: ((typeof providers)[0] & { connected: boolean })[]
+  ssos: ((typeof providers)[0] & {
+    connected: boolean
+    linkedAccountId?: string
+  })[]
+  passkeysPromise: Promise<SafePasskeyDTO[]>
 }
 
-export default function Profiles({ user, ssos }: ProfilesProps) {
+export default function Profiles({
+  user,
+  ssos,
+  passkeysPromise
+}: ProfilesProps) {
   const {
     open: isManagePasskeysModalOpen,
     onClose: onManagePasskeysModalClose,
@@ -32,7 +37,6 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
 
   return (
     <>
-      {/* Modals */}
       <ManagePasskeysModal
         key={
           isManagePasskeysModalOpen
@@ -41,7 +45,8 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
         }
         isOpen={isManagePasskeysModalOpen}
         onClose={onManagePasskeysModalClose}
-        userId={user.id}
+        userEmail={user.email}
+        passkeysPromise={passkeysPromise}
       />
       <ChangePasswordModal
         key={
@@ -51,8 +56,8 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
         }
         isOpen={isChangePasswordModalOpen}
         onClose={onChangePasswordModalClose}
+        userEmail={user.email}
       />
-      {/* Profiles */}
       <Card.Root variant="outline" rounded="16px">
         <Card.Header>
           <Heading size="md">Profiles</Heading>
@@ -62,7 +67,7 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
             <ProfileForm
               defaultValues={{
                 name: user.name || '',
-                email: user.email!,
+                email: user.email,
                 website: user.website || undefined,
                 bio: user.bio || undefined
               }}
@@ -71,13 +76,12 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
               <div className="flex items-center justify-center mt-0 md:-mt-10">
                 <Avatar
                   size="xl"
-                  name={user!.name || ''}
-                  src={getUserAvatar(user)}
+                  name={user.name || ''}
+                  src={user.avatarUrl}
                   draggable={false}
                 />
               </div>
               <div className="flex flex-col gap-3">
-                <Button>Change Email</Button>
                 <Button onClick={onChangePasswordModalOpen}>
                   Change Password
                 </Button>
@@ -88,7 +92,7 @@ export default function Profiles({ user, ssos }: ProfilesProps) {
               <h4 className="mt-2 font-medium text-xl">SSO</h4>
               <div className="flex flex-col gap-3">
                 {ssos.map((sso) => (
-                  <SSOButton key={sso.id} sso={sso} />
+                  <SSOButton key={sso.id} sso={sso} userEmail={user.email} />
                 ))}
               </div>
             </div>

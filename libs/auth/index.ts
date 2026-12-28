@@ -1,5 +1,17 @@
-import NextAuth from 'next-auth'
+import {
+  assertCanDeletePasskey,
+  betterAuthInstance,
+  type BetterAuthSession
+} from '@/libs/auth/better-auth'
+import { headers } from 'next/headers'
 import 'server-only'
-import { authConfig } from './config'
 
-export const { auth, signIn, signOut, handlers } = NextAuth(authConfig)
+export const auth = betterAuthInstance
+export { assertCanDeletePasskey }
+export type AuthSession = BetterAuthSession
+
+export async function getServerSession(): Promise<AuthSession | null> {
+  return auth.api.getSession({
+    headers: await headers()
+  })
+}
