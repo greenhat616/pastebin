@@ -254,7 +254,7 @@ describe('Homepage & layout React components', () => {
     it('renders navigation links, active Home state, theme toggle, and Sign In button for guests', () => {
       renderWithProviders(<Header session={null} />)
 
-      expect(screen.getByText('PasteBin')).toBeInTheDocument()
+      expect(screen.getByText('Pesto')).toBeInTheDocument()
       const homeLink = screen.getByRole('link', { name: 'Home' })
       expect(homeLink).toHaveAttribute('aria-current', 'page')
       expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument()

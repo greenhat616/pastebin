@@ -43,7 +43,7 @@ export default function AppLayout({ children }: Props) {
       </main>
       <footer className="border-t border-border/60 py-5">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <span>PasteBin</span>
+          <span>Pesto</span>
           <a
             href="https://github.com/greenhat616/pastebin"
             target="_blank"

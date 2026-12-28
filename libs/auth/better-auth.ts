@@ -65,7 +65,7 @@ export async function assertCanDeletePasskey(userId: string) {
 }
 
 export const betterAuthInstance = betterAuth({
-  appName: 'PasteBin',
+  appName: 'Pesto',
   secret: env.BETTER_AUTH_SECRET ?? env.NEXTAUTH_SECRET,
   baseURL: appURL.origin,
   trustedOrigins: [appURL.origin, new URL(env.NEXT_PUBLIC_APP_URL).origin],
@@ -187,7 +187,7 @@ export const betterAuthInstance = betterAuth({
   plugins: [
     passkey({
       rpID: appURL.hostname,
-      rpName: 'PasteBin',
+      rpName: 'Pesto',
       origin: appURL.origin,
       registration: {
         requireSession: false,

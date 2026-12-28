@@ -144,7 +144,8 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
   })
 
   describe('Better Auth configuration: suspended account blocking & anti-lockout', () => {
-    it('configures allowUnlinkingAll: false and blocks suspended/deleted users in session.create.before hook', async () => {
+    it('configures Pesto brand name, allowUnlinkingAll: false, and blocks suspended/deleted users in session.create.before hook', async () => {
+      expect(betterAuthInstance.options.appName).toBe('Pesto')
       expect(
         betterAuthInstance.options.account?.accountLinking?.allowUnlinkingAll
       ).toBe(false)
@@ -293,6 +294,16 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
           'https://api.resend.com/emails',
           expect.objectContaining({ method: 'POST' })
         )
+        const [, fetchInit] = mockFetch.mock.calls[0] as [
+          string,
+          { body: string }
+        ]
+        const sentPayload = JSON.parse(fetchInit.body) as {
+          subject: string
+          html: string
+        }
+        expect(sentPayload.subject).toBe('Reset your Pesto password')
+        expect(sentPayload.html).toContain('your Pesto account')
       } finally {
         globalThis.fetch = originalFetch
       }

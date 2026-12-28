@@ -29,8 +29,8 @@ export async function sendPasswordResetEmail(
       body: JSON.stringify({
         from: env.EMAIL_FROM,
         to: [payload.to],
-        subject: 'Reset your PasteBin password',
-        html: `<p>You requested a password reset for your PasteBin account.</p><p><a href="${payload.url}">Reset Password</a></p><p>If you did not request this, you can safely ignore this email.</p>`
+        subject: 'Reset your Pesto password',
+        html: `<p>You requested a password reset for your Pesto account.</p><p><a href="${payload.url}">Reset Password</a></p><p>If you did not request this, you can safely ignore this email.</p>`
       })
     })
     if (!response.ok) {
