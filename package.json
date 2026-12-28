@@ -67,7 +67,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "5.2.0",
+    "@vitejs/plugin-react": "6.4.0",
     "babel-plugin-react-compiler": "1.0.0",
     "cross-env": "10.1.0",
     "dotenv": "18.0.10",
