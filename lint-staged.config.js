@@ -1,5 +1,5 @@
 module.exports = {
-  '**.{ts,tsx}': [
+  '**.{mts,ts,tsx}': [
     'prettier --write',
     'eslint',
     () => 'tsc -p tsconfig.json --noEmit'

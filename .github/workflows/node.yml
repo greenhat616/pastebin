@@ -13,21 +13,23 @@ jobs:
       matrix:
         node-version: [24.x]
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
-      - uses: pnpm/action-setup@v4.4.0
+      - uses: pnpm/action-setup@v6.1.1
         name: Install pnpm
         with:
           run_install: false
 
       - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: DB_ADAPTER=postgresql pnpm install --frozen-lockfile
+        run: |
+          pnpm --version
+          DB_ADAPTER=postgresql pnpm install --frozen-lockfile
 
       - name: Generate Prisma Client
         run: DB_ADAPTER=postgresql pnpm run db:gen:prod
