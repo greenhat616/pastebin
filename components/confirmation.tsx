@@ -1,7 +1,7 @@
 'use client'
 
 import { authClient } from '@/libs/auth/client'
-import { Input } from '@chakra-ui/react'
+import { Flex, Input, Stack, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useCallback, useReducer } from 'react'
 import { HiShieldCheck } from 'react-icons/hi2'
@@ -65,7 +65,9 @@ export function TwiceConfirmation({
     if (res?.error) {
       toaster.create({
         title: t('actions.user.request_twice_confirmation.failed'),
-        description: res.error.message ?? 'Passkey verification failed',
+        description:
+          res.error.message ??
+          t('components.twice_confirmation.passkey_failed'),
         type: 'error',
         duration: 5000
       })
@@ -99,61 +101,116 @@ export function TwiceConfirmation({
   const isPasswordMode =
     state.phase === 'password_fallback' || state.phase === 'submitting_password'
 
+  const shieldBadge = (
+    <Flex
+      align="center"
+      justify="center"
+      boxSize="14"
+      rounded="full"
+      bg="teal.subtle"
+      color="teal.fg"
+      borderWidth="1px"
+      borderColor="teal.muted"
+    >
+      <HiShieldCheck className="h-7 w-7" aria-hidden="true" />
+    </Flex>
+  )
+
   if (!isPasswordMode) {
     return (
-      <div className="flex flex-col gap-4 py-5 items-center w-full justify-center">
-        <HiShieldCheck className="w-20 h-20" />
-        <h1 className="text-lg font-medium">Confirm Your identity</h1>
-        <Button
-          width="100%"
-          loading={state.phase === 'authenticating'}
-          disabled={state.phase === 'authenticating'}
-          loadingText="Verifying"
-          onClick={() => void onPasskeyConfirm()}
-        >
-          Verify with Passkey
-        </Button>
-        <Button
-          width="100%"
-          variant="outline"
-          disabled={state.phase === 'authenticating'}
-          onClick={() => dispatch({ type: 'switch_password' })}
-        >
-          Use Password Instead
-        </Button>
-      </div>
+      <Stack gap="4" py="3" align="center" w="full">
+        {shieldBadge}
+        <Stack gap="1" align="center" textAlign="center">
+          <Text fontSize="lg" fontWeight="semibold" color="fg">
+            {t('components.twice_confirmation.title')}
+          </Text>
+          <Text fontSize="sm" color="fg.muted">
+            {t('components.twice_confirmation.description')}
+          </Text>
+        </Stack>
+        <Stack gap="2.5" w="full" pt="1">
+          <Button
+            width="100%"
+            colorPalette="teal"
+            variant="solid"
+            rounded="lg"
+            loading={state.phase === 'authenticating'}
+            disabled={state.phase === 'authenticating'}
+            loadingText={t('components.twice_confirmation.verifying')}
+            onClick={() => void onPasskeyConfirm()}
+          >
+            {t('components.twice_confirmation.verify_with_passkey')}
+          </Button>
+          <Button
+            width="100%"
+            variant="outline"
+            colorPalette="gray"
+            rounded="lg"
+            borderColor="border"
+            disabled={state.phase === 'authenticating'}
+            onClick={() => dispatch({ type: 'switch_password' })}
+          >
+            {t('components.twice_confirmation.use_password_instead')}
+          </Button>
+        </Stack>
+      </Stack>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4 pt-5 items-center w-full justify-center">
-      <Field>
-        <Input
-          type="password"
-          placeholder="Current password"
-          value={state.password}
-          onChange={(e) =>
-            dispatch({ type: 'set_password', password: e.target.value })
-          }
-        />
-      </Field>
-      <Button
-        onClick={() => void onPasswordConfirm()}
-        width="100%"
-        loading={state.phase === 'submitting_password'}
-        disabled={state.phase === 'submitting_password'}
-        loadingText="Confirming"
-      >
-        Confirm
-      </Button>
-      <Button
-        width="100%"
-        variant="ghost"
-        disabled={state.phase === 'submitting_password'}
-        onClick={() => dispatch({ type: 'reset_idle' })}
-      >
-        Use Passkey Instead
-      </Button>
-    </div>
+    <form
+      className="w-full"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void onPasswordConfirm()
+      }}
+    >
+      <Stack gap="4" py="3" align="center" w="full">
+        {shieldBadge}
+        <Stack gap="1" align="center" textAlign="center">
+          <Text fontSize="lg" fontWeight="semibold" color="fg">
+            {t('components.twice_confirmation.title')}
+          </Text>
+          <Text fontSize="sm" color="fg.muted">
+            {t('components.twice_confirmation.description')}
+          </Text>
+        </Stack>
+        <Field w="full">
+          <Input
+            type="password"
+            placeholder={t('components.twice_confirmation.current_password')}
+            value={state.password}
+            onChange={(e) =>
+              dispatch({ type: 'set_password', password: e.target.value })
+            }
+          />
+        </Field>
+        <Stack gap="2.5" w="full">
+          <Button
+            type="submit"
+            width="100%"
+            colorPalette="teal"
+            variant="solid"
+            rounded="lg"
+            loading={state.phase === 'submitting_password'}
+            disabled={state.phase === 'submitting_password'}
+            loadingText={t('components.twice_confirmation.confirming')}
+          >
+            {t('components.twice_confirmation.confirm')}
+          </Button>
+          <Button
+            type="button"
+            width="100%"
+            variant="ghost"
+            colorPalette="gray"
+            rounded="lg"
+            disabled={state.phase === 'submitting_password'}
+            onClick={() => dispatch({ type: 'reset_idle' })}
+          >
+            {t('components.twice_confirmation.use_passkey_instead')}
+          </Button>
+        </Stack>
+      </Stack>
+    </form>
   )
 }

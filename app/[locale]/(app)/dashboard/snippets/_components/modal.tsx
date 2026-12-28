@@ -4,9 +4,9 @@ import {
   DialogCloseTrigger,
   DialogContent,
   DialogHeader,
-  DialogRoot
+  DialogRoot,
+  DialogTitle
 } from '@/components/ui/dialog'
-import { CloseButton } from '@/components/ui/close-button'
 import 'client-only'
 
 type ModalProps = {
@@ -31,21 +31,25 @@ export function CreateSnippetModal({
         if (!e.open) onClose()
       }}
       open={isOpen}
+      placement="center"
       motionPreset="slide-in-bottom"
     >
       <DialogContent
-        rounded="16px"
+        bg="bg.panel"
+        borderWidth="1px"
+        borderColor="border"
+        rounded="xl"
+        shadow="xl"
         maxWidth={{
           sm: '90%',
           md: '66.6%',
           lg: '50%'
         }}
-        py="5"
       >
-        <DialogHeader>Create snippet</DialogHeader>
-        <DialogCloseTrigger>
-          <CloseButton />
-        </DialogCloseTrigger>
+        <DialogHeader>
+          <DialogTitle>Create snippet</DialogTitle>
+        </DialogHeader>
+        <DialogCloseTrigger />
         <DialogBody>
           <CreateNormalSnippet
             variant="plain"
