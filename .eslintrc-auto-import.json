@@ -87,6 +87,8 @@
     "ISolarClipboardBroken": true,
     "ISolarShareLinear": true,
     "ISolarShieldKeyholeBold": true,
-    "ISolarShieldUserBold": true
+    "ISolarShieldUserBold": true,
+    "deleteCookie": true,
+    "sanitizeCallbackUrl": true
   }
 }

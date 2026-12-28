@@ -59,7 +59,7 @@ export function ManagePasskeysModal({ isOpen, onClose }: ModalProps) {
       setNameState(name)
     }
 
-    const onSubmit = useMemoizedFn((nextName) => {
+    const onSubmit = useMemoizedFn((nextName: string) => {
       if (nextName === preName) return
       startTransition(async () => {
         try {
@@ -91,7 +91,7 @@ export function ManagePasskeysModal({ isOpen, onClose }: ModalProps) {
         defaultValue={name || 'Unnamed passkey'}
         m="0"
         p="0"
-        onSubmit={onSubmit}
+        onValueCommit={(details) => onSubmit(details.value)}
         value={nameState}
         disabled={pending}
         onValueChange={(e) => setNameState(e.value)}
@@ -233,7 +233,7 @@ export function ManagePasskeysModal({ isOpen, onClose }: ModalProps) {
   return (
     <DialogRoot
       onOpenChange={(e) => {
-        if (!e) onClose()
+        if (!e.open) onClose()
       }}
       open={isOpen}
       motionPreset="slide-in-bottom"
@@ -385,7 +385,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ModalProps) {
   return (
     <DialogRoot
       onOpenChange={(e) => {
-        if (!e) onClose()
+        if (!e.open) onClose()
       }}
       open={isOpen}
       motionPreset="slide-in-bottom"

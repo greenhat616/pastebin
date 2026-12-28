@@ -1,0 +1,482 @@
+import { PasteType } from '@/enums/paste'
+import { isPasteVisible, visiblePasteWhere } from '@/libs/prisma/visibility'
+import {
+  attrsToLines,
+  getDisplayNameByLanguageID,
+  getShikiAllSupportedLanguages,
+  isSupportedShikiLanguage
+} from '@/libs/shiki/languages'
+import { CreateNormalSnippetFormSchema } from '@/libs/validation/paste'
+import fs from 'node:fs'
+import path from 'node:path'
+import { NextRequest } from 'next/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  mockPrisma,
+  mockAuth,
+  mockNotFound,
+  mockCodeToHTMLWithTransformers,
+  mockToasterCreate
+} = vi.hoisted(() => ({
+  mockPrisma: {
+    paste: {
+      findFirst: vi.fn(),
+      findMany: vi.fn()
+    }
+  },
+  mockAuth: vi.fn(),
+  mockNotFound: vi.fn(() => {
+    throw new Error('NEXT_NOT_FOUND')
+  }),
+  mockCodeToHTMLWithTransformers: vi.fn(async () => '<pre>ok</pre>'),
+  mockToasterCreate: vi.fn()
+}))
+
+vi.mock('server-only', () => ({}))
+vi.mock('@/env.mjs', () => ({
+  env: {
+    DB_ADAPTER: 'postgresql',
+    NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+    NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR:
+      'https://cravatar.cn/avatar/{hash}?d=mm&s=500',
+    NEXTAUTH_SECRET: 'test-secret',
+    AUTH_GITHUB_ID: 'gh-id',
+    AUTH_GITHUB_SECRET: 'gh-secret',
+    AUTH_GOOGLE_ID: 'google-id',
+    AUTH_GOOGLE_SECRET: 'google-secret'
+  }
+}))
+vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
+vi.mock('@/libs/auth', () => ({ auth: mockAuth }))
+vi.mock('@/libs/shiki', () => ({
+  codeToHTMLWithTransformers: mockCodeToHTMLWithTransformers
+}))
+vi.mock('next/navigation', () => ({
+  notFound: mockNotFound
+}))
+vi.mock('next-intl', () => ({
+  useLocale: vi.fn(() => 'en'),
+  useTranslations: vi.fn(() => (k: string) => k),
+  useMessages: vi.fn(() => ({}))
+}))
+vi.mock('next-intl/server', () => ({
+  getTimeZone: vi.fn(async () => 'UTC')
+}))
+vi.mock('@/components/ui/toaster', () => ({
+  toaster: {
+    create: mockToasterCreate
+  }
+}))
+vi.mock('ahooks', () => ({
+  useMemoizedFn: <T extends (...args: never[]) => unknown>(fn: T) => fn
+}))
+vi.mock('@/components/server-provider', () => ({
+  IntlClientProvider: ({ children }: { children: unknown }) => children
+}))
+vi.mock('@/app/[locale]/(app)/dashboard/_components/header', () => ({
+  default: () => null
+}))
+vi.mock('@/app/[locale]/(app)/dashboard/_components/shell', () => ({
+  default: () => null
+}))
+vi.mock('@/app/[locale]/(app)/dashboard/snippets/_components/button', () => ({
+  AddButton: () => null
+}))
+vi.mock('@/app/[locale]/(app)/dashboard/snippets/_components/snippet', () => ({
+  default: () => null
+}))
+vi.mock('@/app/[locale]/(app)/v/[cuid]/_components/CodePreview', () => ({
+  default: () => null
+}))
+vi.mock(
+  '@/app/[locale]/(app)/v/[cuid]/_components/CodePreviewIntlProvider',
+  () => ({
+    default: () => null
+  })
+)
+
+import SnippetsPage from '@/app/[locale]/(app)/dashboard/snippets/page'
+import ViewPage from '@/app/[locale]/(app)/v/[cuid]/page'
+import { GET as getRawPaste } from '@/app/[locale]/(app)/v/[cuid]/raw/route'
+import { useToastFeedback } from '@/hooks/toast'
+
+const FIXED_NOW = new Date('2026-12-28T12:00:00.000Z')
+
+interface MockPasteRecord {
+  id: string
+  type: PasteType
+  deletedAt: Date | null
+  expiredAt: Date | null
+  content: Array<{
+    type: PasteType
+    syntax: string
+    filename: string
+    content: string
+  }>
+  poster: string
+  createdAt: Date
+  user: null
+}
+
+function matchesWhere(
+  record: MockPasteRecord,
+  where: {
+    id?: string
+    deletedAt?: null
+    OR?: Array<{ expiredAt: null } | { expiredAt: { gt: Date } }>
+  }
+): boolean {
+  if (where.id && record.id !== where.id) return false
+  if (where.deletedAt === null && record.deletedAt !== null) return false
+  if (where.OR) {
+    const ok = where.OR.some((cond) => {
+      if (cond.expiredAt === null) return record.expiredAt === null
+      if (
+        typeof cond.expiredAt === 'object' &&
+        cond.expiredAt !== null &&
+        'gt' in cond.expiredAt
+      ) {
+        return (
+          record.expiredAt !== null &&
+          record.expiredAt.getTime() > cond.expiredAt.gt.getTime()
+        )
+      }
+      return false
+    })
+    if (!ok) return false
+  }
+  return true
+}
+
+describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.setSystemTime(FIXED_NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  describe('visiblePasteWhere & isPasteVisible clock boundary tests', () => {
+    it('builds exact deletedAt: null and expiredAt > now Prisma filter', () => {
+      expect(visiblePasteWhere(FIXED_NOW)).toEqual({
+        deletedAt: null,
+        OR: [{ expiredAt: null }, { expiredAt: { gt: FIXED_NOW } }]
+      })
+    })
+
+    it('distinguishes before-expiry, exact-expiry, after-expiry, never-expire, and soft-deleted', () => {
+      const beforeExpiry = new Date(FIXED_NOW.getTime() + 1000)
+      const exactExpiry = new Date(FIXED_NOW.getTime())
+      const afterExpiry = new Date(FIXED_NOW.getTime() - 1000)
+
+      expect(
+        isPasteVisible({ deletedAt: null, expiredAt: beforeExpiry }, FIXED_NOW)
+      ).toBe(true)
+      expect(
+        isPasteVisible({ deletedAt: null, expiredAt: null }, FIXED_NOW)
+      ).toBe(true)
+      expect(
+        isPasteVisible({ deletedAt: null, expiredAt: exactExpiry }, FIXED_NOW)
+      ).toBe(false)
+      expect(
+        isPasteVisible({ deletedAt: null, expiredAt: afterExpiry }, FIXED_NOW)
+      ).toBe(false)
+      expect(
+        isPasteVisible(
+          { deletedAt: afterExpiry, expiredAt: beforeExpiry },
+          FIXED_NOW
+        )
+      ).toBe(false)
+    })
+
+    it('synchronizes 200 vs 404 across /v/[cuid] and /v/[cuid]/raw at before/equal/after expiry', async () => {
+      const records: Record<string, MockPasteRecord> = {
+        active: {
+          id: 'active',
+          type: PasteType.Normal,
+          deletedAt: null,
+          expiredAt: new Date(FIXED_NOW.getTime() + 1000),
+          content: [
+            {
+              type: PasteType.Normal,
+              syntax: 'typescript',
+              filename: '',
+              content: 'const x = 1'
+            }
+          ],
+          poster: 'Alice',
+          createdAt: new Date(FIXED_NOW.getTime() - 60_000),
+          user: null
+        },
+        equal: {
+          id: 'equal',
+          type: PasteType.Normal,
+          deletedAt: null,
+          expiredAt: new Date(FIXED_NOW.getTime()),
+          content: [
+            {
+              type: PasteType.Normal,
+              syntax: 'typescript',
+              filename: '',
+              content: 'expired-at-exact-ms'
+            }
+          ],
+          poster: 'Alice',
+          createdAt: new Date(FIXED_NOW.getTime() - 60_000),
+          user: null
+        },
+        expired: {
+          id: 'expired',
+          type: PasteType.Normal,
+          deletedAt: null,
+          expiredAt: new Date(FIXED_NOW.getTime() - 1000),
+          content: [
+            {
+              type: PasteType.Normal,
+              syntax: 'typescript',
+              filename: '',
+              content: 'already-expired'
+            }
+          ],
+          poster: 'Alice',
+          createdAt: new Date(FIXED_NOW.getTime() - 60_000),
+          user: null
+        },
+        deleted: {
+          id: 'deleted',
+          type: PasteType.Normal,
+          deletedAt: new Date(FIXED_NOW.getTime() - 5000),
+          expiredAt: null,
+          content: [
+            {
+              type: PasteType.Normal,
+              syntax: 'typescript',
+              filename: '',
+              content: 'soft-deleted'
+            }
+          ],
+          poster: 'Alice',
+          createdAt: new Date(FIXED_NOW.getTime() - 60_000),
+          user: null
+        }
+      }
+
+      mockPrisma.paste.findFirst.mockImplementation(async ({ where }) => {
+        const rec = where?.id ? records[where.id] : undefined
+        if (!rec) return null
+        return matchesWhere(rec, where) ? rec : null
+      })
+
+      // Before expiry: both /raw and detail page succeed
+      const rawActive = await getRawPaste(
+        new NextRequest('http://localhost:3000/v/active/raw'),
+        { params: Promise.resolve({ cuid: 'active' }) }
+      )
+      expect(rawActive.status).toBe(200)
+      expect(await rawActive.text()).toBe('const x = 1')
+
+      const detailActive = await ViewPage({
+        params: Promise.resolve({ cuid: 'active' })
+      })
+      expect(detailActive).toBeTruthy()
+      const detailQueryArg = mockPrisma.paste.findFirst.mock.calls.find(
+        (c) => c[0]?.include?.user
+      )?.[0]
+      expect(detailQueryArg.include.user.select).not.toHaveProperty('password')
+
+      // Equal to expiry, after expiry, and soft-deleted: BOTH /raw and /v/[cuid] return 404
+      for (const cuid of ['equal', 'expired', 'deleted']) {
+        const rawRes = await getRawPaste(
+          new NextRequest(`http://localhost:3000/v/${cuid}/raw`),
+          { params: Promise.resolve({ cuid }) }
+        )
+        expect(rawRes.status).toBe(404)
+
+        await expect(
+          ViewPage({ params: Promise.resolve({ cuid }) })
+        ).rejects.toThrow('NEXT_NOT_FOUND')
+      }
+    })
+
+    it('filters dashboard/snippets queries with visiblePasteWhere', async () => {
+      mockAuth.mockResolvedValue({ user: { id: 'user-1', name: 'Alice' } })
+      mockPrisma.paste.findMany.mockResolvedValue([
+        {
+          id: 'p1',
+          title: 'Active snippet',
+          createdAt: FIXED_NOW,
+          expiredAt: null,
+          description: '',
+          syntax: 'text',
+          type: PasteType.Normal
+        }
+      ])
+
+      await SnippetsPage()
+      expect(mockPrisma.paste.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: 'user-1',
+            ...visiblePasteWhere(FIXED_NOW)
+          }
+        })
+      )
+    })
+  })
+
+  describe('Pure static Shiki languages & client bundle isolation', () => {
+    it('provides static language lookups and line range parsing without runtime shiki', () => {
+      expect(getShikiAllSupportedLanguages().length).toBeGreaterThan(150)
+      expect(isSupportedShikiLanguage('typescript')).toBe(true)
+      expect(isSupportedShikiLanguage('nonexistent-lang-xyz')).toBe(false)
+      expect(getDisplayNameByLanguageID('typescript')).toBe('TypeScript')
+      expect(getDisplayNameByLanguageID('custom')).toBe('Custom')
+      expect(attrsToLines('1,3-5,8')).toEqual([1, 3, 4, 5, 8])
+    })
+
+    it('validates paste syntax against static languages without shiki/bundle/full', () => {
+      const valid = CreateNormalSnippetFormSchema.safeParse({
+        poster: 'Alice',
+        syntax: 'typescript',
+        expiration: 1800,
+        content: 'const a = 1',
+        redirect: 1
+      })
+      expect(valid.success).toBe(true)
+
+      const plain = CreateNormalSnippetFormSchema.safeParse({
+        poster: 'Alice',
+        syntax: 'text',
+        expiration: -1,
+        content: 'hello',
+        redirect: 0
+      })
+      expect(plain.success).toBe(true)
+
+      const invalid = CreateNormalSnippetFormSchema.safeParse({
+        poster: 'Alice',
+        syntax: 'definitely-not-a-language',
+        expiration: 1800,
+        content: 'hello',
+        redirect: 1
+      })
+      expect(invalid.success).toBe(false)
+    })
+
+    it('keeps shiki and shiki/bundle/full out of client components and validation schema', () => {
+      const repoRoot = process.cwd()
+      const clientOrSharedFiles = [
+        'libs/shiki/languages.ts',
+        'libs/validation/paste.ts',
+        'components/form.tsx',
+        'app/[locale]/(app)/dashboard/snippets/_components/snippet.tsx',
+        'app/[locale]/(app)/v/[cuid]/_components/shiki/Header.tsx',
+        'app/[locale]/(app)/v/[cuid]/_components/shiki/LineNumbers.tsx'
+      ]
+      for (const relPath of clientOrSharedFiles) {
+        const src = fs.readFileSync(path.join(repoRoot, relPath), 'utf8')
+        expect(src).not.toMatch(/from\s+['"]shiki(?:\/[^'"]*)?['"]/)
+        expect(src).not.toMatch(/from\s+['"]@\/libs\/shiki['"]/)
+      }
+    })
+  })
+
+  describe('UI bug fixes regression checks', () => {
+    it('useToastFeedback fires only an error toast (never double-firing success) on sync throw', () => {
+      const handler = useToastFeedback({
+        fn: () => {
+          throw new Error('clipboard denied')
+        },
+        messages: {
+          success: { title: 'Copied', description: 'OK' },
+          error: (e) => ({ title: 'Failed', description: e.message })
+        }
+      })
+
+      handler(new Event('click'))
+      expect(mockToasterCreate).toHaveBeenCalledTimes(1)
+      expect(mockToasterCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Failed',
+          description: 'clipboard denied',
+          type: 'error'
+        })
+      )
+    })
+
+    it('useToastFeedback fires success once on sync return and async resolve, error once on async reject', async () => {
+      const syncOk = useToastFeedback({
+        fn: () => undefined,
+        messages: {
+          success: { title: 'Sync OK', description: 'done' }
+        }
+      })
+      syncOk(new Event('click'))
+      expect(mockToasterCreate).toHaveBeenCalledTimes(1)
+      expect(mockToasterCreate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Sync OK', type: 'success' })
+      )
+
+      const asyncFail = useToastFeedback({
+        fn: () => Promise.reject(new Error('async boom')),
+        messages: {
+          success: { title: 'OK', description: 'ok' },
+          error: (e) => ({ title: 'Async Err', description: e.message })
+        }
+      })
+      asyncFail(new Event('click'))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(mockToasterCreate).toHaveBeenCalledTimes(2)
+      expect(mockToasterCreate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          title: 'Async Err',
+          description: 'async boom',
+          type: 'error'
+        })
+      )
+    })
+
+    it('removes unused fs import from snippets button and fixes Header platform & Chakra v3 modal handlers', () => {
+      const repoRoot = process.cwd()
+      const buttonSrc = fs.readFileSync(
+        path.join(
+          repoRoot,
+          'app/[locale]/(app)/dashboard/snippets/_components/button.tsx'
+        ),
+        'utf8'
+      )
+      expect(buttonSrc).not.toMatch(/from\s+['"](?:node:)?fs['"]/)
+
+      const headerSrc = fs.readFileSync(
+        path.join(repoRoot, 'app/[locale]/(app)/_components/layout/Header.tsx'),
+        'utf8'
+      )
+      expect(headerSrc).toContain('<Navigation platform="pc" />')
+
+      const settingsModalSrc = fs.readFileSync(
+        path.join(
+          repoRoot,
+          'app/[locale]/(app)/dashboard/settings/_components/modal.tsx'
+        ),
+        'utf8'
+      )
+      expect(settingsModalSrc).not.toContain('if (!e) onClose()')
+      expect(settingsModalSrc).toContain('if (!e.open) onClose()')
+      expect(settingsModalSrc).toContain('onValueCommit=')
+
+      const snippetsModalSrc = fs.readFileSync(
+        path.join(
+          repoRoot,
+          'app/[locale]/(app)/dashboard/snippets/_components/modal.tsx'
+        ),
+        'utf8'
+      )
+      expect(snippetsModalSrc).toContain('if (!e.open) onClose()')
+    })
+  })
+})

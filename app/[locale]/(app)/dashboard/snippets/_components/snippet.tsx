@@ -1,7 +1,7 @@
 'use client'
 
 import { PasteType } from '@/enums/paste'
-import { getDisplayNameByLanguageID } from '@/libs/shiki'
+import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { Card, Flex } from '@chakra-ui/react'
 import { Tag } from '@/components/ui/tag'
 import { type Paste } from '@prisma/client'

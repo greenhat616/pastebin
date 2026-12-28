@@ -1,66 +1,44 @@
 // Shikiji is a fork of Shiki, and it will be merged back to Shiki soon
 // TODO: use shiki internal plugin instead our own extension
+import 'server-only'
+
+import {
+  attrsToLines,
+  getDisplayNameByLanguageID,
+  getShikiAllSupportedLanguages,
+  isSupportedShikiLanguage,
+  type ShikiLanguage
+} from '@/libs/shiki/languages'
 import { DistributiveOmit, DistributivePick } from '@/utils/types'
 import type { Root } from 'hast'
 import { toHtml as hastToHTML } from 'hast-util-to-html'
-import {
-  bundledLanguages,
-  bundledLanguagesInfo,
-  getHighlighter,
-  type BundledLanguage,
-  type Highlighter
-} from 'shiki'
+import { getHighlighter, type BundledLanguage, type Highlighter } from 'shiki'
 
-const cachedShikiAllSupportedLanguages = Object.values(
-  bundledLanguagesInfo
-).map((lang) => {
-  return {
-    id: lang.id,
-    name: lang.name
-  }
-})
-
-export type ShikiLanguage = {
-  id: string
-  name?: string
-}
-
-/**
- * This function returns the display name of a language by its ID.
- * @param {string} id - Language ID
- * @returns {string} - Language display name
- * TODO: Use a map instead filter the array every time, and the map will have the ext as key, and the language as value.
- */
-export function getDisplayNameByLanguageID(id: string): string {
-  const lang = cachedShikiAllSupportedLanguages.find((lang) => lang.id === id)
-  return lang ? lang.name || lang.id : id.charAt(0).toUpperCase() + id.slice(1)
-}
-
-/**
- * This function returns all supported languages by Shiki.
- * @returns {Array<ShikiLanguage>} - All supported languages by Shiki
- */
-export function getShikiAllSupportedLanguages(): Array<ShikiLanguage> {
-  return cachedShikiAllSupportedLanguages
+export {
+  attrsToLines,
+  getDisplayNameByLanguageID,
+  getShikiAllSupportedLanguages,
+  isSupportedShikiLanguage,
+  type ShikiLanguage
 }
 
 type HighlighterOptions = Parameters<typeof getHighlighter>[0]
 const defaultHighlighterOptions: HighlighterOptions = {
   themes: ['nord', 'min-light'],
-  langs: Object.keys(bundledLanguages)
+  langs: []
 }
 
-let shiki = undefined as Highlighter | undefined
+let shikiPromise: Promise<Highlighter> | undefined
 
 /**
- * Get Shiki highlighter singleton.
+ * Get Shiki highlighter singleton (server-only, on-demand language loading).
  * @returns {Promise<Highlighter>} - Shiki highlighter singleton
  */
 export async function getShikiSingleton(): Promise<Highlighter> {
-  if (!shiki) {
-    shiki = await getHighlighter(defaultHighlighterOptions)
+  if (!shikiPromise) {
+    shikiPromise = getHighlighter(defaultHighlighterOptions)
   }
-  return shiki
+  return shikiPromise
 }
 
 export type Options = Parameters<Highlighter['codeToHtml']>['1']
@@ -73,7 +51,7 @@ const defaultOptions: Options = {
 }
 
 /**
- *  Create a singleton of Shiki highlighter, and replace the default one.
+ * Create a singleton of Shiki highlighter, and replace the default one.
  * @param {Partial<HighlighterOptions>} options - Shiki highlighter options
  * @return {Promise<Highlighter>}
  */
@@ -84,23 +62,16 @@ export async function createShikiSingleton(
     ...defaultHighlighterOptions,
     ...options
   } as HighlighterOptions
-  const highlighter = await getHighlighter(mergedOptions)
-  shiki = highlighter
-  return highlighter
+  shikiPromise = getHighlighter(mergedOptions)
+  return shikiPromise
 }
 
 /**
  * Convert code to HTML.
  * This function will load the language if it's not loaded yet.
- * It was a wrapper of codeToHast, which means it only call codeToHast, and translate hast to HTML.
  * @param {string} code - code to be converted
  * @param {Partial<Options>} options - Shiki highlighter options
  * @return {Promise<string>} - HTML string
- * @example
- * ```js
- * import { codeToHTML } from 'utils/shiki'
- * const html = await codeToHTML('const a = 1', { lang: 'javascript' })
- * ```
  */
 export async function codeToHTML(
   code: string,
@@ -125,11 +96,17 @@ export async function codeToHast(
   const loadedLangs = await shiki.getLoadedLanguages()
   if (
     mergedOptions.lang !== 'text' &&
+    isSupportedShikiLanguage(mergedOptions.lang) &&
     !loadedLangs.includes(mergedOptions.lang)
   ) {
     await shiki.loadLanguage(mergedOptions.lang as BundledLanguage)
   }
-  return shiki.codeToHast(code, mergedOptions)
+  const safeLang =
+    mergedOptions.lang === 'text' ||
+    isSupportedShikiLanguage(mergedOptions.lang)
+      ? mergedOptions.lang
+      : 'text'
+  return shiki.codeToHast(code, { ...mergedOptions, lang: safeLang })
 }
 
 export type TransformersOptions = {
@@ -137,37 +114,11 @@ export type TransformersOptions = {
 }
 
 /**
- * convert attrs into line numbers:
- *    {4,7-13,16,23-27,40} -> [4,7,8,9,10,11,12,13,16,23,24,25,26,27,40]
- * @param {string} attrs - attrs string
- * @return {Array<number>} - line numbers
- */
-export const attrsToLines = (attrs: string): Array<number> => {
-  const lines = new Set<number>()
-  attrs.split(',').forEach((attr) => {
-    if (attr.includes('-')) {
-      const [start, end] = attr.split('-')
-      for (let i = parseInt(start); i <= parseInt(end); i++) {
-        lines.add(i)
-      }
-    } else {
-      lines.add(parseInt(attr))
-    }
-  })
-  return Array.from(lines)
-}
-
-/**
- * Convert code to HTML, with transformer included. Import features like line numbers, copy button, etc.
+ * Convert code to HTML, with transformer included.
  * This function will load the language if it's not loaded yet.
  * @param {string} code - code to be converted
  * @param {Partial<Options & TransformersOptions>} options - Shiki highlighter options
  * @return {Promise<string>} - HTML string
- * @example
- * ```js
- * import { codeToHTMLWithTransformer } from 'utils/shiki'
- * const html = await codeToHTML('const a = 1', { lang: 'javascript' })
- * ```
  */
 export async function codeToHTMLWithTransformers(
   code: string,
@@ -180,7 +131,6 @@ export async function codeToHTMLWithTransformers(
   if (options.highlightLines) {
     highlightLines = attrsToLines(options.highlightLines.join(','))
   }
-  // let lines = 0
   const mergedOptions = {
     transformers: [
       ...(options.transformers || []),
@@ -191,8 +141,6 @@ export async function codeToHTMLWithTransformers(
           }
         },
         line(node, line) {
-          // node.properties['data-line'] = line
-          // lines = line
           if (highlightLines && highlightLines.includes(line))
             node.properties.class += ' highlight'
         },
@@ -204,9 +152,5 @@ export async function codeToHTMLWithTransformers(
     ...options
   } as Options
   const hast = await codeToHast(code, mergedOptions)
-  // inject features
-  // wrapperShikiRoot(hast)
-  // appendHeader(hast, mergedOptions.lang || 'Text')
-  // appendLineNumbersBlock(hast, lines)
   return hastToHTML(hast)
 }

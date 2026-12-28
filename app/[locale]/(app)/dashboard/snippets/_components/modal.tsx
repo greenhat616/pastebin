@@ -27,7 +27,9 @@ export function CreateSnippetModal({
 }: CreateSnippetModalProps) {
   return (
     <DialogRoot
-      onOpenChange={onClose}
+      onOpenChange={(e) => {
+        if (!e.open) onClose()
+      }}
       open={isOpen}
       motionPreset="slide-in-bottom"
     >

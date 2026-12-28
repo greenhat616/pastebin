@@ -4,7 +4,6 @@ import { useMemoizedFn } from 'ahooks'
 import { useRouter } from 'next/navigation'
 import { CreateSnippetModal } from './modal'
 import { toaster } from '@/components/ui/toaster'
-import { open } from 'fs'
 
 export type AddButtonProps = {
   username?: string

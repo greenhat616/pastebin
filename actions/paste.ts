@@ -4,15 +4,50 @@ import { PasteType } from '@/enums/paste'
 import { ResponseCode } from '@/enums/response'
 import { auth } from '@/libs/auth'
 import client from '@/libs/prisma/client'
+import { codeToHTML } from '@/libs/shiki'
+import { isSupportedShikiLanguage } from '@/libs/shiki/languages'
 import {
   Content,
   CreateNormalSnippetFormSchema,
   type CreateNormalSnippetForm
 } from '@/libs/validation/paste'
-import type { ActionReturn } from '@/utils/actions'
+import { nok, ok, type ActionReturn } from '@/utils/actions'
+import { wrapTranslationKey } from '@/utils/strings'
 import type { Session } from 'next-auth'
 import { isRedirectError } from 'next/dist/client/components/redirect-error'
 import { redirect } from 'next/navigation'
+import { z } from 'zod'
+
+const RenderPastePreviewSchema = z.object({
+  content: z.string().max(65535),
+  syntax: z
+    .string()
+    .default('text')
+    .refine((syntax) => syntax === 'text' || isSupportedShikiLanguage(syntax))
+})
+
+export async function renderPastePreviewAction(input: {
+  content: string
+  syntax: string
+}): Promise<ActionReturn<never, { html: string }>> {
+  const parsed = RenderPastePreviewSchema.safeParse(input)
+  if (!parsed.success) {
+    return nok(ResponseCode.ValidationFailed, {
+      error: 'Invalid preview parameters'
+    })
+  }
+  try {
+    const html = await codeToHTML(parsed.data.content, {
+      lang: parsed.data.syntax
+    })
+    return ok({ html })
+  } catch (error) {
+    console.error(error)
+    return nok(ResponseCode.OperationFailed, {
+      error: (error as Error).message
+    })
+  }
+}
 
 // Type: normal
 export async function submitPasteNormalAction<T>(

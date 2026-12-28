@@ -1,4 +1,4 @@
-import { getDisplayNameByLanguageID } from '@/libs/shiki'
+import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { Box } from '@chakra-ui/react'
 import { motion } from 'framer-motion'
 import styles from '../CodePreview.module.scss'
