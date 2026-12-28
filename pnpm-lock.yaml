@@ -108,6 +108,9 @@ importers:
       '@next/bundle-analyzer':
         specifier: 16.5.3
         version: 16.5.3
+      '@pastebin/prisma-scripts':
+        specifier: workspace:*
+        version: link:packages/prisma-scripts
       '@simplewebauthn/types':
         specifier: 10.0.0
         version: 10.0.0
@@ -138,6 +141,9 @@ importers:
       autoprefixer:
         specifier: 10.4.22
         version: 10.4.22(postcss@8.5.6)
+      cross-env:
+        specifier: 7.0.3
+        version: 7.0.3
       dotenv:
         specifier: 16.6.1
         version: 16.6.1
@@ -207,6 +213,9 @@ importers:
       tailwindcss-animate:
         specifier: 1.0.7
         version: 1.0.7(tailwindcss@3.4.18)
+      tsx:
+        specifier: 4.19.4
+        version: 4.19.4
       typescript:
         specifier: 5.9.3
         version: 5.9.3
@@ -216,6 +225,8 @@ importers:
       vitest:
         specifier: 3.2.4
         version: 3.2.4(@types/node@22.18.8)(jiti@2.7.0)(sass@1.83.4)(terser@5.30.3)(tsx@4.19.4)(yaml@2.7.1)
+
+  packages/prisma-scripts: {}
 
 packages:
 
@@ -2869,6 +2880,11 @@ packages:
     peerDependenciesMeta:
       typescript:
         optional: true
+
+  cross-env@7.0.3:
+    resolution: {integrity: sha512-+/HKd6EgcQCJGh2PSjZuUitQBQynKor4wrFbRg4DtAgS1aWO+gU52xpH7M9ScGgXSYmAVS9bIJ8EzuaGw0oNAw==}
+    engines: {node: '>=10.14', npm: '>=6', yarn: '>=1'}
+    hasBin: true
 
   cross-fetch@4.0.0:
     resolution: {integrity: sha512-e4a5N8lVvuLgAWgnCrLr2PP0YyDOTHa9H/Rj54dirp61qXnNq46m82bRhNqIA5VccJtWBvPTFRV3TtvHUKPB1g==}
@@ -8695,6 +8711,10 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
+  cross-env@7.0.3:
+    dependencies:
+      cross-spawn: 7.0.6
+
   cross-fetch@4.0.0:
     dependencies:
       node-fetch: 2.7.0
@@ -11372,7 +11392,6 @@ snapshots:
       get-tsconfig: 4.8.1
     optionalDependencies:
       fsevents: 2.3.3
-    optional: true
 
   type-check@0.4.0:
     dependencies:

@@ -11,10 +11,12 @@ CREATE INDEX IF NOT EXISTS "pastes_expired_at_idx" ON "pastes"("expired_at");
 CREATE SEQUENCE IF NOT EXISTS "comments_id_seq";
 ALTER TABLE "comments" ALTER COLUMN "id" SET DEFAULT nextval('"comments_id_seq"');
 ALTER SEQUENCE "comments_id_seq" OWNED BY "comments"."id";
+SELECT setval('"comments_id_seq"', COALESCE((SELECT MAX("id") FROM "comments"), 0) + 1, false);
 
 CREATE SEQUENCE IF NOT EXISTS "notifications_id_seq";
 ALTER TABLE "notifications" ALTER COLUMN "id" SET DEFAULT nextval('"notifications_id_seq"');
 ALTER SEQUENCE "notifications_id_seq" OWNED BY "notifications"."id";
+SELECT setval('"notifications_id_seq"', COALESCE((SELECT MAX("id") FROM "notifications"), 0) + 1, false);
 
 -- Align notifications.user_ids with User.id (cuid TEXT)
 ALTER TABLE "notifications" ALTER COLUMN "user_ids" TYPE TEXT[] USING "user_ids"::text[];
