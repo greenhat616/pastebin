@@ -22,12 +22,16 @@ export const env = createEnv({
     PG_DIRECT_URL: z.url().optional(),
     PG_POOL_MAX: z.coerce.number().int().positive().default(10),
     CRON_TASK_TOKEN: z.string().optional(),
+    BETTER_AUTH_SECRET: z.string().min(1).optional(),
+    BETTER_AUTH_URL: z.url().optional(),
     NEXTAUTH_URL: z.url().optional(),
     NEXTAUTH_SECRET: z.string().min(1),
     AUTH_GITHUB_ID: z.string().min(1),
     AUTH_GITHUB_SECRET: z.string().min(1),
     AUTH_GOOGLE_ID: z.string().min(1),
-    AUTH_GOOGLE_SECRET: z.string().min(1)
+    AUTH_GOOGLE_SECRET: z.string().min(1),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    EMAIL_FROM: z.string().min(1).optional()
   },
   /*
    * Environment variables available on the client (and server).
@@ -53,12 +57,16 @@ export const env = createEnv({
     PG_URL: process.env.PG_URL,
     PG_DIRECT_URL: process.env.PG_DIRECT_URL,
     PG_POOL_MAX: process.env.PG_POOL_MAX,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
     NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
     AUTH_GITHUB_ID: process.env.AUTH_GITHUB_ID,
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID,
     AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR:
       process.env.NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR,

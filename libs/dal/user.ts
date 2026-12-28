@@ -45,8 +45,10 @@ export const getUserLinkedAccountProviders = cache(
   async (userId: string): Promise<string[]> => {
     const accounts = await client.account.findMany({
       where: { userId },
-      select: { provider: true }
+      select: { providerId: true, provider: true }
     })
-    return accounts.map((account) => account.provider)
+    return accounts
+      .map((account) => account.providerId ?? account.provider)
+      .filter((p): p is string => Boolean(p))
   }
 )

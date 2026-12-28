@@ -152,7 +152,7 @@ export const confirmTwiceAction = authActionClient
 
     if (parsedInput.authType === CredentialsAuthType.Password) {
       const user = await findUserById(ctx.user.id)
-      if (!user) {
+      if (!user || !user.password) {
         throw new ActionError('UNAUTHORIZED', 'errors.unauthorized', {
           fallbackMessage: 'Authentication required.'
         })
@@ -431,8 +431,8 @@ export const unlinkAccountAction = stepUpActionClient
       await tx.account.delete({
         where: {
           provider_providerAccountId: {
-            provider: record.provider,
-            providerAccountId: record.providerAccountId
+            provider: record.provider!,
+            providerAccountId: record.providerAccountId!
           }
         }
       })

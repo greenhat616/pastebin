@@ -183,13 +183,23 @@ export const authConfig = merge(edgeConfig, {
           email: profile.email
         }
       })
-      if (user) return user // User already exists
-      return await createUser(profile.email, uniqueId('user_'), {
+      if (user) {
+        return {
+          ...user,
+          emailVerified: user.emailVerifiedAt
+        }
+      }
+      const created = await createUser(profile.email, uniqueId('user_'), {
         avatar: profile.image,
         name: profile.name,
-        emailVerified: profile.emailVerified,
+        emailVerified: Boolean(profile.emailVerified),
+        emailVerifiedAt: profile.emailVerified,
         extraFields: { passwordGenerated: true }
       })
+      return {
+        ...created,
+        emailVerified: created.emailVerifiedAt
+      }
     }
   },
   events: {
