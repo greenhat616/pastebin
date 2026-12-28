@@ -21,7 +21,6 @@ import {
 
 import { UnoCSSIndicator } from '@/components/uno-css-indicator'
 import { Fira_Code } from 'next/font/google'
-import { QueryClientProvider } from '@/components/provider'
 import { Toaster } from '@/components/ui/toaster'
 import { Provider } from '@/components/ui/provider'
 const firaCode = Fira_Code({
@@ -64,12 +63,10 @@ export default async function LocaleLayout({ children, params }: Props) {
     <html lang={locale} suppressHydrationWarning>
       <body className={`${firaCode.variable} font-sans`}>
         <Provider>
-          <QueryClientProvider>
-            <UnoCSSIndicator />
-            {children}
-            <Analytics />
-            <Toaster />
-          </QueryClientProvider>
+          <UnoCSSIndicator />
+          {children}
+          <Analytics />
+          <Toaster />
         </Provider>
       </body>
     </html>

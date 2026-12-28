@@ -1,0 +1,382 @@
+import { Role } from '@/enums/user'
+import { APIError } from 'better-auth/api'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { NextRequest } from 'next/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const passkeyRequire = createRequire(
+  createRequire(import.meta.url).resolve('@better-auth/passkey')
+)
+const { base64 } = passkeyRequire('@better-auth/utils/base64') as {
+  base64: {
+    encode: (data: Uint8Array) => string
+    decode: (data: string) => Uint8Array
+  }
+}
+
+const { mockPrisma, mockEnv, mockFetch } = vi.hoisted(() => ({
+  mockPrisma: {
+    user: {
+      findUnique: vi.fn(),
+      create: vi.fn()
+    },
+    passkey: {
+      count: vi.fn(),
+      findMany: vi.fn()
+    },
+    account: {
+      count: vi.fn(),
+      findMany: vi.fn()
+    }
+  },
+  mockEnv: {
+    NODE_ENV: 'test' as 'development' | 'test' | 'production',
+    DB_ADAPTER: 'postgresql' as const,
+    PG_POOL_MAX: 10,
+    BETTER_AUTH_SECRET: 'better-auth-test-secret-0123456789abcdef',
+    BETTER_AUTH_URL: 'http://localhost:3000',
+    NEXTAUTH_SECRET: 'better-auth-test-secret-0123456789abcdef',
+    NEXTAUTH_URL: 'http://localhost:3000',
+    AUTH_GITHUB_ID: 'gh-id',
+    AUTH_GITHUB_SECRET: 'gh-secret',
+    AUTH_GOOGLE_ID: 'gg-id',
+    AUTH_GOOGLE_SECRET: 'gg-secret',
+    NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+    NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR:
+      'https://cravatar.cn/avatar/{hash}?d=mm&s=500',
+    RESEND_API_KEY: undefined as string | undefined,
+    EMAIL_FROM: undefined as string | undefined
+  },
+  mockFetch: vi.fn()
+}))
+
+vi.mock('server-only', () => ({}))
+vi.mock('@/env.mjs', () => ({ env: mockEnv }))
+vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
+vi.mock('next/headers', () => ({
+  headers: vi.fn(async () => new Headers()),
+  cookies: vi.fn(async () => ({
+    get: vi.fn(),
+    set: vi.fn(),
+    delete: vi.fn()
+  }))
+}))
+vi.mock('@/libs/navigation', () => ({
+  routing: {
+    locales: ['en', 'zh-CN'],
+    defaultLocale: 'en'
+  }
+}))
+vi.mock('next-intl/middleware', async () => {
+  const { NextResponse } = await import('next/server')
+  return {
+    default: () => () => NextResponse.next()
+  }
+})
+
+import { buildUserAvatarUrl } from '@/libs/auth/avatar'
+import {
+  assertCanDeletePasskey,
+  betterAuthInstance
+} from '@/libs/auth/better-auth'
+import { sendPasswordResetEmail } from '@/libs/auth/email'
+import { hashPassword, verifyPassword } from '@/libs/services/users/user'
+import { proxy } from '@/proxy'
+
+describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & Stack Cleanup', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockEnv.NODE_ENV = 'test'
+    mockEnv.RESEND_API_KEY = undefined
+    mockEnv.EMAIL_FROM = undefined
+  })
+
+  describe('Expand-Verify-Contract SQL invariants & Base64 newline stripping interop', () => {
+    it("uses replace(encode(..., base64), E'\\n', ''), preserves legacy backups, and avoids NOT LIKE user_% filter", () => {
+      const migrationPath = path.join(
+        process.cwd(),
+        'prisma/postgresql/migrations/20261228063000_phase3_better_auth_expand/migration.sql'
+      )
+      const sql = fs.readFileSync(migrationPath, 'utf8')
+      const executableSql = sql.replace(/--.*$/gm, '')
+
+      // Passkey public_key newline-stripping iron rule
+      expect(executableSql).toContain(
+        `replace(encode(a."credential_public_key", 'base64'), E'\\n', '')`
+      )
+      // Password migration iron rule: never filter with NOT LIKE 'user_%'
+      expect(executableSql).not.toMatch(/NOT\s+LIKE\s+'user_%'/i)
+      expect(executableSql).toContain(`'credential'`)
+      // Expand-only safety: never drop legacy authenticators table or users.password column
+      expect(executableSql).not.toMatch(/DROP\s+TABLE\s+["']?authenticators/i)
+      expect(executableSql).not.toMatch(/DROP\s+COLUMN\s+["']?password/i)
+    })
+
+    it('strips PostgreSQL 76-char Base64 newlines so @better-auth/utils/base64 decodes COSE keys losslessly', () => {
+      // Typical ES256 COSE public key is 77 bytes -> 104 Base64 chars -> PG wraps at col 76 with '\n'
+      const rawCoseKey = crypto.randomBytes(77)
+      const rawBase64 = rawCoseKey.toString('base64')
+      const pgWrappedBase64 = rawBase64.replace(/(.{76})/g, '$1\n')
+      expect(pgWrappedBase64).toContain('\n')
+
+      // Confirm raw PG wrapped base64 fails @better-auth/utils/base64 decoding
+      expect(() => base64.decode(pgWrappedBase64)).toThrow()
+
+      // Confirm SQL `replace(..., E'\n', '')` equivalent decodes bit-for-bit identically
+      const cleaned = pgWrappedBase64.replace(/\n/g, '')
+      const decoded = base64.decode(cleaned)
+      expect(Buffer.from(decoded)).toEqual(rawCoseKey)
+    })
+  })
+
+  describe('Argon2 password hashing & verification compatibility', () => {
+    it('hashes and verifies passwords with @node-rs/argon2', async () => {
+      const hash = await hashPassword('CorrectHorseBatteryStaple!42')
+      expect(hash).toMatch(/^\$argon2/)
+      expect(await verifyPassword('CorrectHorseBatteryStaple!42', hash)).toBe(
+        true
+      )
+      expect(await verifyPassword('wrong-password', hash)).toBe(false)
+    })
+  })
+
+  describe('Better Auth configuration: suspended account blocking & anti-lockout', () => {
+    it('configures allowUnlinkingAll: false and blocks suspended/deleted users in session.create.before hook', async () => {
+      expect(
+        betterAuthInstance.options.account?.accountLinking?.allowUnlinkingAll
+      ).toBe(false)
+
+      const beforeSessionCreate =
+        betterAuthInstance.options.databaseHooks?.session?.create?.before
+      expect(beforeSessionCreate).toBeTypeOf('function')
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        isSuspend: true,
+        deletedAt: null
+      })
+      await expect(
+        beforeSessionCreate!({
+          userId: 'user-suspended',
+          token: 't',
+          expiresAt: new Date()
+        } as never)
+      ).rejects.toThrow(APIError)
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        isSuspend: false,
+        deletedAt: new Date()
+      })
+      await expect(
+        beforeSessionCreate!({
+          userId: 'user-deleted',
+          token: 't',
+          expiresAt: new Date()
+        } as never)
+      ).rejects.toThrow(APIError)
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        isSuspend: false,
+        deletedAt: null
+      })
+      const allowed = await beforeSessionCreate!({
+        userId: 'user-active',
+        token: 't',
+        expiresAt: new Date()
+      } as never)
+      expect(allowed).toBeTruthy()
+    })
+
+    it('blocks deleting the last passkey when user has no OAuth and no user-set password', async () => {
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        extraFields: { passwordGenerated: true }
+      })
+      mockPrisma.passkey.count.mockResolvedValueOnce(1)
+      mockPrisma.account.count
+        .mockResolvedValueOnce(0) // OAuth
+        .mockResolvedValueOnce(1) // auto-generated credential
+
+      await expect(assertCanDeletePasskey('user-1')).rejects.toThrow(APIError)
+
+      // Allowed when user has explicitly set a password
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        extraFields: { hasPassword: true }
+      })
+      mockPrisma.passkey.count.mockResolvedValueOnce(1)
+      mockPrisma.account.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
+
+      await expect(assertCanDeletePasskey('user-1')).resolves.toBeUndefined()
+
+      // Allowed when user has a linked OAuth provider
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        extraFields: { passwordGenerated: true }
+      })
+      mockPrisma.passkey.count.mockResolvedValueOnce(1)
+      mockPrisma.account.count
+        .mockResolvedValueOnce(1) // GitHub OAuth
+        .mockResolvedValueOnce(0)
+
+      await expect(assertCanDeletePasskey('user-1')).resolves.toBeUndefined()
+    })
+  })
+
+  describe('proxy.ts lightweight Better Auth cookie routing', () => {
+    it('redirects unauthenticated requests on protected routes to /auth/signin with callbackUrl', () => {
+      for (const route of [
+        '/dashboard',
+        '/zh-CN/dashboard/settings',
+        '/admin',
+        '/me'
+      ]) {
+        const req = new NextRequest(`http://localhost:3000${route}`)
+        const res = proxy(req)
+        expect(res.status).toBe(307)
+        const location = new URL(res.headers.get('location')!)
+        expect(location.pathname).toBe('/auth/signin')
+        expect(location.searchParams.get('callbackUrl')).toBe(route)
+      }
+    })
+
+    it('redirects authenticated requests on /auth/signin to sanitized callbackUrl and allows /dashboard', () => {
+      const signedInAuthReq = new NextRequest(
+        'http://localhost:3000/en/auth/signin?callbackUrl=https://evil.com/steal',
+        {
+          headers: {
+            cookie: 'better-auth.session_token=valid-token-value'
+          }
+        }
+      )
+      const authRedirect = proxy(signedInAuthReq)
+      expect(authRedirect.status).toBe(307)
+      expect(new URL(authRedirect.headers.get('location')!).pathname).toBe('/')
+
+      const signedInDashReq = new NextRequest(
+        'http://localhost:3000/en/dashboard/settings',
+        {
+          headers: {
+            cookie: 'better-auth.session_token=valid-token-value'
+          }
+        }
+      )
+      const dashRes = proxy(signedInDashReq)
+      expect(dashRes.headers.get('location')).toBeNull()
+    })
+  })
+
+  describe('Password reset email dispatch & server-side Gravatar generation', () => {
+    it('dispatches via Resend when configured and logs safely in non-production when omitted', async () => {
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {})
+      const devResult = await sendPasswordResetEmail({
+        to: 'alice@example.com',
+        url: 'http://localhost:3000/auth/password/reset?token=abc',
+        token: 'abc'
+      })
+      expect(devResult).toEqual({ delivered: true, transport: 'console' })
+      infoSpy.mockRestore()
+
+      const originalFetch = globalThis.fetch
+      try {
+        mockEnv.RESEND_API_KEY = 're_test_123'
+        mockEnv.EMAIL_FROM = 'noreply@pastebin.example.com'
+        mockFetch.mockResolvedValueOnce({ ok: true, status: 200 })
+        globalThis.fetch = mockFetch as unknown as typeof fetch
+
+        const prodResult = await sendPasswordResetEmail({
+          to: 'alice@example.com',
+          url: 'https://pastebin.example.com/auth/password/reset?token=xyz',
+          token: 'xyz'
+        })
+        expect(prodResult).toEqual({ delivered: true, transport: 'resend' })
+        expect(mockFetch).toHaveBeenCalledWith(
+          'https://api.resend.com/emails',
+          expect.objectContaining({ method: 'POST' })
+        )
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    })
+
+    it('builds Gravatar URLs on the server with node:crypto MD5 and prefers custom avatar', () => {
+      expect(
+        buildUserAvatarUrl('alice@example.com', 'https://cdn.example.com/a.png')
+      ).toBe('https://cdn.example.com/a.png')
+
+      const expectedHash = crypto
+        .createHash('md5')
+        .update('alice@example.com')
+        .digest('hex')
+      expect(buildUserAvatarUrl('  Alice@Example.com  ', null)).toBe(
+        `https://cravatar.cn/avatar/${expectedHash}?d=mm&s=500`
+      )
+    })
+  })
+
+  describe('Legacy auth & query stack elimination verification', () => {
+    it('removes legacy auth/query packages and files and uses pure RSC use()+useOptimistic() for passkeys', () => {
+      const repoRoot = process.cwd()
+      const pkg = JSON.parse(
+        fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8')
+      ) as {
+        dependencies: Record<string, string>
+        devDependencies: Record<string, string>
+      }
+      const allDeps = { ...pkg.dependencies, ...pkg.devDependencies }
+
+      for (const removedPkg of [
+        'next-auth',
+        '@auth/prisma-adapter',
+        '@simplewebauthn/browser',
+        '@simplewebauthn/server',
+        '@simplewebauthn/types',
+        'cookie-signature',
+        '@types/cookie-signature',
+        'ofetch',
+        '@tanstack/react-query',
+        'md5',
+        '@types/md5',
+        'jose'
+      ]) {
+        expect(allDeps).not.toHaveProperty(removedPkg)
+      }
+
+      for (const removedFile of [
+        'utils/cookies.ts',
+        'utils/user.ts',
+        'libs/auth/webauthn.ts',
+        'libs/auth/step-up.ts',
+        'libs/auth/step-up-types.ts',
+        'libs/auth/config/index.ts',
+        'libs/auth/config/edge.ts',
+        'libs/requests.ts',
+        'components/provider.tsx',
+        'hooks/requests/user.ts',
+        'app/api/user/authenticators/route.ts',
+        'app/api/auth/[...nextauth]/route.ts'
+      ]) {
+        expect(fs.existsSync(path.join(repoRoot, removedFile))).toBe(false)
+      }
+
+      const modalSrc = fs.readFileSync(
+        path.join(
+          repoRoot,
+          'app/[locale]/(app)/dashboard/settings/_components/modal.tsx'
+        ),
+        'utf8'
+      )
+      expect(modalSrc).toContain('use(passkeysPromise)')
+      expect(modalSrc).toContain('useOptimistic(')
+
+      const profilesSrc = fs.readFileSync(
+        path.join(
+          repoRoot,
+          'app/[locale]/(app)/dashboard/settings/_components/profiles.tsx'
+        ),
+        'utf8'
+      )
+      expect(profilesSrc).not.toContain('Change Email')
+      expect(Role.User).toBe(1)
+    })
+  })
+})

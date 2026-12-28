@@ -13,11 +13,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    passWithNoTests: true,
-    server: {
-      deps: {
-        inline: ['next-auth']
-      }
-    }
+    passWithNoTests: true
   }
 })
