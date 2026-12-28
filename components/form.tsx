@@ -4,6 +4,7 @@ import {
   renderPastePreviewAction,
   submitPasteNormalAction
 } from '@/actions/paste'
+import { MOTION_ENTER, MOTION_MICRO } from '@/libs/motion'
 import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
 import { getFieldError } from '@/libs/validation/messages'
 import { CreateNormalSnippetClientFormSchema } from '@/libs/validation/paste'
@@ -22,6 +23,7 @@ import {
 } from '@chakra-ui/react'
 import { useForm, useStore } from '@tanstack/react-form'
 import { Select, type ChakraStylesConfig } from 'chakra-react-select'
+import { AnimatePresence, m } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import {
@@ -517,6 +519,7 @@ export function CreateNormalSnippet(props: Props) {
             return (
               <Field invalid={!!errorText} errorText={errorText}>
                 <Box
+                  asChild
                   hidden={!isPreview}
                   w="full"
                   minH="340px"
@@ -529,123 +532,151 @@ export function CreateNormalSnippet(props: Props) {
                   data-testid="snippet-preview-card"
                   data-copied={copied ? 'true' : undefined}
                 >
-                  <Flex
-                    align="center"
-                    justify="space-between"
-                    gap="2.5"
-                    minH="38px"
-                    px="3.5"
-                    py="1.5"
-                    borderBottomWidth="1px"
-                    borderColor="border"
-                    bg="bg.subtle"
-                    fontSize="xs"
-                    color="fg.muted"
-                    data-testid="snippet-preview-header"
+                  <m.div
+                    initial={false}
+                    animate={
+                      isPreview ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }
+                    }
+                    transition={MOTION_ENTER}
                   >
-                    <Text
-                      as="span"
-                      fontFamily="mono"
-                      fontWeight="medium"
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      gap="2.5"
+                      minH="38px"
+                      px="3.5"
+                      py="1.5"
+                      borderBottomWidth="1px"
+                      borderColor="border"
+                      bg="bg.subtle"
+                      fontSize="xs"
                       color="fg.muted"
-                      data-testid="preview-lang-label"
+                      data-testid="snippet-preview-header"
                     >
-                      {currentSyntaxLabel}
-                    </Text>
-
-                    <div className={styles['preview-action-slot']}>
                       <Text
                         as="span"
                         fontFamily="mono"
-                        fontSize="xs"
-                        color="fg.subtle"
-                        className={styles['preview-lines']}
-                        data-testid="preview-line-count"
+                        fontWeight="medium"
+                        color="fg.muted"
+                        data-testid="preview-lang-label"
                       >
-                        {t('components.code_form.form.content.lines', {
-                          count: lineCount
-                        })}
+                        {currentSyntaxLabel}
                       </Text>
 
-                      <button
-                        type="button"
-                        className={styles['preview-copy']}
-                        data-testid="preview-copy-button"
-                        onClick={() => void handleCopyPreview()}
-                        disabled={!currentContent}
-                      >
-                        {copied ? (
-                          <HiOutlineCheck className="h-3.5 w-3.5" aria-hidden />
-                        ) : (
-                          <HiOutlineClipboardDocument
-                            className="h-3.5 w-3.5"
-                            aria-hidden
-                          />
-                        )}
-                        <span>
-                          {copied
-                            ? t('components.code_form.form.actions.copied')
-                            : t('components.code_form.form.actions.copy')}
-                        </span>
-                      </button>
-                    </div>
-                  </Flex>
+                      <div className={styles['preview-action-slot']}>
+                        <Text
+                          as="span"
+                          fontFamily="mono"
+                          fontSize="xs"
+                          color="fg.subtle"
+                          className={styles['preview-lines']}
+                          data-testid="preview-line-count"
+                        >
+                          {t('components.code_form.form.content.lines', {
+                            count: lineCount
+                          })}
+                        </Text>
 
-                  {!currentContent.trim() ? (
-                    <Flex
-                      align="center"
-                      justify="center"
-                      minH="300px"
-                      px="5"
-                      py="12"
-                      textAlign="center"
-                      color="fg.subtle"
-                      fontSize="sm"
-                    >
-                      {t('components.code_form.form.content.empty_preview')}
+                        <button
+                          type="button"
+                          className={styles['preview-copy']}
+                          data-testid="preview-copy-button"
+                          onClick={() => void handleCopyPreview()}
+                          disabled={!currentContent}
+                        >
+                          <AnimatePresence mode="wait" initial={false}>
+                            <m.span
+                              key={copied ? 'copied' : 'copy'}
+                              className="inline-flex items-center"
+                              initial={{ opacity: 0, scale: 0.75 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.75 }}
+                              transition={MOTION_MICRO}
+                            >
+                              {copied ? (
+                                <HiOutlineCheck
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden
+                                />
+                              ) : (
+                                <HiOutlineClipboardDocument
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden
+                                />
+                              )}
+                            </m.span>
+                          </AnimatePresence>
+                          <span>
+                            {copied
+                              ? t('components.code_form.form.actions.copied')
+                              : t('components.code_form.form.actions.copy')}
+                          </span>
+                        </button>
+                      </div>
                     </Flex>
-                  ) : (
-                    <Box
-                      px="4"
-                      py="3.5"
-                      minH="300px"
-                      maxH="460px"
-                      overflow="auto"
-                      lineHeight="tall"
-                      className="font-code text-sm"
-                      dangerouslySetInnerHTML={{ __html: contentPreview }}
-                    />
-                  )}
+
+                    {!currentContent.trim() ? (
+                      <Flex
+                        align="center"
+                        justify="center"
+                        minH="300px"
+                        px="5"
+                        py="12"
+                        textAlign="center"
+                        color="fg.subtle"
+                        fontSize="sm"
+                      >
+                        {t('components.code_form.form.content.empty_preview')}
+                      </Flex>
+                    ) : (
+                      <Box
+                        px="4"
+                        py="3.5"
+                        minH="300px"
+                        maxH="460px"
+                        overflow="auto"
+                        lineHeight="tall"
+                        className="font-code text-sm"
+                        dangerouslySetInnerHTML={{ __html: contentPreview }}
+                      />
+                    )}
+                  </m.div>
                 </Box>
 
-                <Textarea
-                  id="snippet-content-textarea"
-                  ref={contentRef}
-                  className={classNames(
-                    'font-code text-sm leading-relaxed',
-                    isPreview && 'hidden'
-                  )}
-                  name={field.name}
-                  aria-label={t('components.code_form.form.content.label')}
-                  placeholder={t(
-                    'components.code_form.form.content.placeholder'
-                  )}
-                  bg="bg.canvas"
-                  borderColor="border"
-                  rounded="lg"
-                  p="4"
-                  minH="340px"
-                  _hover={{ borderColor: 'border.emphasized' }}
-                  _focusVisible={{
-                    borderColor: 'teal.solid',
-                    boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                  }}
-                  spellCheck={false}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  resize="vertical"
-                />
+                <m.div
+                  initial={false}
+                  animate={
+                    isPreview ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }
+                  }
+                  transition={MOTION_ENTER}
+                  className={classNames('w-full', isPreview && 'hidden')}
+                >
+                  <Textarea
+                    id="snippet-content-textarea"
+                    ref={contentRef}
+                    className="font-code text-sm leading-relaxed"
+                    name={field.name}
+                    aria-label={t('components.code_form.form.content.label')}
+                    placeholder={t(
+                      'components.code_form.form.content.placeholder'
+                    )}
+                    bg="bg.canvas"
+                    borderColor="border"
+                    rounded="lg"
+                    p="4"
+                    minH="340px"
+                    _hover={{ borderColor: 'border.emphasized' }}
+                    _focusVisible={{
+                      borderColor: 'teal.solid',
+                      boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                    }}
+                    spellCheck={false}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    resize="vertical"
+                  />
+                </m.div>
               </Field>
             )
           }}

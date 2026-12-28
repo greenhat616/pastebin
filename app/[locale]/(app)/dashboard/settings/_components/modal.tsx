@@ -17,11 +17,18 @@ import { toaster } from '@/components/ui/toaster'
 import { Tooltip } from '@/components/ui/tooltip'
 import { authClient } from '@/libs/auth/client'
 import type { SafePasskeyDTO } from '@/libs/dal/user'
+import {
+  MOTION_EASE,
+  MOTION_ENTER,
+  MOTION_EXIT,
+  MOTION_SPRING
+} from '@/libs/motion'
 import { getFieldError } from '@/libs/validation/messages'
 import { ChangePasswordSchema } from '@/libs/validation/user'
 import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
 import { Editable, Flex, Input, Text } from '@chakra-ui/react'
 import { useForm } from '@tanstack/react-form'
+import { AnimatePresence, m } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import { useRouter } from 'next/navigation'
@@ -29,7 +36,9 @@ import {
   Suspense,
   use,
   useCallback,
+  useEffect,
   useOptimistic,
+  useRef,
   useState,
   useTransition
 } from 'react'
@@ -119,6 +128,17 @@ function PasskeysListContent({
   )
   const [isMutating, startTransition] = useTransition()
   const [adding, setAdding] = useState(false)
+  const [renameFlash, setRenameFlash] = useState<{
+    id: string
+    seq: number
+  } | null>(null)
+  const renameTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (renameTimerRef.current) clearTimeout(renameTimerRef.current)
+    }
+  }, [])
 
   const onAddPasskey = useCallback(async () => {
     setAdding(true)
@@ -145,6 +165,10 @@ function PasskeysListContent({
 
   const onRename = useCallback(
     (id: string, nextName: string) => {
+      setRenameFlash((prev) => ({ id, seq: (prev?.seq ?? 0) + 1 }))
+      if (renameTimerRef.current) clearTimeout(renameTimerRef.current)
+      renameTimerRef.current = setTimeout(() => setRenameFlash(null), 350)
+
       startTransition(async () => {
         applyOptimistic({ type: 'rename', id, name: nextName })
         const res = await authClient.passkey.updatePasskey({
@@ -208,58 +232,111 @@ function PasskeysListContent({
       >
         {t('add')}
       </Button>
-      {!optimisticPasskeys.length ? (
-        <EmptyPlaceholder className="pb-10" text={t('empty')} />
-      ) : (
-        <div className="flex flex-col mt-2">
-          {optimisticPasskeys.map((passkey) => (
-            <div
-              key={passkey.id}
-              className="py-3 flex gap-4 w-full items-center"
-            >
-              <div className="flex flex-1 min-w-[33.6%] items-center gap-3">
-                <Flex
-                  align="center"
-                  justify="center"
-                  boxSize="9"
-                  rounded="full"
-                  bg="teal.subtle"
-                  color="teal.fg"
-                  flexShrink={0}
-                >
-                  <HiShieldCheck className="w-5 h-5" aria-hidden="true" />
-                </Flex>
-                <div className="flex-1 flex flex-col gap-1">
-                  <EditablePasskeyName passkey={passkey} onRename={onRename} />
-                  <Tooltip
-                    content={t('created_at', {
-                      time: formatDateTime(passkey.createdAt)
-                    })}
-                  >
-                    <Text fontSize="xs" color="fg.muted">
-                      {t('added_at', {
-                        time: formatRelativeTime(passkey.createdAt)
-                      })}
-                    </Text>
-                  </Tooltip>
-                </div>
-              </div>
-
-              <Button
-                size="sm"
-                variant="outline"
-                colorPalette="red"
-                rounded="lg"
-                loading={isMutating}
-                loadingText={t('removing')}
-                disabled={isMutating}
-                onClick={() => onDelete(passkey.id)}
+      <div
+        className={
+          optimisticPasskeys.length
+            ? 'flex flex-col mt-2 -mx-2'
+            : 'flex flex-col -mx-2'
+        }
+      >
+        <AnimatePresence initial={false}>
+          {optimisticPasskeys.map((passkey) => {
+            const isHighlighted = renameFlash?.id === passkey.id
+            return (
+              <m.div
+                key={passkey.id}
+                layout="position"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{
+                  opacity: 0,
+                  height: 0,
+                  transition: MOTION_EXIT
+                }}
+                transition={{
+                  opacity: MOTION_ENTER,
+                  height: MOTION_ENTER,
+                  layout: MOTION_SPRING
+                }}
+                style={{ overflow: 'hidden' }}
               >
-                {t('remove')}
-              </Button>
-            </div>
-          ))}
-        </div>
+                <div
+                  className="relative px-2 py-3 flex gap-4 w-full items-center"
+                  data-testid={`passkey-row-${passkey.id}`}
+                  data-renamed={isHighlighted ? 'true' : undefined}
+                >
+                  <AnimatePresence>
+                    {isHighlighted && (
+                      <m.span
+                        key={renameFlash.seq}
+                        aria-hidden="true"
+                        initial={{ opacity: 0.85 }}
+                        animate={{ opacity: 0 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.35, ease: MOTION_EASE }}
+                        style={{
+                          position: 'absolute',
+                          inset: '2px 0',
+                          borderRadius: 'var(--chakra-radii-lg)',
+                          backgroundColor: 'var(--chakra-colors-teal-subtle)',
+                          pointerEvents: 'none'
+                        }}
+                      />
+                    )}
+                  </AnimatePresence>
+                  <div className="relative z-[1] flex flex-1 min-w-[33.6%] items-center gap-3">
+                    <Flex
+                      align="center"
+                      justify="center"
+                      boxSize="9"
+                      rounded="full"
+                      bg="teal.subtle"
+                      color="teal.fg"
+                      flexShrink={0}
+                    >
+                      <HiShieldCheck className="w-5 h-5" aria-hidden="true" />
+                    </Flex>
+                    <div className="flex-1 flex flex-col gap-1">
+                      <EditablePasskeyName
+                        passkey={passkey}
+                        onRename={onRename}
+                      />
+                      <Tooltip
+                        content={t('created_at', {
+                          time: formatDateTime(passkey.createdAt)
+                        })}
+                      >
+                        <Text fontSize="xs" color="fg.muted">
+                          {t('added_at', {
+                            time: formatRelativeTime(passkey.createdAt)
+                          })}
+                        </Text>
+                      </Tooltip>
+                    </div>
+                  </div>
+
+                  <Button
+                    position="relative"
+                    zIndex={1}
+                    size="sm"
+                    variant="outline"
+                    colorPalette="red"
+                    rounded="lg"
+                    loading={isMutating}
+                    loadingText={t('removing')}
+                    disabled={isMutating}
+                    onClick={() => onDelete(passkey.id)}
+                  >
+                    {t('remove')}
+                  </Button>
+                </div>
+              </m.div>
+            )
+          })}
+        </AnimatePresence>
+      </div>
+      {!optimisticPasskeys.length && (
+        <EmptyPlaceholder className="pb-10" text={t('empty')} />
       )}
     </div>
   )

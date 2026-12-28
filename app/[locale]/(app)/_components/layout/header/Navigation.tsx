@@ -1,7 +1,9 @@
 'use client'
 
+import { MOTION_SPRING } from '@/libs/motion'
 import { Link, usePathname } from '@/libs/navigation'
 import { Button } from '@chakra-ui/react'
+import { m } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { useMemo } from 'react'
 
@@ -38,16 +40,29 @@ export default function Navigation(props: Props) {
     <>
       {filteredItems.map((item) => {
         const isExternal = item.href.startsWith('http')
+        const useAnimatedPill = !isMobile && !isExternal
         const buttonProps = {
           asChild: true,
+          position: useAnimatedPill ? ('relative' as const) : undefined,
           size: 'sm' as const,
           rounded: 'lg',
           px: '3',
           fontWeight: item.current ? 'semibold' : 'medium',
-          variant: item.current ? ('subtle' as const) : ('ghost' as const),
+          variant:
+            item.current && !useAnimatedPill
+              ? ('subtle' as const)
+              : ('ghost' as const),
           colorPalette: item.current ? 'teal' : 'gray',
-          color: item.current ? undefined : 'fg.muted',
-          _hover: item.current ? undefined : { bg: 'bg.subtle', color: 'fg' },
+          color: item.current
+            ? useAnimatedPill
+              ? 'teal.fg'
+              : undefined
+            : 'fg.muted',
+          _hover: item.current
+            ? useAnimatedPill
+              ? { bg: 'transparent' }
+              : undefined
+            : { bg: 'bg.subtle', color: 'fg' },
           textDecoration: 'none',
           w: isMobile ? 'full' : undefined,
           justifyContent: isMobile ? 'flex-start' : 'center',
@@ -76,7 +91,21 @@ export default function Navigation(props: Props) {
               href={item.href as never}
               aria-current={item.current ? 'page' : undefined}
             >
-              {t(item.key)}
+              {item.current && (
+                <m.span
+                  layoutId="header-nav-pill"
+                  aria-hidden="true"
+                  transition={MOTION_SPRING}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 'var(--chakra-radii-lg)',
+                    backgroundColor: 'var(--chakra-colors-teal-subtle)',
+                    pointerEvents: 'none'
+                  }}
+                />
+              )}
+              <span className="relative z-[1]">{t(item.key)}</span>
             </Link>
           </Button>
         )

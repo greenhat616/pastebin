@@ -1,6 +1,6 @@
 'use client'
 import { classNames } from '@/utils/helper'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
 import { usePathname } from 'next/navigation'
 import { useSyncExternalStore } from 'react'
 
@@ -58,13 +58,17 @@ export default function AnimatedLogo(props: AnimatedLogoProps) {
   const index = getEmojiIndexForPath(pathname)
   const [label, symbol] = emojis[index] ?? emojis[0]
 
+  const hasExplicitSize = /\b(!?w-|!?h-|!?size-)/.test(props.className ?? '')
+  const hasExplicitTextSize =
+    /\b!?text-(xs|sm|base|lg|xl|[2-9]xl|\[[^\]]+\])/.test(
+      props.emojiClassName ?? ''
+    )
+
   return (
     <AnimatePresence>
-      <motion.div
+      <m.div
         key={index}
         initial={{ scale: 0 }}
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore no problem in operation, although type error appears.
         transition={{
           type: 'spring',
           stiffness: 260,
@@ -73,21 +77,26 @@ export default function AnimatedLogo(props: AnimatedLogoProps) {
         animate={{ scale: 1, rotate: 360 }}
         whileHover={{ scale: 1.2, rotate: 0 }}
         whileTap={{ scale: 0.8, rotate: -90 }}
-        className={classNames('w-10 h-10', props.className)}
+        className={classNames(
+          'inline-flex items-center justify-center shrink-0 origin-center',
+          !hasExplicitSize && 'w-10 h-10',
+          props.className
+        )}
       >
         {isClient && (
           <span
             role="img"
             aria-label={label}
             className={classNames(
-              'inline-flex items-center justify-center w-10 h-10 text-3xl leading-none select-none',
+              'inline-flex items-center justify-center w-full h-full leading-none select-none',
+              !hasExplicitTextSize && 'text-3xl',
               props.emojiClassName
             )}
           >
             {symbol}
           </span>
         )}
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   )
 }

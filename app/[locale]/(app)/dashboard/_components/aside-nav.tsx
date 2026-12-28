@@ -1,8 +1,10 @@
 'use client'
 
+import { MOTION_SPRING } from '@/libs/motion'
 import { Link, usePathname } from '@/libs/navigation'
 import { SidebarNavItem } from '@/types'
-import { Button, Flex, Stack, Text } from '@chakra-ui/react'
+import { Box, Button, Flex, Stack, Text } from '@chakra-ui/react'
+import { m } from 'motion/react'
 import { useTranslations } from 'next-intl'
 
 function isItemActive(pathname: string, href: string) {
@@ -44,24 +46,53 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
             <Button
               key={item.key || item.title}
               asChild
+              position="relative"
               size="sm"
               rounded="full"
               flexShrink={0}
               gap="1.5"
               px="3.5"
               fontWeight={active ? 'semibold' : 'medium'}
-              variant={active ? 'subtle' : 'ghost'}
+              variant="ghost"
               colorPalette={active ? 'teal' : 'gray'}
-              color={active ? undefined : 'fg.muted'}
-              _hover={active ? undefined : { bg: 'bg.subtle', color: 'fg' }}
+              color={active ? 'teal.fg' : 'fg.muted'}
+              _hover={
+                active
+                  ? { bg: 'transparent' }
+                  : { bg: 'bg.subtle', color: 'fg' }
+              }
               textDecoration="none"
             >
               <Link
                 href={href as never}
                 aria-current={active ? 'page' : undefined}
               >
-                {item.icon}
-                <Text as="span">{label}</Text>
+                {active && (
+                  <m.span
+                    layoutId="dashboard-mobile-nav-pill"
+                    aria-hidden="true"
+                    transition={MOTION_SPRING}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 'var(--chakra-radii-full)',
+                      backgroundColor: 'var(--chakra-colors-teal-subtle)',
+                      pointerEvents: 'none'
+                    }}
+                  />
+                )}
+                <Box
+                  as="span"
+                  position="relative"
+                  zIndex={1}
+                  display="inline-flex"
+                  alignItems="center"
+                >
+                  {item.icon}
+                </Box>
+                <Text as="span" position="relative" zIndex={1}>
+                  {label}
+                </Text>
               </Link>
             </Button>
           )
@@ -89,6 +120,7 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
             <Button
               key={item.key || item.title}
               asChild
+              position="relative"
               justifyContent="flex-start"
               w="full"
               h="10"
@@ -97,18 +129,46 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
               rounded="lg"
               fontSize="sm"
               fontWeight={active ? 'semibold' : 'medium'}
-              variant={active ? 'subtle' : 'ghost'}
+              variant="ghost"
               colorPalette={active ? 'teal' : 'gray'}
-              color={active ? undefined : 'fg.muted'}
-              _hover={active ? undefined : { bg: 'bg.subtle', color: 'fg' }}
+              color={active ? 'teal.fg' : 'fg.muted'}
+              _hover={
+                active
+                  ? { bg: 'transparent' }
+                  : { bg: 'bg.subtle', color: 'fg' }
+              }
               textDecoration="none"
             >
               <Link
                 href={href as never}
                 aria-current={active ? 'page' : undefined}
               >
-                {item.icon}
-                <Text as="span">{label}</Text>
+                {active && (
+                  <m.span
+                    layoutId="dashboard-nav-pill"
+                    aria-hidden="true"
+                    transition={MOTION_SPRING}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: 'var(--chakra-radii-lg)',
+                      backgroundColor: 'var(--chakra-colors-teal-subtle)',
+                      pointerEvents: 'none'
+                    }}
+                  />
+                )}
+                <Box
+                  as="span"
+                  position="relative"
+                  zIndex={1}
+                  display="inline-flex"
+                  alignItems="center"
+                >
+                  {item.icon}
+                </Box>
+                <Text as="span" position="relative" zIndex={1}>
+                  {label}
+                </Text>
               </Link>
             </Button>
           )
