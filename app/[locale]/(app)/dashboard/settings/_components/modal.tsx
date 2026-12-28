@@ -45,8 +45,7 @@ type ModalProps = {
 }
 
 type OptimisticPasskeyAction =
-  | { type: 'rename'; id: string; name: string }
-  | { type: 'delete'; id: string }
+  { type: 'rename'; id: string; name: string } | { type: 'delete'; id: string }
 
 function reduceOptimisticPasskeys(
   state: SafePasskeyDTO[],

@@ -1,74 +1,72 @@
 # PasteBin
 
-A lightweight and modern paste bin and url shortener.
+A lightweight and modern paste bin.
 
 ## Features
 
-:yum: Next.js 14 with `App Directory` support
+:yum: Next.js 16 (`App Router` + `Turbopack`) and React 19 with `React Compiler`
 
-- `RSC` (React Server Component) for global state hold and data fetching
-- `React Server Actions` for forms mutation
-  - A React style full stack solution, a alternative to `tRPC`
+- `RSC` (React Server Components) with a `React.cache()` data access layer for deduplicated server-side fetching
+- `Cache Components` (`'use cache'` & `cacheTag`) for immutable paste rendering
+- Lightweight `proxy.ts` request boundary combining `next-intl` routing and optimistic session checks
 
-:globe_with_meridians: I18n with `next-intl` 3
+:globe_with_meridians: I18n with `next-intl` 4 (`en` & `zh-CN`)
 
-:closed_lock_with_key: Auth with `next-auth` 5, including full OAuth support and basic credentials.
+:closed_lock_with_key: Auth & Passkeys with `better-auth` and `@better-auth/passkey`
 
-- `next-auth` with `prisma` adapter, so that it is not support Edge environment in api route.
-- Credentials password hashed with `argon2`
+- Email/password credentials hashed with Argon2id (`@node-rs/argon2`), `GitHub` & `Google` OAuth, and email password reset
+- Passkey `Conditional UI` (`autoFill`), sessionless Passkey sign-up, and RSC Passkey management
 
-:smirk: Auto Imports with `unplugin-auto-import` and `unplugin-icons`
+:shield: Typed Server Actions and validation with `next-safe-action` and `zod` v4
 
-- Necessary `Next.js` components, utils, hooks, and icons are auto imported, so that you don't need to import them manually.
+- Three-tier action pipeline (`publicActionClient` -> `authActionClient` -> `stepUpActionClient`)
+- Client forms powered by `@tanstack/react-form` with Zod validation
 
-:shield: Validation with `zod`
+:gem: Database ORM with `prisma` 7 and `@prisma/adapter-pg`
 
-:gem: Database ORM with `prisma`
+- Standalone multi-runtime workspace CLI `@pastebin/prisma-scripts` (`pastebin-prisma`) supporting `Node`, `Bun`, and `Deno` with multi-adapter schema discovery
 
-- Upcoming multi-drivers support, including `PostgreSQL`, `MySQL`, `SQLite`, `SQL Server`, and `MongoDB`
+:atom_symbol: UI with `Chakra UI` v3, `Motion`, `react-icons`, and `next-themes`
 
-:atom_symbol: UI with `Chakra UI`
+:gear: CSS utils with `Tailwind CSS` v4 (CSS-first `@theme`)
 
-:gear: CSS utils library ~~`UnoCSS`~~, use `Tailwind CSS` instead.
+:package: Package management with `pnpm` on `Node.js` 24
 
-- `UnoCSS` is a better choice for `Tailwind CSS`, but there are issues blocked the use in `webpack` or `postcss`, waiting for the fix.
+:zap: Syntax highlight with `shiki` 4
 
-:screwdriver: Hooks library, provided by `react-use` and `ahooks`
+- Server-only on-demand language highlighting with static language metadata for client components
 
-:package: Package management with `bun`
+:nazar_amulet: Environment variables providing and validating with `@t3-oss/env-nextjs`
 
-:zap: Syntax highlight with `shikiji`
+:rainbow: `TypeScript` 6 native support
 
-:nazar_amulet: Environment variables providing and validating with `@t3-oss/env`
-
-:rainbow: `TypeScript` native support
-
-:policeman: Lints and CI process with `husky` and `lint-staged`, checking via `eslint`, `tsc`, `prettier`, and `stylelint`
+:policeman: Quality, testing, and CI with `husky`, `lint-staged`, and `commitlint`, checking via `eslint` 9 (Flat Config), `tsc`, `prettier`, and `vitest`
 
 ## Installation
 
-You should define `database` related environment variables in `.env.local` file before running the app.
+Copy `.env.example` to `.env.local` and define your database and auth environment variables before running the app.
 
-It is required by `prisma` to generate database schema and types.
+It is required by `prisma` to generate the database client and types.
 
 ```bash
-bun i # Install dependencies and generate database schema and types
+pnpm i # Install dependencies and generate Prisma client
+pnpm db:migrate:dev # Apply database migrations
 ```
 
 ## Development
 
 ```bash
-bun dev
+pnpm dev # http://localhost:6754
 ```
 
 ## Build
 
 ```bash
-bun run build
+pnpm build
 ```
 
 ## Preview
 
 ```bash
-bun start
+pnpm start
 ```
