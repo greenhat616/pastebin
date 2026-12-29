@@ -240,7 +240,6 @@ export default function InlineThread({
               </Button>
             </Flex>
             <BuiltinComposerLazy
-              key={reply.id}
               initial=""
               pasteId={pasteId}
               revision={revision}

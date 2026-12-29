@@ -1,4 +1,5 @@
 'use client'
+import { useContentCaptcha } from '@/components/captcha/content'
 
 import {
   createGistAction,
@@ -77,6 +78,7 @@ type Props = {
   enableDraftPersistence?: boolean
   className?: string
   variant?: 'card' | 'plain'
+  onChallengeActive?: (active: boolean) => void
   onSuccess?: (pasteID: string) => void // If it exists, it prevents auto redirect and calls onSuccess instead.
 }
 
@@ -325,6 +327,15 @@ export function CreateNormalSnippet(props: Props) {
 
   const isPending = isNormalPending || isGistPending
   const isGistMode = isAuthenticated && mode === 'gist'
+  const captcha = useContentCaptcha(
+    isGistMode ? { kind: 'gist' } : { kind: 'snippet' }
+  )
+  const { onChallengeActive } = props
+  useEffect(() => {
+    if (!captcha.required) return
+    onChallengeActive?.(true)
+    return () => onChallengeActive?.(false)
+  }, [captcha.required, onChallengeActive])
 
   const form = useForm({
     defaultValues: {
@@ -361,30 +372,37 @@ export function CreateNormalSnippet(props: Props) {
       }
     },
     onSubmit: async ({ value }) => {
-      if (isGistMode) {
-        await executeGistAsync({
-          poster: value.poster.trim() || undefined,
-          title: value.title.trim() || undefined,
-          description: value.description.trim() || undefined,
-          files: value.files,
-          expiration: value.expiration,
-          commitMessage: value.commitMessage.trim() || undefined,
-          redirect: !props.onSuccess
-        })
-        return
-      }
+      if (!captcha.ready) return
+      try {
+        if (isGistMode) {
+          await executeGistAsync({
+            captcha: captcha.proof,
+            poster: value.poster.trim() || undefined,
+            title: value.title.trim() || undefined,
+            description: value.description.trim() || undefined,
+            files: value.files,
+            expiration: value.expiration,
+            commitMessage: value.commitMessage.trim() || undefined,
+            redirect: !props.onSuccess
+          })
+          return
+        }
 
-      const trimmedTitle = value.title.trim()
-      const trimmedDescription = value.description.trim()
-      await executeNormalAsync({
-        poster: value.poster,
-        syntax: value.files[0].syntax,
-        expiration: value.expiration,
-        content: value.files[0].content,
-        redirect: !props.onSuccess,
-        ...(trimmedTitle ? { title: trimmedTitle } : {}),
-        ...(trimmedDescription ? { description: trimmedDescription } : {})
-      })
+        const trimmedTitle = value.title.trim()
+        const trimmedDescription = value.description.trim()
+        await executeNormalAsync({
+          captcha: captcha.proof,
+          poster: value.poster,
+          syntax: value.files[0].syntax,
+          expiration: value.expiration,
+          content: value.files[0].content,
+          redirect: !props.onSuccess,
+          ...(trimmedTitle ? { title: trimmedTitle } : {}),
+          ...(trimmedDescription ? { description: trimmedDescription } : {})
+        })
+      } finally {
+        captcha.refresh()
+      }
     }
   })
 
@@ -1488,6 +1506,7 @@ export function CreateNormalSnippet(props: Props) {
         </Flex>
       )}
 
+      {captcha.widget}
       {/* Ultra-clean footer: whisper-quiet draft status + clear ONLY when draft exists */}
       <Flex
         justify="space-between"
@@ -1577,6 +1596,7 @@ export function CreateNormalSnippet(props: Props) {
                   loading={loading}
                   disabled={
                     loading ||
+                    !captcha.ready ||
                     (isGistMode &&
                       !GistFilesSchema.safeParse(formValues.files).success)
                   }

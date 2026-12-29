@@ -21,7 +21,12 @@ async function HomeContent() {
         <IntlClientProvider
           locale={locale}
           messages={
-            pick(messages, 'components', 'home') as AbstractIntlMessages
+            pick(
+              messages,
+              'errors',
+              'components',
+              'home'
+            ) as AbstractIntlMessages
           }
         >
           <CreateSnippetForm

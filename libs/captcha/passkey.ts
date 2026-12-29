@@ -2,16 +2,11 @@ import 'server-only'
 import { timingSafeEqual } from 'node:crypto'
 import { getAuthoritativeSessionFromCtx } from 'better-auth/api'
 import { z } from 'zod'
+import { guestCookie, guestSubject } from './subject'
 import { env } from '@/env.mjs'
 import client from '@/libs/prisma/client'
 import { digest, turnstileConfig } from './config'
-import {
-  authPolicy,
-  captchaDenied,
-  guestCookie,
-  guestSubject,
-  type Endpoint
-} from './auth'
+import { authPolicy, captchaDenied, type Endpoint } from './auth'
 
 export const signupContext = z.strictObject({
   email: z.email().max(254).toLowerCase(),

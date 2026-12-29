@@ -1,4 +1,5 @@
 'use client'
+import { useRevisionCommand } from '@/components/captcha/content'
 
 import { deletePasteAction, upgradePasteToGistAction } from '@/actions/paste'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,7 @@ export default function Snippet({
 }: SnippetProps) {
   const t = useTranslations('dashboard.snippets')
   const router = useRouter()
+  const upgrade = useRevisionCommand()
 
   const isGist = (snippet.type as PasteType) === PasteType.Gist
   const fileCount = snippet.fileCount ?? 1
@@ -106,6 +108,7 @@ export default function Snippet({
         layout: MOTION_SPRING
       }}
     >
+      {upgrade.dialog}
       <Card.Root
         variant="outline"
         rounded="2xl"
@@ -243,10 +246,16 @@ export default function Snippet({
                 variant="outline"
                 colorPalette="teal"
                 rounded="md"
-                loading={isUpgrading}
+                loading={isUpgrading || upgrade.busy}
                 loadingText={t('actions.upgrading')}
                 data-testid={`upgrade-snippet-${snippet.id}`}
-                onClick={() => void executeUpgrade({ pasteId: snippet.id })}
+                onClick={() =>
+                  void upgrade.run(
+                    { kind: 'upgrade', pasteId: snippet.id },
+                    (captcha) =>
+                      executeUpgrade({ pasteId: snippet.id, captcha })
+                  )
+                }
               >
                 <HiOutlineSparkles className="h-3.5 w-3.5" aria-hidden />
                 {t('actions.upgrade')}

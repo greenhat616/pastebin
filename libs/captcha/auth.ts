@@ -6,7 +6,7 @@ import { requiresCaptcha } from './policy'
 import { forcedActions } from './config'
 import { readProof, type AuthAction } from './proof'
 
-export const guestCookie = 'pesto_captcha_guest'
+import { guestSubject, guestCookie } from './subject'
 export type Endpoint = Parameters<typeof getAuthoritativeSessionFromCtx>[0]
 export const captchaDenied = () =>
   new APIError('FORBIDDEN', {
@@ -18,9 +18,6 @@ export async function authPolicy(action: AuthAction) {
   return requiresCaptcha(captcha.value, action, forcedActions())
     ? captcha.version
     : null
-}
-export function guestSubject(cookie?: string | null) {
-  return cookie && /^[a-f0-9-]{36}$/.test(cookie) ? 'guest:' + cookie : ''
 }
 const paths = new Map<string, AuthAction>([
   ['/sign-in/email', 'login_password'],

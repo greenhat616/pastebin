@@ -1,4 +1,8 @@
 'use client'
+import {
+  useContentCaptcha,
+  useRevisionCommand
+} from '@/components/captcha/content'
 
 import {
   commitPasteRevisionAction,
@@ -106,6 +110,7 @@ export default function PasteDetailWorkbench({
 }: Props) {
   const t = useTranslations('code-preview')
   const router = useRouter()
+  const command = useRevisionCommand()
 
   const isGistOrVersioned =
     paste.type === PasteType.Gist ||
@@ -337,6 +342,7 @@ export default function PasteDetailWorkbench({
 
   return (
     <Box>
+      {command.dialog}
       {/* Chakra-native underline Tabs with MOTION_SPRING indicator */}
       <Flex
         role="tablist"
@@ -443,12 +449,21 @@ export default function PasteDetailWorkbench({
                         colorPalette="teal"
                         variant="solid"
                         rounded="lg"
-                        loading={isReverting}
+                        loading={isReverting || command.busy}
                         onClick={() =>
-                          void executeRevert({
-                            pasteId: paste.id,
-                            targetVersion: viewingRevision.version
-                          })
+                          void command.run(
+                            {
+                              kind: 'revert',
+                              pasteId: paste.id,
+                              targetVersion: viewingRevision.version
+                            },
+                            (captcha) =>
+                              executeRevert({
+                                pasteId: paste.id,
+                                targetVersion: viewingRevision.version,
+                                captcha
+                              })
+                          )
                         }
                       >
                         <HiOutlineArrowUturnLeft
@@ -502,8 +517,14 @@ export default function PasteDetailWorkbench({
                     colorPalette="teal"
                     variant="solid"
                     rounded="lg"
-                    loading={isUpgrading}
-                    onClick={() => void executeUpgrade({ pasteId: paste.id })}
+                    loading={isUpgrading || command.busy}
+                    onClick={() =>
+                      void command.run(
+                        { kind: 'upgrade', pasteId: paste.id },
+                        (captcha) =>
+                          executeUpgrade({ pasteId: paste.id, captcha })
+                      )
+                    }
                   >
                     <HiOutlineSparkles className="h-4 w-4" aria-hidden />
                     {t('actions.upgrade_to_gist')}
@@ -672,14 +693,23 @@ export default function PasteDetailWorkbench({
                           variant="outline"
                           rounded="lg"
                           disabled={safeSelectedIdx === 0 || isReverting}
-                          loading={isReverting}
+                          loading={isReverting || command.busy}
                           loadingText={t('revisions.rolling_back')}
                           data-testid="rollback-revision-button"
                           onClick={() =>
-                            void executeRevert({
-                              pasteId: paste.id,
-                              targetVersion: selectedRevision.version
-                            })
+                            void command.run(
+                              {
+                                kind: 'revert',
+                                pasteId: paste.id,
+                                targetVersion: selectedRevision.version
+                              },
+                              (captcha) =>
+                                executeRevert({
+                                  pasteId: paste.id,
+                                  targetVersion: selectedRevision.version,
+                                  captcha
+                                })
+                            )
                           }
                         >
                           <HiOutlineArrowUturnLeft
@@ -719,7 +749,7 @@ export default function PasteDetailWorkbench({
           paste={paste}
           nextVersion={nextVersion}
           isCommitting={isCommitting}
-          onCommit={(payload) => void executeCommit(payload)}
+          onCommit={executeCommit}
         />
       )}
     </Box>
@@ -735,9 +765,10 @@ function EditCommitPanel({
   paste: CachedRenderedPaste
   nextVersion: number
   isCommitting: boolean
-  onCommit: (payload: CommitPasteRevisionInput) => void
+  onCommit: (payload: CommitPasteRevisionInput) => Promise<unknown>
 }) {
   const t = useTranslations('code-preview')
+  const captcha = useContentCaptcha({ kind: 'commit', pasteId: paste.id })
   const [editTitle, setEditTitle] = useState(paste.title)
   const [editDescription, setEditDescription] = useState(
     paste.description ?? ''
@@ -776,14 +807,15 @@ function EditCommitPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!valid) return
-            onCommit({
+            if (!valid || !captcha.ready) return
+            void onCommit({
+              captcha: captcha.proof,
               pasteId: paste.id,
               title: editTitle,
               description: editDescription,
               files,
               commitMessage: editCommitMsg
-            })
+            }).finally(captcha.refresh)
           }}
         >
           <Box p={{ base: 4, sm: 6 }}>
@@ -828,6 +860,7 @@ function EditCommitPanel({
             </Text>
           </Box>
 
+          {captcha.widget}
           <Flex
             align="flex-end"
             justify="space-between"
@@ -862,7 +895,7 @@ function EditCommitPanel({
               rounded="lg"
               px="5"
               loading={isCommitting}
-              disabled={isCommitting || !valid}
+              disabled={!captcha.ready || isCommitting || !valid}
               loadingText={t('edit.submitting')}
               data-testid="commit-revision-button"
             >

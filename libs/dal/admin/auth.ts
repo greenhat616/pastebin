@@ -32,6 +32,7 @@ export async function requireActiveSession() {
       bio,
       role,
       isSuspend,
+      createdAt: record.createdAt,
       emailVerified: record.emailVerified
     }
   }

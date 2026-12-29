@@ -1,11 +1,10 @@
 'use server'
-import { randomUUID } from 'node:crypto'
+import { browserSubject } from '@/libs/captcha/subject'
 import { cookies } from 'next/headers'
-import { env } from '@/env.mjs'
 import { getCurrentSession } from '@/libs/dal/auth'
 import { ActionError, publicActionClient } from '@/libs/safe-action'
 import { authAction, proofSchema } from '@/libs/captcha/proof'
-import { authPolicy, guestCookie, guestSubject } from '@/libs/captcha/auth'
+import { authPolicy } from '@/libs/captcha/auth'
 import { issueChallenge, verifyChallenge } from '@/libs/captcha/challenges'
 import {
   signTicket,
@@ -24,21 +23,7 @@ export const authChallengeAction = publicActionClient
       throw new ActionError('UNAUTHORIZED', 'errors.unauthorized')
     if (action === 'signup_passkey' && session)
       return { required: false as const }
-    const jar = await cookies()
-    let subject = session
-      ? 'session:' + session.session.id
-      : guestSubject(jar.get(guestCookie)?.value)
-    if (!subject) {
-      const id = randomUUID()
-      jar.set(guestCookie, id, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: new URL(env.NEXT_PUBLIC_APP_URL).protocol === 'https:',
-        path: '/',
-        maxAge: 3600
-      })
-      subject = guestSubject(id)
-    }
+    const subject = await browserSubject(session?.session.id, true)
     return issueChallenge({ action, subject, target: '' })
   })
 
@@ -49,7 +34,7 @@ export const preparePasskeySignupAction = publicActionClient
     const action = 'signup_passkey'
     const version = await authPolicy(action)
     const jar = await cookies()
-    const subject = guestSubject(jar.get(guestCookie)?.value)
+    const subject = await browserSubject(undefined)
     const { captcha, ...signup } = parsedInput
     if (
       !version ||

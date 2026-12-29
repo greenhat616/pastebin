@@ -145,7 +145,12 @@ export const submitPasteNormalAction = publicActionClient
         }
       })
 
-    const newPaste = await withPublisher(writer?.session ?? null, create)
+    const newPaste = await withPublisher(
+      writer,
+      { kind: 'snippet' },
+      parsedInput.captcha,
+      create
+    )
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
@@ -173,48 +178,53 @@ export const createGistAction = authActionClient
         ? null
         : new Date(Date.now() + parsedInput.expiration * 1000)
 
-    const newPaste = await withPublisher(ctx.session, async (tx) => {
-      const created = await tx.paste.create({
-        data: {
-          title,
-          description,
-          excerpt,
-          syntax: content[0].syntax,
-          type: PasteType.Gist,
-          languageStats: languageStats(content, content[0].syntax),
-          currentVersion: 1,
-          content,
-          poster,
-          userId: ctx.user.id,
-          expiredAt
-        },
-        select: { id: true }
-      })
+    const newPaste = await withPublisher(
+      ctx,
+      { kind: 'gist' },
+      parsedInput.captcha,
+      async (tx) => {
+        const created = await tx.paste.create({
+          data: {
+            title,
+            description,
+            excerpt,
+            syntax: content[0].syntax,
+            type: PasteType.Gist,
+            languageStats: languageStats(content, content[0].syntax),
+            currentVersion: 1,
+            content,
+            poster,
+            userId: ctx.user.id,
+            expiredAt
+          },
+          select: { id: true }
+        })
 
-      const shortHash = generateShortHash({
-        pasteId: created.id,
-        version: 1,
-        title,
-        syntax: content[0].syntax,
-        content: JSON.stringify(content)
-      })
-
-      await tx.pasteRevision.create({
-        data: {
+        const shortHash = generateShortHash({
           pasteId: created.id,
           version: 1,
-          shortHash,
-          message: commitMessage,
           title,
-          description,
           syntax: content[0].syntax,
-          content,
-          authorId: ctx.user.id
-        }
-      })
+          content: JSON.stringify(content)
+        })
 
-      return created
-    })
+        await tx.pasteRevision.create({
+          data: {
+            pasteId: created.id,
+            version: 1,
+            shortHash,
+            message: commitMessage,
+            title,
+            description,
+            syntax: content[0].syntax,
+            content,
+            authorId: ctx.user.id
+          }
+        })
+
+        return created
+      }
+    )
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
@@ -264,91 +274,96 @@ export const commitPasteRevisionAction = authActionClient
       (existing.content ?? []) as Content[]
     )
     const excerpt = computeExcerpt(content[0].content)
-    const result = await withPublisher(ctx.session, async (tx) => {
-      const existingRevisions = await tx.pasteRevision.findMany({
-        where: { pasteId: existing.id },
-        orderBy: { version: 'desc' },
-        take: 1,
-        select: { version: true }
-      })
-
-      let baseVersion = existing.currentVersion ?? 1
-
-      // Ensure baseline v1 snapshot exists before committing v2 when editing a Normal paste
-      if (existingRevisions.length === 0) {
-        const prevFirstContent = ((existing.content as Content[]) ?? [])[0]
-        const prevText = prevFirstContent?.content ?? ''
-        const baseHash = generateShortHash({
-          pasteId: existing.id,
-          version: 1,
-          title: existing.title ?? '',
-          syntax: existing.syntax,
-          content: prevText
+    const result = await withPublisher(
+      ctx,
+      { kind: 'commit', pasteId: existing.id },
+      parsedInput.captcha,
+      async (tx) => {
+        const existingRevisions = await tx.pasteRevision.findMany({
+          where: { pasteId: existing.id },
+          orderBy: { version: 'desc' },
+          take: 1,
+          select: { version: true }
         })
+
+        let baseVersion = existing.currentVersion ?? 1
+
+        // Ensure baseline v1 snapshot exists before committing v2 when editing a Normal paste
+        if (existingRevisions.length === 0) {
+          const prevFirstContent = ((existing.content as Content[]) ?? [])[0]
+          const prevText = prevFirstContent?.content ?? ''
+          const baseHash = generateShortHash({
+            pasteId: existing.id,
+            version: 1,
+            title: existing.title ?? '',
+            syntax: existing.syntax,
+            content: prevText
+          })
+          await tx.pasteRevision.create({
+            data: {
+              pasteId: existing.id,
+              version: 1,
+              shortHash: baseHash,
+              message: 'Initial commit',
+              title: existing.title ?? '',
+              description: existing.description,
+              syntax: existing.syntax,
+              content: (existing.content ?? []) as Content[],
+              authorId: ctx.user.id
+            }
+          })
+          baseVersion = 1
+        } else {
+          baseVersion = Math.max(baseVersion, existingRevisions[0].version)
+        }
+
+        const nextVersion = baseVersion + 1
+        const shortHash = generateShortHash({
+          pasteId: existing.id,
+          version: nextVersion,
+          title,
+          syntax: content[0].syntax,
+          content: JSON.stringify(content)
+        })
+        const commitMessage =
+          parsedInput.commitMessage?.trim() || `Update to v${nextVersion}`
+
+        await tx.paste.update({
+          where: {
+            ...visiblePasteWhere(),
+            id: existing.id,
+            userId: ctx.user.id,
+            currentVersion: existing.currentVersion
+          },
+          data: {
+            title,
+            description,
+            excerpt,
+            syntax: content[0].syntax,
+            type: PasteType.Gist,
+            languageStats: languageStats(content, content[0].syntax),
+            currentVersion: nextVersion,
+            content
+          }
+        })
+
         await tx.pasteRevision.create({
           data: {
             pasteId: existing.id,
-            version: 1,
-            shortHash: baseHash,
-            message: 'Initial commit',
-            title: existing.title ?? '',
-            description: existing.description,
-            syntax: existing.syntax,
-            content: (existing.content ?? []) as Content[],
+            version: nextVersion,
+            shortHash,
+            message: commitMessage,
+            title,
+            description,
+            syntax: content[0].syntax,
+            content,
             authorId: ctx.user.id
           }
         })
-        baseVersion = 1
-      } else {
-        baseVersion = Math.max(baseVersion, existingRevisions[0].version)
+
+        return { id: existing.id, version: nextVersion, shortHash }
       }
-
-      const nextVersion = baseVersion + 1
-      const shortHash = generateShortHash({
-        pasteId: existing.id,
-        version: nextVersion,
-        title,
-        syntax: content[0].syntax,
-        content: JSON.stringify(content)
-      })
-      const commitMessage =
-        parsedInput.commitMessage?.trim() || `Update to v${nextVersion}`
-
-      await tx.paste.update({
-        where: {
-          ...visiblePasteWhere(),
-          id: existing.id,
-          userId: ctx.user.id,
-          currentVersion: existing.currentVersion
-        },
-        data: {
-          title,
-          description,
-          excerpt,
-          syntax: content[0].syntax,
-          type: PasteType.Gist,
-          languageStats: languageStats(content, content[0].syntax),
-          currentVersion: nextVersion,
-          content
-        }
-      })
-
-      await tx.pasteRevision.create({
-        data: {
-          pasteId: existing.id,
-          version: nextVersion,
-          shortHash,
-          message: commitMessage,
-          title,
-          description,
-          syntax: content[0].syntax,
-          content,
-          authorId: ctx.user.id
-        }
-      })
-
-      return { id: existing.id, version: nextVersion, shortHash }
-    })
+    )
 
     invalidatePasteCache(existing.id)
     revalidatePath('/dashboard')
@@ -403,58 +418,67 @@ export const revertPasteRevisionAction = authActionClient
     const targetText = targetFirst?.content ?? ''
     const excerpt = computeExcerpt(targetText)
     const nextContent = target.content as Content[]
-    const result = await withPublisher(ctx.session, async (tx) => {
-      const latest = await tx.pasteRevision.findFirst({
-        where: { pasteId: existing.id },
-        orderBy: { version: 'desc' },
-        select: { version: true }
-      })
-      const nextVersion =
-        Math.max(existing.currentVersion ?? 1, latest?.version ?? 1) + 1
-      const shortHash = generateShortHash({
+    const result = await withPublisher(
+      ctx,
+      {
+        kind: 'revert',
         pasteId: existing.id,
-        version: nextVersion,
-        title: target.title,
-        syntax: target.syntax,
-        content: JSON.stringify(nextContent)
-      })
-      const message = `Revert to v${target.version} (${target.shortHash})`
-
-      await tx.paste.update({
-        where: {
-          ...visiblePasteWhere(),
-          id: existing.id,
-          userId: ctx.user.id,
-          currentVersion: existing.currentVersion
-        },
-        data: {
-          title: target.title,
-          description: target.description,
-          excerpt,
-          syntax: target.syntax,
-          type: PasteType.Gist,
-          languageStats: languageStats(nextContent, target.syntax),
-          currentVersion: nextVersion,
-          content: nextContent
-        }
-      })
-
-      await tx.pasteRevision.create({
-        data: {
+        targetVersion: parsedInput.targetVersion
+      },
+      parsedInput.captcha,
+      async (tx) => {
+        const latest = await tx.pasteRevision.findFirst({
+          where: { pasteId: existing.id },
+          orderBy: { version: 'desc' },
+          select: { version: true }
+        })
+        const nextVersion =
+          Math.max(existing.currentVersion ?? 1, latest?.version ?? 1) + 1
+        const shortHash = generateShortHash({
           pasteId: existing.id,
           version: nextVersion,
-          shortHash,
-          message,
           title: target.title,
-          description: target.description,
           syntax: target.syntax,
-          content: nextContent,
-          authorId: ctx.user.id
-        }
-      })
+          content: JSON.stringify(nextContent)
+        })
+        const message = `Revert to v${target.version} (${target.shortHash})`
 
-      return { id: existing.id, version: nextVersion, shortHash }
-    })
+        await tx.paste.update({
+          where: {
+            ...visiblePasteWhere(),
+            id: existing.id,
+            userId: ctx.user.id,
+            currentVersion: existing.currentVersion
+          },
+          data: {
+            title: target.title,
+            description: target.description,
+            excerpt,
+            syntax: target.syntax,
+            type: PasteType.Gist,
+            languageStats: languageStats(nextContent, target.syntax),
+            currentVersion: nextVersion,
+            content: nextContent
+          }
+        })
+
+        await tx.pasteRevision.create({
+          data: {
+            pasteId: existing.id,
+            version: nextVersion,
+            shortHash,
+            message,
+            title: target.title,
+            description: target.description,
+            syntax: target.syntax,
+            content: nextContent,
+            authorId: ctx.user.id
+          }
+        })
+
+        return { id: existing.id, version: nextVersion, shortHash }
+      }
+    )
 
     invalidatePasteCache(existing.id)
     revalidatePath('/dashboard')
@@ -515,65 +539,70 @@ export const upgradePasteToGistAction = authActionClient
         filename: file.filename || defaultFilename(file.syntax, i + 1)
       })
     )
-    const result = await withPublisher(ctx.session, async (tx) => {
-      const existingRev = await tx.pasteRevision.findFirst({
-        where: { pasteId: existing.id },
-        orderBy: { version: 'desc' },
-        select: { version: true }
-      })
-
-      const version = Math.max(
-        existing.currentVersion ?? 1,
-        existingRev?.version ?? 1
-      )
-
-      await tx.paste.update({
-        where: {
-          ...visiblePasteWhere(),
-          id: existing.id,
-          userId: ctx.user.id,
-          currentVersion: existing.currentVersion
-        },
-        data: {
-          type: PasteType.Gist,
-          title,
-          description,
-          excerpt,
-          languageStats: languageStats(updatedContent, existing.syntax),
-          currentVersion: version,
-          content: updatedContent
-        }
-      })
-
-      if (!existingRev) {
-        const shortHash = generateShortHash({
-          pasteId: existing.id,
-          version: 1,
-          title,
-          syntax: existing.syntax,
-          content: rawText
+    const result = await withPublisher(
+      ctx,
+      { kind: 'upgrade', pasteId: existing.id },
+      parsedInput.captcha,
+      async (tx) => {
+        const existingRev = await tx.pasteRevision.findFirst({
+          where: { pasteId: existing.id },
+          orderBy: { version: 'desc' },
+          select: { version: true }
         })
-        await tx.pasteRevision.create({
+
+        const version = Math.max(
+          existing.currentVersion ?? 1,
+          existingRev?.version ?? 1
+        )
+
+        await tx.paste.update({
+          where: {
+            ...visiblePasteWhere(),
+            id: existing.id,
+            userId: ctx.user.id,
+            currentVersion: existing.currentVersion
+          },
           data: {
-            pasteId: existing.id,
-            version: 1,
-            shortHash,
-            message: 'Initial commit',
+            type: PasteType.Gist,
             title,
             description,
-            syntax: existing.syntax,
-            content: updatedContent,
-            authorId: ctx.user.id
+            excerpt,
+            languageStats: languageStats(updatedContent, existing.syntax),
+            currentVersion: version,
+            content: updatedContent
           }
         })
-      }
 
-      return {
-        id: existing.id,
-        type: PasteType.Gist,
-        currentVersion: version
+        if (!existingRev) {
+          const shortHash = generateShortHash({
+            pasteId: existing.id,
+            version: 1,
+            title,
+            syntax: existing.syntax,
+            content: rawText
+          })
+          await tx.pasteRevision.create({
+            data: {
+              pasteId: existing.id,
+              version: 1,
+              shortHash,
+              message: 'Initial commit',
+              title,
+              description,
+              syntax: existing.syntax,
+              content: updatedContent,
+              authorId: ctx.user.id
+            }
+          })
+        }
+
+        return {
+          id: existing.id,
+          type: PasteType.Gist,
+          currentVersion: version
+        }
       }
-    })
+    )
 
     invalidatePasteCache(existing.id)
     revalidatePath('/dashboard')

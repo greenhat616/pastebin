@@ -39,6 +39,7 @@ export default async function SnippetsPage({
     : null
   const clientMessages = pick(
     messages,
+    'errors',
     'components',
     'dashboard.waive',
     'dashboard.snippets'

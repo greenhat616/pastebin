@@ -54,7 +54,7 @@ const providers: Record<CommentProviderId, CommentProviderAdapter> = {
       return (
         <IntlClientProvider
           locale={props.locale}
-          messages={{ comments: messages.comments }}
+          messages={{ comments: messages.comments, errors: messages.errors }}
         >
           <Discussion
             key={props.pasteId}

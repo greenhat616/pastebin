@@ -1,3 +1,4 @@
+import { proofSchema } from '@/libs/captcha/proof'
 import { z } from 'zod'
 import { MAX_LINE_SPAN, MAX_COMMENT_LENGTH } from './shared'
 
@@ -10,6 +11,7 @@ export const commentId = z
 const pasteId = z.string().min(1).max(128)
 const version = z.int().positive()
 const body = {
+  captcha: proofSchema.optional(),
   pasteId,
   content: z
     .string()

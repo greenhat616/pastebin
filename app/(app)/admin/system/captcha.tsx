@@ -122,7 +122,30 @@ export function CaptchaPanel({
           {ready ? 'Turnstile' : t('captchaUnavailable')}
         </Text>
       </Flex>
-      <Text color="fg.muted">{t('captchaPreview')}</Text>
+      {editable && (
+        <Flex align="center" gap="3" wrap="wrap">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!ready || busy || !!test}
+            onClick={() =>
+              setPolicy({
+                ...policy,
+                actions: {
+                  ...policy.actions,
+                  signup_password: true,
+                  signup_passkey: true,
+                  reset_request: true,
+                  snippet_guest: true
+                }
+              })
+            }
+          >
+            {t('captchaPreset')}
+          </Button>
+          <Text color="fg.muted">{t('captchaPresetHint')}</Text>
+        </Flex>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-center">
           <thead>

@@ -38,6 +38,9 @@ const {
   mockSetLocaleAction: vi.fn(async (locale: string) => locale)
 }))
 
+vi.mock('@/actions/content-captcha', () => ({
+  contentChallengeAction: async () => ({ data: { required: false } })
+}))
 vi.mock('@/actions/locale', () => ({
   setLocaleAction: mockSetLocaleAction
 }))
