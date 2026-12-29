@@ -119,31 +119,107 @@ export const CreateNormalSnippetFormSchema = z.object({
   redirect: RedirectPreprocessSchema
 })
 
-export const CreateGistFormSchema = z.object({
-  poster: z
+export const MAX_GIST_FILES = 10
+export const MAX_GIST_LENGTH = 262144
+export const MAX_FILENAME_LENGTH = 120
+
+export const FilenameSchema = z
+  .string()
+  .min(1, 'components.code_form.validation.filename.required')
+  .max(MAX_FILENAME_LENGTH, 'components.code_form.validation.filename.invalid')
+  .refine(
+    (name) =>
+      name.trim() === name &&
+      !['.', '..'].includes(name) &&
+      !/[\\/]/.test(name) &&
+      !Array.from(name).some(
+        (ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127
+      ) &&
+      name.isWellFormed(),
+    'components.code_form.validation.filename.invalid'
+  )
+
+export const GistFileSchema = z.object({
+  id: z
     .string()
-    .trim()
-    .max(20, {
-      error: 'components.code_form.validation.poster.too_long'
-    })
+    .regex(/^[\w-]{1,32}$/)
     .optional(),
-  title: TitleFieldSchema.optional(),
-  description: DescriptionFieldSchema.optional(),
+  type: z.literal(PasteType.Gist).default(PasteType.Gist),
+  filename: FilenameSchema,
   syntax: SyntaxFieldSchema,
-  expiration: ExpirationPreprocessSchema.default(-1),
-  content: ContentFieldSchema,
-  commitMessage: CommitMessageFieldSchema.optional(),
-  redirect: RedirectPreprocessSchema
+  content: ContentFieldSchema
 })
 
-export const CommitPasteRevisionSchema = z.object({
-  pasteId: z.string().min(1),
-  title: TitleFieldSchema.optional(),
-  description: DescriptionFieldSchema.optional(),
-  syntax: SyntaxFieldSchema,
-  content: ContentFieldSchema,
-  commitMessage: CommitMessageFieldSchema.optional()
-})
+export const GistFilesSchema = z
+  .array(GistFileSchema)
+  .min(1)
+  .max(MAX_GIST_FILES, 'components.code_form.validation.files.limit')
+  .superRefine((files, ctx) => {
+    const names = new Set<string>()
+    const ids = new Set<string>()
+    let total = 0
+    files.forEach(({ id, filename, content }, i) => {
+      const key = filename.toLowerCase()
+      if (names.has(key))
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'filename'],
+          message: 'components.code_form.validation.filename.duplicate'
+        })
+      names.add(key)
+      if (id) {
+        if (ids.has(id))
+          ctx.addIssue({
+            code: 'custom',
+            path: [i, 'id'],
+            message: 'components.code_form.validation.files.duplicate_id'
+          })
+        ids.add(id)
+      }
+      total += content.length
+    })
+    if (total > MAX_GIST_LENGTH)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'components.code_form.validation.files.total'
+      })
+  })
+
+// Keep Phase 1 action inputs working, without allowing a malformed files array
+// to fall through to the single-file branch.
+const GistBodySchema = z.object({ files: GistFilesSchema }).or(
+  z.object({
+    files: z.undefined().optional(),
+    syntax: SyntaxFieldSchema,
+    content: ContentFieldSchema
+  })
+)
+export type GistBody = z.output<typeof GistBodySchema>
+export const CreateGistFormSchema = z
+  .object({
+    poster: z
+      .string()
+      .trim()
+      .max(20, {
+        error: 'components.code_form.validation.poster.too_long'
+      })
+      .optional(),
+    title: TitleFieldSchema.optional(),
+    description: DescriptionFieldSchema.optional(),
+    expiration: ExpirationPreprocessSchema.default(-1),
+    commitMessage: CommitMessageFieldSchema.optional(),
+    redirect: RedirectPreprocessSchema
+  })
+  .and(GistBodySchema)
+
+export const CommitPasteRevisionSchema = z
+  .object({
+    pasteId: z.string().min(1),
+    title: TitleFieldSchema.optional(),
+    description: DescriptionFieldSchema.optional(),
+    commitMessage: CommitMessageFieldSchema.optional()
+  })
+  .and(GistBodySchema)
 
 export const RevertPasteRevisionSchema = z.object({
   pasteId: z.string().min(1),
@@ -175,12 +251,13 @@ export const RenderPastePreviewSchema = z.object({
 })
 
 export const ContentSchema = z.object({
+  id: z.string().optional(),
   type: z.enum(PasteType).default(PasteType.Normal),
   syntax: SyntaxFieldSchema,
-  filename: z.string().min(1, {
-    error: 'components.code_form.validation.filename.required'
-  }),
+  filename: FilenameSchema.or(z.literal('')),
   content: ContentFieldSchema
 })
 
 export type Content = z.infer<typeof ContentSchema>
+
+export type CommitPasteRevisionInput = z.input<typeof CommitPasteRevisionSchema>

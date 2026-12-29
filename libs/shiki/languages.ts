@@ -1086,3 +1086,47 @@ export const attrsToLines = (attrs: string): Array<number> => {
   })
   return Array.from(lines)
 }
+
+const extensions = new Map(
+  Object.entries({
+    js: 'javascript',
+    mjs: 'javascript',
+    cjs: 'javascript',
+    ts: 'typescript',
+    mts: 'typescript',
+    cts: 'typescript',
+    yml: 'yaml',
+    md: 'markdown',
+    py: 'python',
+    rs: 'rust',
+    rb: 'ruby',
+    sh: 'shellscript',
+    bash: 'shellscript',
+    zsh: 'shellscript',
+    ps1: 'powershell',
+    cs: 'csharp',
+    h: 'c',
+    hpp: 'cpp',
+    cc: 'cpp',
+    kt: 'kotlin',
+    env: 'dotenv',
+    conf: 'ini',
+    dockerfile: 'docker',
+    makefile: 'make'
+  })
+)
+
+export function detectSyntax(filename: string) {
+  const name = filename.trim().toLowerCase()
+  if (name === 'nginx.conf') return 'nginx'
+  const ext = name.split('.').pop() ?? ''
+  const syntax = extensions.get(ext) ?? ext
+  return isSupportedShikiLanguage(syntax) ? syntax : 'text'
+}
+
+export function defaultFilename(syntax: string, index = 1) {
+  const ext =
+    [...extensions].find(([, lang]) => lang === syntax)?.[0] ??
+    (syntax === 'text' ? 'txt' : syntax)
+  return `file${index}.${ext}`
+}

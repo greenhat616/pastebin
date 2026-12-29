@@ -216,12 +216,14 @@ describe('Site-wide Motion UX system', () => {
 
     it('renders ShikiHeader cleanly without legacy 0.02s/borderRadius hacks and triggers callbacks', () => {
       const onCopy = vi.fn()
-      const onShare = vi.fn()
+
       const { container } = renderWithProviders(
         <ShikiHeader
           lang="typescript"
           onCopyClick={onCopy}
-          onShareClick={onShare}
+          lines={1}
+          active
+          copied={false}
         />
       )
 

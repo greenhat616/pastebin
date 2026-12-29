@@ -2,7 +2,7 @@
 
 import { PasteType } from '@/enums/paste'
 import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
-import { invalidatePasteCache } from '@/libs/dal/paste'
+import { invalidatePasteCache, searchExtraFilenames } from '@/libs/dal/paste'
 import {
   computeExcerpt,
   normalizeDescription,
@@ -14,10 +14,14 @@ import {
   authActionClient,
   publicActionClient
 } from '@/libs/safe-action'
+import { defaultFilename } from '@/libs/shiki/languages'
 import { codeToHTML } from '@/libs/shiki'
 import {
   CommitPasteRevisionSchema,
   Content,
+  type GistBody,
+  GistFilesSchema,
+  MAX_FILENAME_LENGTH,
   CreateGistFormSchema,
   CreateNormalSnippetFormSchema,
   RenderPastePreviewSchema,
@@ -28,6 +32,39 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
 import { z } from 'zod'
+
+function gistFiles(input: GistBody, previous: Content[] = []): Content[] {
+  // Older clients can only update the primary file. Validate the merged
+  // snapshot too, so this route cannot exceed the aggregate limit.
+  const files = input.files ?? [
+    {
+      id: previous[0]?.id,
+      filename: previous[0]?.filename || defaultFilename(input.syntax),
+      syntax: input.syntax,
+      content: input.content
+    },
+    ...previous.slice(1)
+  ]
+  const reserved = new Set(files.map((file) => file.id))
+  const snapshot = files.map((file) => {
+    const match = previous.find((old) => old.filename === file.filename)?.id
+    return {
+      ...file,
+      id:
+        file.id ??
+        (match && !reserved.has(match)
+          ? match
+          : crypto.randomBytes(12).toString('hex'))
+    }
+  })
+  const result = GistFilesSchema.safeParse(snapshot)
+  if (!result.success)
+    throw new ActionError(
+      'VALIDATION_FAILED',
+      'components.code_form.feedback.validation_failed'
+    )
+  return result.data
+}
 
 function generateShortHash(seed: {
   pasteId?: string
@@ -128,19 +165,11 @@ export const createGistAction = authActionClient
   .action(async ({ parsedInput, ctx }) => {
     const title = normalizeTitle(parsedInput.title)
     const description = normalizeDescription(parsedInput.description)
-    const excerpt = computeExcerpt(parsedInput.content)
+    const content = gistFiles(parsedInput)
+    const excerpt = computeExcerpt(content[0].content)
     const poster =
       parsedInput.poster?.trim() || ctx.user.name?.trim() || 'Anonymous'
     const commitMessage = parsedInput.commitMessage?.trim() || 'Initial commit'
-
-    const content: Content[] = [
-      {
-        type: PasteType.Gist,
-        syntax: parsedInput.syntax,
-        filename: '',
-        content: parsedInput.content
-      }
-    ]
 
     const expiredAt =
       parsedInput.expiration === -1
@@ -153,7 +182,7 @@ export const createGistAction = authActionClient
           title,
           description,
           excerpt,
-          syntax: parsedInput.syntax,
+          syntax: content[0].syntax,
           type: PasteType.Gist,
           currentVersion: 1,
           content,
@@ -168,8 +197,8 @@ export const createGistAction = authActionClient
         pasteId: created.id,
         version: 1,
         title,
-        syntax: parsedInput.syntax,
-        content: parsedInput.content
+        syntax: content[0].syntax,
+        content: JSON.stringify(content)
       })
 
       await tx.pasteRevision.create({
@@ -180,7 +209,7 @@ export const createGistAction = authActionClient
           message: commitMessage,
           title,
           description,
-          syntax: parsedInput.syntax,
+          syntax: content[0].syntax,
           content,
           authorId: ctx.user.id
         }
@@ -232,16 +261,11 @@ export const commitPasteRevisionAction = authActionClient
 
     const title = normalizeTitle(parsedInput.title)
     const description = normalizeDescription(parsedInput.description)
-    const excerpt = computeExcerpt(parsedInput.content)
-    const nextContent: Content[] = [
-      {
-        type: PasteType.Gist,
-        syntax: parsedInput.syntax,
-        filename: '',
-        content: parsedInput.content
-      }
-    ]
-
+    const content = gistFiles(
+      parsedInput,
+      (existing.content ?? []) as Content[]
+    )
+    const excerpt = computeExcerpt(content[0].content)
     const result = await client.$transaction(async (tx) => {
       const existingRevisions = await tx.pasteRevision.findMany({
         where: { pasteId: existing.id },
@@ -286,8 +310,8 @@ export const commitPasteRevisionAction = authActionClient
         pasteId: existing.id,
         version: nextVersion,
         title,
-        syntax: parsedInput.syntax,
-        content: parsedInput.content
+        syntax: content[0].syntax,
+        content: JSON.stringify(content)
       })
       const commitMessage =
         parsedInput.commitMessage?.trim() || `Update to v${nextVersion}`
@@ -298,10 +322,10 @@ export const commitPasteRevisionAction = authActionClient
           title,
           description,
           excerpt,
-          syntax: parsedInput.syntax,
+          syntax: content[0].syntax,
           type: PasteType.Gist,
           currentVersion: nextVersion,
-          content: nextContent
+          content
         }
       })
 
@@ -313,8 +337,8 @@ export const commitPasteRevisionAction = authActionClient
           message: commitMessage,
           title,
           description,
-          syntax: parsedInput.syntax,
-          content: nextContent,
+          syntax: content[0].syntax,
+          content,
           authorId: ctx.user.id
         }
       })
@@ -373,15 +397,7 @@ export const revertPasteRevisionAction = authActionClient
     const targetFirst = ((target.content as Content[]) ?? [])[0]
     const targetText = targetFirst?.content ?? ''
     const excerpt = computeExcerpt(targetText)
-    const nextContent: Content[] = [
-      {
-        type: PasteType.Gist,
-        syntax: target.syntax,
-        filename: targetFirst?.filename ?? '',
-        content: targetText
-      }
-    ]
-
+    const nextContent = target.content as Content[]
     const result = await client.$transaction(async (tx) => {
       const latest = await tx.pasteRevision.findFirst({
         where: { pasteId: existing.id },
@@ -395,7 +411,7 @@ export const revertPasteRevisionAction = authActionClient
         version: nextVersion,
         title: target.title,
         syntax: target.syntax,
-        content: targetText
+        content: JSON.stringify(nextContent)
       })
       const message = `Revert to v${target.version} (${target.shortHash})`
 
@@ -479,15 +495,14 @@ export const upgradePasteToGistAction = authActionClient
     const firstContent = ((existing.content as Content[]) ?? [])[0]
     const rawText = firstContent?.content ?? ''
     const excerpt = computeExcerpt(rawText)
-    const updatedContent: Content[] = [
-      {
+    const updatedContent = ((existing.content ?? []) as Content[]).map(
+      (file, i) => ({
+        ...file,
         type: PasteType.Gist,
-        syntax: firstContent?.syntax ?? existing.syntax,
-        filename: firstContent?.filename ?? '',
-        content: rawText
-      }
-    ]
-
+        id: file.id ?? crypto.randomBytes(12).toString('hex'),
+        filename: file.filename || defaultFilename(file.syntax, i + 1)
+      })
+    )
     const result = await client.$transaction(async (tx) => {
       const existingRev = await tx.pasteRevision.findFirst({
         where: { pasteId: existing.id },
@@ -572,3 +587,13 @@ export const deletePasteAction = authActionClient
     revalidatePath('/dashboard/snippets')
     return { id: parsedInput.id }
   })
+
+export const searchExtraFilenamesAction = authActionClient
+  .metadata({ actionName: 'searchExtraFilenames' })
+  .inputSchema(
+    z.object({ query: z.string().trim().min(1).max(MAX_FILENAME_LENGTH) })
+  )
+  .outputSchema(z.array(z.string()))
+  .action(async ({ parsedInput, ctx }) =>
+    searchExtraFilenames(ctx.user.id, parsedInput.query)
+  )

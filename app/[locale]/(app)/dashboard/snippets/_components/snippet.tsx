@@ -20,6 +20,8 @@ export type SnippetItem = Pick<
   UserVisibleSnippetDTO,
   'id' | 'title' | 'description' | 'syntax' | 'type' | 'createdAt' | 'expiredAt'
 > & {
+  fileCount?: number
+  filenames?: string[]
   excerpt?: string | null
   currentVersion?: number
 }
@@ -44,6 +46,8 @@ export default function Snippet({
   const router = useRouter()
 
   const isGist = (snippet.type as PasteType) === PasteType.Gist
+  const fileCount = snippet.fileCount ?? 1
+  const names = snippet.filenames ?? []
   const currentVersion = snippet.currentVersion ?? 1
   const shortId = snippet.id.slice(0, 8)
   const hasTitle = Boolean(snippet.title?.trim())
@@ -141,7 +145,9 @@ export default function Snippet({
                   <Tag size="sm">{t('quick_badge')}</Tag>
                 )}
                 <Tag size="sm" fontFamily="mono">
-                  {getDisplayNameByLanguageID(snippet.syntax || 'text')}
+                  {fileCount > 1
+                    ? t('file_count', { count: fileCount })
+                    : getDisplayNameByLanguageID(snippet.syntax || 'text')}
                 </Tag>
               </Flex>
             </Flex>
@@ -158,22 +164,48 @@ export default function Snippet({
               </Text>
             ) : null}
 
-            {snippet.excerpt && (
-              <Box
-                px="3"
-                py="2"
-                rounded="lg"
-                bg="bg.canvas"
-                borderWidth="1px"
-                borderColor="border"
-                fontFamily="mono"
-                fontSize="xs"
-                color="fg.muted"
-                truncate
-                data-testid={`snippet-excerpt-${snippet.id}`}
-              >
-                {snippet.excerpt}
-              </Box>
+            {fileCount > 1 ? (
+              <Flex gap="1.5" align="center" h="9" overflow="hidden">
+                {names.map((name) => (
+                  <Text
+                    key={name}
+                    title={name}
+                    fontFamily="mono"
+                    truncate
+                    px="2"
+                    py="1"
+                    fontSize="xs"
+                    bg="bg.subtle"
+                    borderWidth="1px"
+                    rounded="full"
+                  >
+                    {name}
+                  </Text>
+                ))}
+                {fileCount > names.length && (
+                  <Text fontSize="xs" color="fg.muted" flexShrink="0">
+                    +{fileCount - names.length}
+                  </Text>
+                )}
+              </Flex>
+            ) : (
+              snippet.excerpt && (
+                <Box
+                  px="3"
+                  py="2"
+                  rounded="lg"
+                  bg="bg.canvas"
+                  borderWidth="1px"
+                  borderColor="border"
+                  fontFamily="mono"
+                  fontSize="xs"
+                  color="fg.muted"
+                  truncate
+                  data-testid={`snippet-excerpt-${snippet.id}`}
+                >
+                  {snippet.excerpt}
+                </Box>
+              )
             )}
           </Card.Body>
         </Link>

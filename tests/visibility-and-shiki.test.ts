@@ -20,6 +20,7 @@ const {
   mockToasterCreate
 } = vi.hoisted(() => ({
   mockPrisma: {
+    $queryRaw: vi.fn(),
     paste: {
       findFirst: vi.fn(),
       findMany: vi.fn()
@@ -47,7 +48,10 @@ vi.mock('@/env.mjs', () => ({
     AUTH_GOOGLE_SECRET: 'google-secret'
   }
 }))
-vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
+vi.mock('@/libs/prisma/client', () => ({
+  default: mockPrisma,
+  pasteTable: () => 'pastes'
+}))
 vi.mock('@/libs/auth', () => ({ getServerSession: mockAuth }))
 vi.mock('@/libs/shiki', () => ({
   codeToHTMLWithTransformers: mockCodeToHTMLWithTransformers
@@ -211,6 +215,34 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       ).toBe(false)
     })
 
+    it('selects the exact filename, encodes inline UTF-8 and keeps unqualified Raw links', async () => {
+      const name = "代码 #1'().ts"
+      mockPrisma.paste.findFirst.mockResolvedValue({
+        type: PasteType.Gist,
+        content: [
+          { filename: 'main.ts', content: 'one' },
+          { filename: name, content: 'two' }
+        ]
+      })
+      const request = (query: string) =>
+        getRawPaste(new NextRequest('http://localhost/v/a/raw' + query), {
+          params: Promise.resolve({ cuid: 'a' })
+        })
+      expect(await (await request('')).text()).toBe('one')
+      for (const q of [
+        '?filename=',
+        '?filename=Main.ts',
+        '?filename=%20main.ts',
+        '?filename=missing'
+      ])
+        expect((await request(q)).status).toBe(404)
+      const res = await request('?filename=' + encodeURIComponent(name))
+      expect(await res.text()).toBe('two')
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(res.headers.get('content-disposition')).toBe(
+        "inline; filename*=UTF-8''%E4%BB%A3%E7%A0%81%20%231%27%28%29.ts"
+      )
+    })
     it('synchronizes 200 vs 404 across /v/[cuid] and /v/[cuid]/raw at before/equal/after expiry', async () => {
       const records: Record<string, MockPasteRecord> = {
         active: {
@@ -325,7 +357,7 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
         session: { id: 'sess-1', createdAt: FIXED_NOW },
         user: { id: 'user-1', name: 'Alice' }
       })
-      mockPrisma.paste.findMany.mockResolvedValue([
+      mockPrisma.$queryRaw.mockResolvedValue([
         {
           id: 'p1',
           title: 'Active snippet',
@@ -338,14 +370,15 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       ])
 
       await SnippetsPage()
-      expect(mockPrisma.paste.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            userId: 'user-1',
-            ...visiblePasteWhere(FIXED_NOW)
-          }
-        })
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledWith(
+        expect.any(Array),
+        'pastes',
+        'user-1',
+        FIXED_NOW
       )
+      const sql = mockPrisma.$queryRaw.mock.calls[0][0].join('?')
+      expect(sql).toContain('user_id = ? AND deleted_at IS NULL')
+      expect(sql).toContain('(expired_at IS NULL OR expired_at > ?)')
     })
   })
 

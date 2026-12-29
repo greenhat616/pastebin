@@ -56,7 +56,7 @@
         "quick": "极简剪贴",
         "gist": "Gist 版本"
       },
-      "search_placeholder": "搜索标题、描述、ID 或代码摘要...",
+      "search_placeholder": "搜索标题、简介、摘录或文件名",
       "no_matches": "没有符合条件的片段。",
       "untitled": "未命名 #{id}",
       "no_description": "暂无描述",
@@ -78,7 +78,8 @@
         "upgraded_desc": "已生成初始基线版本 v1。",
         "deleted_title": "片段已删除",
         "failed_title": "操作失败"
-      }
+      },
+      "file_count": "{count} 文件"
     },
     "notifications": {
       "heading": "通知",
@@ -295,7 +296,9 @@
           "invalid": "不支持的失效时间"
         },
         "filename": {
-          "required": "文件名是必填项"
+          "required": "文件名是必填项",
+          "invalid": "文件名限 120 字符，不能使用路径、控制字符或首尾空格",
+          "duplicate": "文件名重复（不区分大小写）"
         },
         "content": {
           "required": "内容是必填项",
@@ -309,6 +312,11 @@
         },
         "commit_message": {
           "too_long": "提交说明太长（最多 200 个字符）"
+        },
+        "files": {
+          "limit": "最多添加 10 个文件",
+          "total": "文件内容合计不能超过 262,144 个字符",
+          "duplicate_id": "文件 ID 重复"
         }
       },
       "mode": {
@@ -385,6 +393,18 @@
           "copy": "复制",
           "copied": "已复制"
         }
+      },
+      "files": {
+        "add": "添加文件",
+        "jump": "快速跳转",
+        "syntax": "文件 {index} 的语言",
+        "content": "文件 {index} 的内容",
+        "remove": "删除 {name}",
+        "auto": "自动",
+        "name": "文件名 {index}",
+        "budget": "{count} / {max} 文件 · {total, number} / {limit, number} 字符",
+        "preserved": "仅提交主文件，另 {count} 个文件保留在草稿中。",
+        "temporary": "极简模式只发布主文件。要保留全部文件，请切回 Gist 提交。"
       }
     }
   },
@@ -405,7 +425,8 @@
       "share": "复制分享链接",
       "copy": "复制",
       "copied": "已复制",
-      "upgrade_to_gist": "升级为 Gist"
+      "upgrade_to_gist": "升级为 Gist",
+      "copy_all": "复制全部"
     },
     "tabs": {
       "code": "代码",
@@ -424,7 +445,14 @@
       "rolling_back": "回滚中...",
       "empty_title": "暂无版本历史",
       "empty_desc": "将该片段升级为 Gist 即可开始记录版本历史与 Unified Diff。",
-      "no_diff": "此版本无行级变更。"
+      "no_diff": "此版本无行级变更。",
+      "all": "全部变更 ({count})",
+      "added": "新增",
+      "modified": "修改",
+      "renamed": "重命名",
+      "deleted": "删除",
+      "rename_only": "文件已重命名，内容未变。",
+      "more": "继续显示 {count} 行"
     },
     "edit": {
       "title_label": "标题",
@@ -437,7 +465,8 @@
       "commit_message_placeholder": "描述本次变更，例如：fix: 补充空内容边界保护",
       "submit": "提交新版本 (v{version})",
       "submitting": "提交中...",
-      "unchanged": "未修改"
+      "unchanged": "未修改",
+      "changed": "{count} 个文件变更"
     },
     "feedback": {
       "copy": {
@@ -481,7 +510,9 @@
       "upgrade_fail": {
         "title": "升级失败"
       }
-    }
+    },
+    "lines": "{count} 行",
+    "file_count": "{count} 文件"
   },
   "auth": {
     "type": {

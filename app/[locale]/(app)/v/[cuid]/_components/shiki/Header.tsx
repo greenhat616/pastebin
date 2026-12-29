@@ -2,79 +2,109 @@
 
 import { MOTION_MICRO } from '@/libs/motion'
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
-import { Box } from '@chakra-ui/react'
-import { AnimatePresence, m } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
-import {
-  HiOutlineCheck,
-  HiOutlineClipboardDocument,
-  HiOutlineShare
-} from 'react-icons/hi2'
+import { Box, Button, Flex, Text, useMediaQuery } from '@chakra-ui/react'
+import { m } from 'motion/react'
+import { useTranslations } from 'next-intl'
+import { HiOutlineClipboardDocument, HiOutlineCheck } from 'react-icons/hi2'
 import styles from '../CodePreview.module.css'
 
 type Props = {
   lang: string
-  onCopyClick?: (e: MouseEvent | PointerEvent | TouchEvent) => void
-  onShareClick?: (e: MouseEvent | PointerEvent | TouchEvent) => void
+  filename?: string
+  rawHref?: string
+  lines: number
+  copied: boolean
+  active: boolean
+  onCopyClick: () => void
 }
 
-export default function ShikiHeader(props: Props) {
-  const [copied, setCopied] = useState(false)
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-    }
-  }, [])
-
+export default function ShikiHeader({
+  lang,
+  filename,
+  rawHref,
+  lines,
+  active,
+  copied,
+  onCopyClick
+}: Props) {
+  const t = useTranslations('code-preview')
+  const [hover] = useMediaQuery(['(hover: hover) and (pointer: fine)'], {
+    fallback: [false]
+  })
+  const show = !hover || active || copied
   return (
-    <Box as="div" className={styles.header}>
-      <Box as="span" className={styles['language-name']}>
-        {getDisplayNameByLanguageID(props.lang)}
-      </Box>
-      <Box as="div" className={styles['actions-group']}>
-        <m.div
-          className={styles['share-button']}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+    <Flex
+      align="center"
+      gap="2"
+      minH="40px"
+      px="3"
+      py="1.5"
+      borderBottomWidth="1px"
+      bg="bg.subtle"
+      color="fg.muted"
+      fontSize="xs"
+    >
+      <Text
+        fontWeight="medium"
+        fontFamily="mono"
+        fontSize="13px"
+        me="auto"
+        truncate
+        title={filename}
+      >
+        {filename || getDisplayNameByLanguageID(lang)}
+      </Text>
+      <Box
+        display="grid"
+        alignItems="center"
+        justifyItems="center"
+        flexShrink="0"
+      >
+        <m.span
+          style={{ gridArea: '1 / 1', pointerEvents: 'none' }}
+          initial={false}
+          animate={{ opacity: show ? 0 : 1 }}
           transition={MOTION_MICRO}
-          onClick={(e) => {
-            if (props.onShareClick) props.onShareClick(e.nativeEvent)
-          }}
         >
-          <HiOutlineShare className="h-7 w-7" />
-        </m.div>
+          {t('lines', { count: lines })}
+        </m.span>
         <m.div
-          className={styles['copy-button']}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+          style={{ gridArea: '1 / 1', pointerEvents: show ? 'auto' : 'none' }}
+          initial={false}
+          animate={{ opacity: show ? 1 : 0, y: show ? 0 : 2 }}
           transition={MOTION_MICRO}
-          onClick={(e) => {
-            setCopied(true)
-            if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
-            copyTimerRef.current = setTimeout(() => setCopied(false), 1800)
-            if (props.onCopyClick) props.onCopyClick(e.nativeEvent)
-          }}
         >
-          <AnimatePresence mode="wait" initial={false}>
-            <m.span
-              key={copied ? 'copied' : 'copy'}
-              className="inline-flex items-center justify-center"
-              initial={{ opacity: 0, scale: 0.75 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.75 }}
-              transition={MOTION_MICRO}
-            >
-              {copied ? (
-                <HiOutlineCheck className="h-7 w-7" />
-              ) : (
-                <HiOutlineClipboardDocument className="h-7 w-7" />
-              )}
-            </m.span>
-          </AnimatePresence>
+          <Button
+            type="button"
+            className={styles['copy-button']}
+            size="xs"
+            h="6"
+            px="2"
+            variant="outline"
+            colorPalette="teal"
+            bg="bg.panel"
+            onClick={onCopyClick}
+          >
+            {copied ? <HiOutlineCheck /> : <HiOutlineClipboardDocument />}
+            {t(copied ? 'actions.copied' : 'actions.copy')}
+          </Button>
         </m.div>
       </Box>
-    </Box>
+      {rawHref && (
+        <Button
+          asChild
+          variant="ghost"
+          size="xs"
+          fontFamily="mono"
+          h="6"
+          px="2"
+          color="fg.muted"
+        >
+          <a href={rawHref} target="_blank" rel="noopener noreferrer">
+            {t('actions.raw')}
+          </a>
+        </Button>
+      )}
+    </Flex>
   )
 }

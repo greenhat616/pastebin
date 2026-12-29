@@ -10,6 +10,7 @@ import {
   DRAFT_DEBOUNCE_MS,
   formatDraftTime,
   hasMeaningfulDraft,
+  primaryFile,
   readDraft,
   writeDraft,
   type WorkbenchMode
@@ -19,6 +20,7 @@ import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
 import { getFieldError } from '@/libs/validation/messages'
 import {
   CreateGistFormSchema,
+  GistFilesSchema,
   CreateNormalSnippetClientFormSchema,
   MAX_COMMIT_MESSAGE_LENGTH,
   MAX_CONTENT_LENGTH,
@@ -61,6 +63,7 @@ import {
   HiOutlinePencil,
   HiOutlinePlus
 } from 'react-icons/hi2'
+import { GistFilesEditor } from './gist-files'
 import styles from './form.module.css'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
@@ -164,6 +167,7 @@ export function CreateNormalSnippet(props: Props) {
   const modeFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   )
+  const restoredValues = useRef<unknown>(null)
   const draftHydratedRef = useRef(false)
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const userTouchedExpirationRef = useRef(false)
@@ -260,19 +264,37 @@ export function CreateNormalSnippet(props: Props) {
     [t]
   )
 
+  function onQuickSaved() {
+    if (enableDraftPersistence && form.state.values.files.length > 1) {
+      const { poster, title, description, files, expiration, commitMessage } =
+        form.state.values
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
+      writeDraft({
+        poster,
+        title,
+        description,
+        files,
+        expiration,
+        commitMessage,
+        mode: 'gist'
+      })
+      return
+    }
+    clearPersistedDraft()
+  }
   const {
     executeAsync: executeNormalAsync,
     isPending: isNormalPending,
     result: normalResult
   } = useAction(submitPasteNormalAction, {
     onSuccess({ data }) {
-      clearPersistedDraft()
+      onQuickSaved()
       if (props.onSuccess && data?.id) {
         props.onSuccess(data.id)
       }
     },
     onNavigation() {
-      clearPersistedDraft()
+      onQuickSaved()
     },
     onError: handleActionError
   })
@@ -302,9 +324,8 @@ export function CreateNormalSnippet(props: Props) {
       poster: props.defaultNickname || '',
       title: '',
       description: '',
-      syntax: 'text',
+      files: [primaryFile()],
       expiration: resolvedInitialMode === 'gist' ? -1 : 60 * 30,
-      content: '',
       commitMessage: '',
       redirect: !props.onSuccess
     },
@@ -313,14 +334,20 @@ export function CreateNormalSnippet(props: Props) {
         const schema = isGistMode
           ? CreateGistFormSchema
           : CreateNormalSnippetClientFormSchema
-        const parsed = schema.safeParse(value)
+        const parsed = schema.safeParse(
+          isGistMode ? value : { ...value, ...value.files[0] }
+        )
         if (parsed.success) return undefined
 
         const fieldErrors: Record<string, string> = {}
         for (const issue of parsed.error.issues) {
           const fieldName = String(issue.path[0] ?? '')
           if (fieldName && !fieldErrors[fieldName]) {
-            fieldErrors[fieldName] = issue.message
+            fieldErrors[
+              fieldName === 'content' || fieldName === 'syntax'
+                ? 'files[0].' + fieldName
+                : fieldName
+            ] = issue.message
           }
         }
         return { fields: fieldErrors }
@@ -332,9 +359,8 @@ export function CreateNormalSnippet(props: Props) {
           poster: value.poster.trim() || undefined,
           title: value.title.trim() || undefined,
           description: value.description.trim() || undefined,
-          syntax: value.syntax,
+          files: value.files,
           expiration: value.expiration,
-          content: value.content,
           commitMessage: value.commitMessage.trim() || undefined,
           redirect: !props.onSuccess
         })
@@ -345,9 +371,9 @@ export function CreateNormalSnippet(props: Props) {
       const trimmedDescription = value.description.trim()
       await executeNormalAsync({
         poster: value.poster,
-        syntax: value.syntax,
+        syntax: value.files[0].syntax,
         expiration: value.expiration,
-        content: value.content,
+        content: value.files[0].content,
         redirect: !props.onSuccess,
         ...(trimmedTitle ? { title: trimmedTitle } : {}),
         ...(trimmedDescription ? { description: trimmedDescription } : {})
@@ -364,9 +390,9 @@ export function CreateNormalSnippet(props: Props) {
   const previewSeqRef = useRef(0)
 
   const formValues = useStore(form.store, (state) => state.values)
-  const currentContent = formValues.content
+  const currentContent = formValues.files[0].content
   const deferredContent = useDeferredValue(currentContent)
-  const currentSyntax = formValues.syntax || 'text'
+  const currentSyntax = formValues.files[0].syntax || 'text'
 
   const currentSyntaxLabel = useMemo(() => {
     const matched = syntaxOptions.find((o) => o.value === currentSyntax)
@@ -396,11 +422,10 @@ export function CreateNormalSnippet(props: Props) {
         if (stored.title) form.setFieldValue('title', stored.title)
         if (stored.description)
           form.setFieldValue('description', stored.description)
-        if (stored.syntax) form.setFieldValue('syntax', stored.syntax)
+        form.setFieldValue('files', stored.files)
         form.setFieldValue('expiration', stored.expiration)
         if (stored.commitMessage)
           form.setFieldValue('commitMessage', stored.commitMessage)
-        if (stored.content) form.setFieldValue('content', stored.content)
 
         if (stored.title || stored.description) {
           setInlineMetaOpen(true)
@@ -412,6 +437,7 @@ export function CreateNormalSnippet(props: Props) {
         ) {
           setMode('gist')
         }
+        restoredValues.current = form.state.values
         setDraftStatus({ kind: 'restored', savedAt: stored.savedAt })
       }
       draftHydratedRef.current = true
@@ -428,6 +454,10 @@ export function CreateNormalSnippet(props: Props) {
       draftTimerRef.current = null
     }
 
+    if (restoredValues.current === formValues) {
+      restoredValues.current = null
+      return
+    }
     if (!hasMeaningfulDraft(formValues)) {
       return
     }
@@ -438,10 +468,9 @@ export function CreateNormalSnippet(props: Props) {
         poster: formValues.poster,
         title: formValues.title,
         description: formValues.description,
-        syntax: formValues.syntax,
+        files: formValues.files,
         expiration: formValues.expiration,
-        commitMessage: formValues.commitMessage,
-        content: formValues.content
+        commitMessage: formValues.commitMessage
       })
       if (saved) {
         setDraftStatus({ kind: 'saved', savedAt: saved.savedAt })
@@ -466,6 +495,7 @@ export function CreateNormalSnippet(props: Props) {
 
   useEffect(() => {
     if (!isPreview) return
+    if (isGistMode) return
     if (!deferredContent.trim()) return
     const seq = ++previewSeqRef.current
     const currentKey = `${currentSyntax}:${deferredContent}`
@@ -494,11 +524,12 @@ export function CreateNormalSnippet(props: Props) {
           }. You can see the error in the console.`
         })
       })
-  }, [isPreview, deferredContent, currentSyntax])
+  }, [isPreview, isGistMode, deferredContent, currentSyntax])
 
   const handleModeChange = useCallback(
     (nextMode: WorkbenchMode) => {
       if (!isAuthenticated || nextMode === mode) return
+      setPreview(false)
       setMode(nextMode)
 
       if (!userTouchedExpirationRef.current) {
@@ -516,10 +547,10 @@ export function CreateNormalSnippet(props: Props) {
         setInlineMetaOpen(true)
       }
 
-      if (formValues.content.length > 0) {
+      if (currentContent.length > 0) {
         setModeFeedback(
           t('components.code_form.mode.preserved', {
-            count: formValues.content.length
+            count: currentContent.length
           })
         )
         if (modeFeedbackTimerRef.current) {
@@ -533,7 +564,7 @@ export function CreateNormalSnippet(props: Props) {
     },
     [
       form,
-      formValues.content.length,
+      currentContent.length,
       formValues.description,
       formValues.expiration,
       formValues.title,
@@ -548,7 +579,7 @@ export function CreateNormalSnippet(props: Props) {
     form.setFieldValue('title', '')
     form.setFieldValue('description', '')
     form.setFieldValue('commitMessage', '')
-    form.setFieldValue('content', '')
+    form.setFieldValue('files', [primaryFile()])
     toaster.create({
       title: t('components.code_form.form.draft.cleared_title'),
       type: 'info'
@@ -770,43 +801,6 @@ export function CreateNormalSnippet(props: Props) {
           </SimpleGrid>
 
           <SimpleGrid columns={{ base: 1, md: 2 }} gap="4" mt="4">
-            <form.Field name="syntax">
-              {(field) => {
-                const errorText = getFieldError(
-                  field.state.meta.errors,
-                  serverFieldErrors?.syntax,
-                  t
-                )
-                return (
-                  <Field
-                    w="100%"
-                    invalid={!!errorText}
-                    label={t('components.code_form.form.syntax.label')}
-                    errorText={errorText}
-                  >
-                    <Select<SelectOption<string>, false>
-                      instanceId="gist-syntax"
-                      name={field.name}
-                      className="w-full cursor-text"
-                      chakraStyles={syntaxSelectStyles}
-                      options={syntaxOptions}
-                      placeholder={t(
-                        'components.code_form.form.syntax.placeholder'
-                      )}
-                      value={
-                        syntaxOptions.find(
-                          (o) => o.value === field.state.value
-                        ) ?? null
-                      }
-                      onChange={(option) => {
-                        field.handleChange(option ? option.value : '')
-                      }}
-                    />
-                  </Field>
-                )
-              }}
-            </form.Field>
-
             <form.Field name="expiration">
               {(field) => {
                 const errorText = getFieldError(
@@ -893,7 +887,7 @@ export function CreateNormalSnippet(props: Props) {
               }}
             </form.Field>
 
-            <form.Field name="syntax">
+            <form.Field name="files[0].syntax">
               {(field) => {
                 const errorText = getFieldError(
                   field.state.meta.errors,
@@ -922,7 +916,8 @@ export function CreateNormalSnippet(props: Props) {
                         ) ?? null
                       }
                       onChange={(option) => {
-                        field.handleChange(option ? option.value : '')
+                        field.handleChange(option?.value ?? 'text')
+                        form.setFieldValue('files[0].syntaxManual', true)
                       }}
                     />
                   </Field>
@@ -1113,253 +1108,307 @@ export function CreateNormalSnippet(props: Props) {
       {isCard && <Separator borderColor="border" />}
 
       <Box p={isCard ? { base: 4, sm: 6 } : 0} mt={isCard ? 0 : 4}>
-        <Flex
-          mb="3"
-          wrap="wrap"
-          align="center"
-          justify="space-between"
-          gap="2.5"
-        >
-          <chakra.label
-            htmlFor="snippet-content-textarea"
-            fontSize="sm"
-            fontWeight="medium"
-            color="fg"
-          >
-            {t('components.code_form.form.content.label')}
-          </chakra.label>
-
-          <Flex align="center" gap="3" wrap="wrap">
-            <Text
-              fontSize="xs"
-              fontFamily="mono"
-              fontVariantNumeric="tabular-nums"
-              color={isOverLimit ? 'fg.error' : 'fg.muted'}
-              fontWeight={isOverLimit ? 'semibold' : 'normal'}
+        {isGistMode ? (
+          <GistFilesEditor
+            files={formValues.files}
+            onChange={(files) => form.setFieldValue('files', files)}
+            preview={isPreview}
+          />
+        ) : (
+          <>
+            {formValues.files.length > 1 && (
+              <Flex
+                mb="3"
+                gap="2"
+                align="center"
+                wrap="wrap"
+                color="teal.fg"
+                fontSize="xs"
+              >
+                {t(
+                  enableDraftPersistence
+                    ? 'components.code_form.files.preserved'
+                    : 'components.code_form.files.temporary',
+                  {
+                    count: formValues.files.length - 1
+                  }
+                )}
+                {isAuthenticated && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    colorPalette="teal"
+                    size="xs"
+                    onClick={() => handleModeChange('gist')}
+                  >
+                    {t('components.code_form.mode.gist')}
+                  </Button>
+                )}
+              </Flex>
+            )}
+            <Flex
+              mb="3"
+              wrap="wrap"
+              align="center"
+              justify="space-between"
+              gap="2.5"
             >
-              {t('components.code_form.form.content.characters', {
-                count: currentContent.length,
-                max: MAX_CONTENT_LENGTH
-              })}
-            </Text>
+              <chakra.label
+                htmlFor="snippet-content-textarea"
+                fontSize="sm"
+                fontWeight="medium"
+                color="fg"
+              >
+                {t('components.code_form.form.content.label')}
+              </chakra.label>
 
-            <SegmentGroup.Root
-              size="sm"
-              value={isPreview ? 'preview' : 'edit'}
-              onValueChange={(details) => {
-                const nextPreview = details.value === 'preview'
-                setPreview(nextPreview)
-                if (!nextPreview) {
-                  requestAnimationFrame(() => contentRef.current?.focus())
-                }
-              }}
-              bg="bg.subtle"
-              borderWidth="1px"
-              borderColor="border"
-              rounded="lg"
-              p="0.5"
-            >
-              <SegmentGroup.Indicator bg="bg.panel" rounded="md" shadow="xs" />
-              <SegmentGroup.Item value="edit" cursor="pointer" px="2.5">
-                <SegmentGroup.ItemText
-                  display="inline-flex"
-                  alignItems="center"
-                  gap="1.5"
+              <Flex align="center" gap="3" wrap="wrap">
+                <Text
                   fontSize="xs"
+                  fontFamily="mono"
+                  fontVariantNumeric="tabular-nums"
+                  color={isOverLimit ? 'fg.error' : 'fg.muted'}
+                  fontWeight={isOverLimit ? 'semibold' : 'normal'}
                 >
-                  <HiOutlinePencil className="h-3.5 w-3.5" aria-hidden />
-                  <span>{t('components.code_form.form.actions.edit')}</span>
-                </SegmentGroup.ItemText>
-                <SegmentGroup.ItemHiddenInput />
-              </SegmentGroup.Item>
-              <SegmentGroup.Item value="preview" cursor="pointer" px="2.5">
-                <SegmentGroup.ItemText
-                  display="inline-flex"
-                  alignItems="center"
-                  gap="1.5"
-                  fontSize="xs"
-                >
-                  <HiOutlineEye className="h-3.5 w-3.5" aria-hidden />
-                  <span>{t('components.code_form.form.actions.preview')}</span>
-                </SegmentGroup.ItemText>
-                <SegmentGroup.ItemHiddenInput />
-              </SegmentGroup.Item>
-            </SegmentGroup.Root>
-          </Flex>
-        </Flex>
+                  {t('components.code_form.form.content.characters', {
+                    count: currentContent.length,
+                    max: MAX_CONTENT_LENGTH
+                  })}
+                </Text>
 
-        <form.Field name="content">
-          {(field) => {
-            const errorText = getFieldError(
-              field.state.meta.errors,
-              serverFieldErrors?.content,
-              t
-            )
-            return (
-              <Field invalid={!!errorText} errorText={errorText}>
-                <Box
-                  asChild
-                  hidden={!isPreview}
-                  w="full"
-                  minH="340px"
-                  rounded="lg"
+                <SegmentGroup.Root
+                  size="sm"
+                  value={isPreview ? 'preview' : 'edit'}
+                  onValueChange={(details) => {
+                    const nextPreview = details.value === 'preview'
+                    setPreview(nextPreview)
+                    if (!nextPreview) {
+                      requestAnimationFrame(() => contentRef.current?.focus())
+                    }
+                  }}
+                  bg="bg.subtle"
                   borderWidth="1px"
                   borderColor="border"
-                  bg="bg.canvas"
-                  overflow="hidden"
-                  className={styles['preview-box']}
-                  data-testid="snippet-preview-card"
-                  data-copied={copied ? 'true' : undefined}
+                  rounded="lg"
+                  p="0.5"
                 >
-                  <m.div
-                    initial={false}
-                    animate={
-                      isPreview ? { opacity: 1, y: 0 } : { opacity: 0, y: 4 }
-                    }
-                    transition={MOTION_ENTER}
-                  >
-                    <Flex
-                      align="center"
-                      justify="space-between"
-                      gap="2.5"
-                      minH="38px"
-                      px="3.5"
-                      py="1.5"
-                      borderBottomWidth="1px"
-                      borderColor="border"
-                      bg="bg.subtle"
-                      fontSize="xs"
-                      color="fg.muted"
-                      data-testid="snippet-preview-header"
-                    >
-                      <Text
-                        as="span"
-                        fontFamily="mono"
-                        fontWeight="medium"
-                        color="fg.muted"
-                        data-testid="preview-lang-label"
-                      >
-                        {currentSyntaxLabel}
-                      </Text>
-
-                      <div className={styles['preview-action-slot']}>
-                        <Text
-                          as="span"
-                          fontFamily="mono"
-                          fontSize="xs"
-                          color="fg.subtle"
-                          className={styles['preview-lines']}
-                          data-testid="preview-line-count"
-                        >
-                          {t('components.code_form.form.content.lines', {
-                            count: lineCount
-                          })}
-                        </Text>
-
-                        <button
-                          type="button"
-                          className={styles['preview-copy']}
-                          data-testid="preview-copy-button"
-                          onClick={() => void handleCopyPreview()}
-                          disabled={!currentContent}
-                        >
-                          <AnimatePresence mode="wait" initial={false}>
-                            <m.span
-                              key={copied ? 'copied' : 'copy'}
-                              className="inline-flex items-center"
-                              initial={{ opacity: 0, scale: 0.75 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.75 }}
-                              transition={MOTION_MICRO}
-                            >
-                              {copied ? (
-                                <HiOutlineCheck
-                                  className="h-3.5 w-3.5"
-                                  aria-hidden
-                                />
-                              ) : (
-                                <HiOutlineClipboardDocument
-                                  className="h-3.5 w-3.5"
-                                  aria-hidden
-                                />
-                              )}
-                            </m.span>
-                          </AnimatePresence>
-                          <span>
-                            {copied
-                              ? t('components.code_form.form.actions.copied')
-                              : t('components.code_form.form.actions.copy')}
-                          </span>
-                        </button>
-                      </div>
-                    </Flex>
-
-                    {!currentContent.trim() ? (
-                      <Flex
-                        align="center"
-                        justify="center"
-                        minH="300px"
-                        px="5"
-                        py="12"
-                        textAlign="center"
-                        color="fg.subtle"
-                        fontSize="sm"
-                      >
-                        {t('components.code_form.form.content.empty_preview')}
-                      </Flex>
-                    ) : (
-                      <Box
-                        px="4"
-                        py="3.5"
-                        minH="300px"
-                        maxH="460px"
-                        overflow="auto"
-                        lineHeight="tall"
-                        className="font-code text-sm"
-                        dangerouslySetInnerHTML={{ __html: contentPreview }}
-                      />
-                    )}
-                  </m.div>
-                </Box>
-
-                <m.div
-                  initial={false}
-                  animate={
-                    isPreview ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }
-                  }
-                  transition={MOTION_ENTER}
-                  className={classNames('w-full', isPreview && 'hidden')}
-                >
-                  <Textarea
-                    id="snippet-content-textarea"
-                    ref={contentRef}
-                    className="font-code text-sm leading-relaxed"
-                    name={field.name}
-                    aria-label={t('components.code_form.form.content.label')}
-                    placeholder={t(
-                      'components.code_form.form.content.placeholder'
-                    )}
-                    bg="bg.canvas"
-                    borderColor="border"
-                    rounded="lg"
-                    p="4"
-                    minH="340px"
-                    _hover={{ borderColor: 'border.emphasized' }}
-                    _focusVisible={{
-                      borderColor: 'teal.solid',
-                      boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                    }}
-                    spellCheck={false}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                    resize="vertical"
+                  <SegmentGroup.Indicator
+                    bg="bg.panel"
+                    rounded="md"
+                    shadow="xs"
                   />
-                </m.div>
-              </Field>
-            )
-          }}
-        </form.Field>
+                  <SegmentGroup.Item value="edit" cursor="pointer" px="2.5">
+                    <SegmentGroup.ItemText
+                      display="inline-flex"
+                      alignItems="center"
+                      gap="1.5"
+                      fontSize="xs"
+                    >
+                      <HiOutlinePencil className="h-3.5 w-3.5" aria-hidden />
+                      <span>{t('components.code_form.form.actions.edit')}</span>
+                    </SegmentGroup.ItemText>
+                    <SegmentGroup.ItemHiddenInput />
+                  </SegmentGroup.Item>
+                  <SegmentGroup.Item value="preview" cursor="pointer" px="2.5">
+                    <SegmentGroup.ItemText
+                      display="inline-flex"
+                      alignItems="center"
+                      gap="1.5"
+                      fontSize="xs"
+                    >
+                      <HiOutlineEye className="h-3.5 w-3.5" aria-hidden />
+                      <span>
+                        {t('components.code_form.form.actions.preview')}
+                      </span>
+                    </SegmentGroup.ItemText>
+                    <SegmentGroup.ItemHiddenInput />
+                  </SegmentGroup.Item>
+                </SegmentGroup.Root>
+              </Flex>
+            </Flex>
+
+            <form.Field name="files[0].content">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.content,
+                  t
+                )
+                return (
+                  <Field invalid={!!errorText} errorText={errorText}>
+                    <Box
+                      asChild
+                      hidden={!isPreview}
+                      w="full"
+                      minH="340px"
+                      rounded="lg"
+                      borderWidth="1px"
+                      borderColor="border"
+                      bg="bg.canvas"
+                      overflow="hidden"
+                      className={styles['preview-box']}
+                      data-testid="snippet-preview-card"
+                      data-copied={copied ? 'true' : undefined}
+                    >
+                      <m.div
+                        initial={false}
+                        animate={
+                          isPreview
+                            ? { opacity: 1, y: 0 }
+                            : { opacity: 0, y: 4 }
+                        }
+                        transition={MOTION_ENTER}
+                      >
+                        <Flex
+                          align="center"
+                          justify="space-between"
+                          gap="2.5"
+                          minH="38px"
+                          px="3.5"
+                          py="1.5"
+                          borderBottomWidth="1px"
+                          borderColor="border"
+                          bg="bg.subtle"
+                          fontSize="xs"
+                          color="fg.muted"
+                          data-testid="snippet-preview-header"
+                        >
+                          <Text
+                            as="span"
+                            fontFamily="mono"
+                            fontWeight="medium"
+                            color="fg.muted"
+                            data-testid="preview-lang-label"
+                          >
+                            {currentSyntaxLabel}
+                          </Text>
+
+                          <div className={styles['preview-action-slot']}>
+                            <Text
+                              as="span"
+                              fontFamily="mono"
+                              fontSize="xs"
+                              color="fg.subtle"
+                              className={styles['preview-lines']}
+                              data-testid="preview-line-count"
+                            >
+                              {t('components.code_form.form.content.lines', {
+                                count: lineCount
+                              })}
+                            </Text>
+
+                            <button
+                              type="button"
+                              className={styles['preview-copy']}
+                              data-testid="preview-copy-button"
+                              onClick={() => void handleCopyPreview()}
+                              disabled={!currentContent}
+                            >
+                              <AnimatePresence mode="wait" initial={false}>
+                                <m.span
+                                  key={copied ? 'copied' : 'copy'}
+                                  className="inline-flex items-center"
+                                  initial={{ opacity: 0, scale: 0.75 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.75 }}
+                                  transition={MOTION_MICRO}
+                                >
+                                  {copied ? (
+                                    <HiOutlineCheck
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden
+                                    />
+                                  ) : (
+                                    <HiOutlineClipboardDocument
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden
+                                    />
+                                  )}
+                                </m.span>
+                              </AnimatePresence>
+                              <span>
+                                {copied
+                                  ? t(
+                                      'components.code_form.form.actions.copied'
+                                    )
+                                  : t('components.code_form.form.actions.copy')}
+                              </span>
+                            </button>
+                          </div>
+                        </Flex>
+
+                        {!currentContent.trim() ? (
+                          <Flex
+                            align="center"
+                            justify="center"
+                            minH="300px"
+                            px="5"
+                            py="12"
+                            textAlign="center"
+                            color="fg.subtle"
+                            fontSize="sm"
+                          >
+                            {t(
+                              'components.code_form.form.content.empty_preview'
+                            )}
+                          </Flex>
+                        ) : (
+                          <Box
+                            px="4"
+                            py="3.5"
+                            minH="300px"
+                            maxH="460px"
+                            overflow="auto"
+                            lineHeight="tall"
+                            className="font-code text-sm"
+                            dangerouslySetInnerHTML={{ __html: contentPreview }}
+                          />
+                        )}
+                      </m.div>
+                    </Box>
+
+                    <m.div
+                      initial={false}
+                      animate={
+                        isPreview ? { opacity: 0, y: 4 } : { opacity: 1, y: 0 }
+                      }
+                      transition={MOTION_ENTER}
+                      className={classNames('w-full', isPreview && 'hidden')}
+                    >
+                      <Textarea
+                        id="snippet-content-textarea"
+                        ref={contentRef}
+                        className="font-code text-sm leading-relaxed"
+                        name={field.name}
+                        aria-label={t(
+                          'components.code_form.form.content.label'
+                        )}
+                        placeholder={t(
+                          'components.code_form.form.content.placeholder'
+                        )}
+                        bg="bg.canvas"
+                        borderColor="border"
+                        rounded="lg"
+                        p="4"
+                        minH="340px"
+                        _hover={{ borderColor: 'border.emphasized' }}
+                        _focusVisible={{
+                          borderColor: 'teal.solid',
+                          boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                        }}
+                        spellCheck={false}
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.value)}
+                        resize="vertical"
+                      />
+                    </m.div>
+                  </Field>
+                )
+              }}
+            </form.Field>
+          </>
+        )}
       </Box>
 
       {/* Gist Mode Commit Message Strip */}
@@ -1510,7 +1559,11 @@ export function CreateNormalSnippet(props: Props) {
                   px="5"
                   type="submit"
                   loading={loading}
-                  disabled={loading}
+                  disabled={
+                    loading ||
+                    (isGistMode &&
+                      !GistFilesSchema.safeParse(formValues.files).success)
+                  }
                   loadingText={t('components.code_form.form.submitting')}
                 >
                   {isGistMode

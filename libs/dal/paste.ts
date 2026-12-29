@@ -1,5 +1,5 @@
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
-import client from '@/libs/prisma/client'
+import client, { pasteTable } from '@/libs/prisma/client'
 import { isPasteVisible, visiblePasteWhere } from '@/libs/prisma/visibility'
 import { codeToHTMLWithTransformers } from '@/libs/shiki'
 import type { Content } from '@/libs/validation/paste'
@@ -18,6 +18,8 @@ export function pasteCacheTag(cuid: string): string {
   return `paste-${cuid}`
 }
 
+export type RenderedPasteFile = Content & { renderedHtml: string }
+
 export type CachedRenderedPaste = {
   id: string
   title: string
@@ -28,8 +30,7 @@ export type CachedRenderedPaste = {
   syntax: string
   currentVersion: number
   userId: string | null
-  rawContent: string
-  renderedHtml: string
+  files: RenderedPasteFile[]
   createdAt: string
   updatedAt: string
   expiredAt: string | null
@@ -46,12 +47,14 @@ export type PasteRevisionDTO = {
   title: string
   description: string | null
   syntax: string
-  content: string
+  files: Content[]
   authorId: string | null
   createdAt: string
 }
 
 export type UserVisibleSnippetDTO = {
+  fileCount: number
+  filenames: string[]
   id: string
   title: string
   description: string | null
@@ -91,13 +94,17 @@ export async function getCachedRenderedPaste(
   })
   if (!paste) return null
 
-  const firstContent = ((paste.content as Content[]) ?? [])[0]
+  const contents = (paste.content ?? []) as Content[]
+  const firstContent = contents[0]
   if (!firstContent) return null
-
-  const renderedHtml = await codeToHTMLWithTransformers(firstContent.content, {
-    lang: firstContent.syntax
-  })
-
+  const files = await Promise.all(
+    contents.map(async (file) => ({
+      ...file,
+      renderedHtml: await codeToHTMLWithTransformers(file.content, {
+        lang: file.syntax
+      })
+    }))
+  )
   return {
     id: paste.id,
     title: paste.title ?? '',
@@ -108,8 +115,7 @@ export async function getCachedRenderedPaste(
     syntax: firstContent.syntax || paste.syntax,
     currentVersion: paste.currentVersion ?? 1,
     userId: paste.userId ?? null,
-    rawContent: firstContent.content,
-    renderedHtml,
+    files,
     createdAt: paste.createdAt.toISOString(),
     updatedAt: (paste.updatedAt ?? paste.createdAt).toISOString(),
     expiredAt: paste.expiredAt ? paste.expiredAt.toISOString() : null,
@@ -160,7 +166,6 @@ export const getPasteRevisions = cache(
     })
 
     return revisions.map((rev) => {
-      const firstContent = ((rev.content as Content[]) ?? [])[0]
       return {
         id: rev.id,
         pasteId: rev.pasteId,
@@ -170,7 +175,7 @@ export const getPasteRevisions = cache(
         title: rev.title,
         description: rev.description,
         syntax: rev.syntax,
-        content: firstContent?.content ?? '',
+        files: (rev.content ?? []) as Content[],
         authorId: rev.authorId,
         createdAt: rev.createdAt.toISOString()
       }
@@ -219,27 +224,30 @@ export const getVisibleRawPasteById = cache(async (cuid: string) => {
  */
 export const getUserVisibleSnippets = cache(
   async (userId: string): Promise<UserVisibleSnippetDTO[]> => {
-    return client.paste.findMany({
-      where: {
-        userId,
-        ...visiblePasteWhere()
-      },
-      orderBy: {
-        createdAt: 'desc'
-      },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        excerpt: true,
-        syntax: true,
-        type: true,
-        currentVersion: true,
-        createdAt: true,
-        updatedAt: true,
-        expiredAt: true,
-        content: false
-      }
-    })
+    return client.$queryRaw<UserVisibleSnippetDTO[]>`
+    SELECT id, title, description, excerpt, syntax, type,
+      current_version AS "currentVersion", created_at AS "createdAt",
+      updated_at AS "updatedAt", expired_at AS "expiredAt",
+      jsonb_array_length(content) AS "fileCount",
+      array_remove(ARRAY[content->0->>'filename',content->1->>'filename',content->2->>'filename'], NULL) AS filenames
+    FROM ${pasteTable()}
+    WHERE user_id = ${userId} AND deleted_at IS NULL
+      AND (expired_at IS NULL OR expired_at > ${new Date()})
+    ORDER BY created_at DESC`
   }
 )
+
+// The board filters its three visible labels locally. Only fetch matching IDs
+// for overflow filenames. strpos keeps % and _ literal in filename searches.
+export async function searchExtraFilenames(userId: string, query: string) {
+  const matches = await client.$queryRaw<{ id: string }[]>`
+ SELECT id FROM ${pasteTable()}
+ WHERE user_id = ${userId} AND deleted_at IS NULL
+ AND (expired_at IS NULL OR expired_at > ${new Date()})
+ AND jsonb_array_length(content)>3
+ AND EXISTS (
+ SELECT 1 FROM jsonb_array_elements(content) WITH ORDINALITY AS f(file,idx)
+ WHERE idx>3 AND strpos(lower(file->>'filename'), lower(${query}))>0
+ )`
+  return matches.map((row) => row.id)
+}

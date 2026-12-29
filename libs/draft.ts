@@ -1,25 +1,56 @@
-export const DRAFT_STORAGE_KEY = 'pesto:draft:v1'
+import { defaultFilename } from '@/libs/shiki/languages'
+import { z } from 'zod'
+
+export const DRAFT_STORAGE_KEY = 'pesto:draft:v2'
+export const LEGACY_DRAFT_KEY = 'pesto:draft:v1'
 export const DRAFT_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours
 export const DRAFT_DEBOUNCE_MS = 300
 
 export type WorkbenchMode = 'quick' | 'gist'
 
-export type SnippetDraftInput = {
-  mode: WorkbenchMode
-  poster: string
-  title: string
-  description: string
-  syntax: string
-  expiration: number
-  commitMessage: string
-  content: string
+const fileSchema = z.object({
+  id: z.string().min(1),
+  filename: z.string(),
+  syntax: z.string(),
+  syntaxManual: z.boolean(),
+  content: z.string()
+})
+export type DraftFile = z.infer<typeof fileSchema>
+
+export function primaryFile(content = '', syntax = 'text'): DraftFile {
+  return {
+    id: 'main',
+    filename: defaultFilename(syntax),
+    syntax,
+    syntaxManual: syntax !== 'text',
+    content
+  }
 }
 
-export type SnippetDraftPayload = SnippetDraftInput & {
-  v: 1
-  savedAt: number
-  expiresAt: number
-}
+const metadata = z.object({
+  mode: z.enum(['quick', 'gist']).catch('quick'),
+  poster: z.string().catch(''),
+  title: z.string().catch(''),
+  description: z.string().catch(''),
+  expiration: z.number().catch(1800),
+  commitMessage: z.string().catch(''),
+  savedAt: z.number(),
+  expiresAt: z.number()
+})
+const draftSchema = metadata.extend({
+  v: z.literal(2),
+  files: z.array(fileSchema).min(1)
+})
+const legacySchema = metadata.extend({
+  v: z.literal(1),
+  syntax: z.string().catch('text'),
+  content: z.string().catch('')
+})
+export type SnippetDraftPayload = z.infer<typeof draftSchema>
+export type SnippetDraftInput = Omit<
+  SnippetDraftPayload,
+  'v' | 'savedAt' | 'expiresAt'
+>
 
 function getStorage(): Storage | null {
   if (typeof window === 'undefined') return null
@@ -32,7 +63,12 @@ function getStorage(): Storage | null {
 
 export function hasMeaningfulDraft(draft: Partial<SnippetDraftInput>): boolean {
   return Boolean(
-    draft.content?.trim() ||
+    (draft.files &&
+      (draft.files.length > 1 ||
+        draft.files.some(
+          (f) =>
+            f.content.length > 0 || f.filename !== defaultFilename(f.syntax)
+        ))) ||
     draft.title?.trim() ||
     draft.description?.trim() ||
     draft.commitMessage?.trim()
@@ -45,83 +81,56 @@ export function readDraft(
   const storage = getStorage()
   if (!storage) return null
 
-  try {
-    const raw = storage.getItem(DRAFT_STORAGE_KEY)
-    if (!raw) return null
-
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') {
-      storage.removeItem(DRAFT_STORAGE_KEY)
-      return null
-    }
-
-    const record = parsed as Partial<SnippetDraftPayload>
-    if (
-      record.v !== 1 ||
-      typeof record.expiresAt !== 'number' ||
-      typeof record.savedAt !== 'number' ||
-      now > record.expiresAt
-    ) {
-      storage.removeItem(DRAFT_STORAGE_KEY)
-      return null
-    }
-
-    return {
-      v: 1,
-      savedAt: record.savedAt,
-      expiresAt: record.expiresAt,
-      mode: record.mode === 'gist' ? 'gist' : 'quick',
-      poster: typeof record.poster === 'string' ? record.poster : '',
-      title: typeof record.title === 'string' ? record.title : '',
-      description:
-        typeof record.description === 'string' ? record.description : '',
-      syntax: typeof record.syntax === 'string' ? record.syntax : 'text',
-      expiration:
-        typeof record.expiration === 'number' &&
-        Number.isFinite(record.expiration)
-          ? record.expiration
-          : 1800,
-      commitMessage:
-        typeof record.commitMessage === 'string' ? record.commitMessage : '',
-      content: typeof record.content === 'string' ? record.content : ''
-    }
-  } catch {
+  for (const key of [DRAFT_STORAGE_KEY, LEGACY_DRAFT_KEY]) {
     try {
-      storage.removeItem(DRAFT_STORAGE_KEY)
+      const raw = storage.getItem(key)
+      if (!raw) continue
+      const parsed = (
+        key === DRAFT_STORAGE_KEY ? draftSchema : legacySchema
+      ).safeParse(JSON.parse(raw))
+      if (!parsed.success || parsed.data.expiresAt <= now) {
+        storage.removeItem(key)
+        continue
+      }
+      if (parsed.data.v === 2) return parsed.data
+      const { content, syntax, ...meta } = parsed.data
+      const migrated: SnippetDraftPayload = {
+        ...meta,
+        v: 2,
+        files: [primaryFile(content, syntax)]
+      }
+      persist(storage, migrated)
+      return migrated
     } catch {
-      // ignore storage cleanup errors
+      try {
+        storage.removeItem(key)
+      } catch {
+        return null
+      }
     }
-    return null
   }
+  return null
 }
 
-export function writeDraft(
-  draft: SnippetDraftInput,
-  now: number = Date.now()
-): SnippetDraftPayload | null {
-  const storage = getStorage()
-  if (!storage) return null
-
-  const payload: SnippetDraftPayload = {
-    v: 1,
-    savedAt: now,
-    expiresAt: now + DRAFT_TTL_MS,
-    mode: draft.mode === 'gist' ? 'gist' : 'quick',
-    poster: draft.poster,
-    title: draft.title,
-    description: draft.description,
-    syntax: draft.syntax,
-    expiration: draft.expiration,
-    commitMessage: draft.commitMessage,
-    content: draft.content
-  }
-
+function persist(storage: Storage, payload: SnippetDraftPayload) {
   try {
     storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload))
+    storage.removeItem(LEGACY_DRAFT_KEY)
     return payload
   } catch {
     return null
   }
+}
+
+export function writeDraft(draft: SnippetDraftInput, now = Date.now()) {
+  const storage = getStorage()
+  if (!storage) return null
+  return persist(storage, {
+    ...draft,
+    v: 2,
+    savedAt: now,
+    expiresAt: now + DRAFT_TTL_MS
+  })
 }
 
 export function clearDraft(): void {
@@ -129,6 +138,7 @@ export function clearDraft(): void {
   if (!storage) return
   try {
     storage.removeItem(DRAFT_STORAGE_KEY)
+    storage.removeItem(LEGACY_DRAFT_KEY)
   } catch {
     // ignore storage removal errors
   }

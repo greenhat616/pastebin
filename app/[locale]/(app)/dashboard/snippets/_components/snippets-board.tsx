@@ -1,5 +1,7 @@
 'use client'
 
+import { searchExtraFilenamesAction } from '@/actions/paste'
+import { MAX_FILENAME_LENGTH } from '@/libs/validation/paste'
 import { PasteType } from '@/enums/paste'
 import type { UserVisibleSnippetDTO } from '@/libs/dal/paste'
 import { MOTION_SPRING } from '@/libs/motion'
@@ -7,7 +9,7 @@ import { classNames } from '@/utils/helper'
 import { Box, Flex, Input, Text } from '@chakra-ui/react'
 import { m } from 'motion/react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HiOutlineInbox, HiOutlineMagnifyingGlass } from 'react-icons/hi2'
 import Snippet from './snippet'
 
@@ -58,8 +60,28 @@ export default function SnippetsBoard({
     return { all: snippets.length, quick, gist }
   }, [snippets])
 
+  const q = query.trim().toLowerCase()
+  const [extra, setExtra] = useState<{ query: string; ids: Set<string> }>()
+  const hasOverflow =
+    filter !== 'quick' && snippets.some((item) => item.fileCount > 3)
+  useEffect(() => {
+    if (!hasOverflow || !q || q.length > MAX_FILENAME_LENGTH) return
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const result = await searchExtraFilenamesAction({ query: q })
+        if (active && result?.data)
+          setExtra({ query: q, ids: new Set(result.data) })
+      } catch {
+        // Keep the local metadata search available offline.
+      }
+    }, 250)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [hasOverflow, q])
   const filteredSnippets = useMemo(() => {
-    const q = query.trim().toLowerCase()
     return snippets.filter((item) => {
       const isGist = (item.type as PasteType) === PasteType.Gist
       if (filter === 'gist' && !isGist) return false
@@ -70,10 +92,12 @@ export default function SnippetsBoard({
         item.id.toLowerCase().includes(q) ||
         (item.title ?? '').toLowerCase().includes(q) ||
         (item.description ?? '').toLowerCase().includes(q) ||
+        (extra?.query === q && extra.ids.has(item.id)) ||
+        item.filenames.some((name) => name.toLowerCase().includes(q)) ||
         (item.excerpt ?? '').toLowerCase().includes(q)
       )
     })
-  }, [filter, query, snippets])
+  }, [filter, q, snippets, extra])
 
   const handleUpgraded = useCallback((id: string) => {
     setUpgradedIds((prev) => {
