@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/menu'
 import { toaster } from '@/components/ui/toaster'
 import { authClient } from '@/libs/auth/client'
+import { Role } from '@/enums/user'
 import type { HeaderSessionDTO } from '@/libs/dal/auth'
 import { Link, usePathname, useRouter } from '@/libs/navigation'
 import { classNames } from '@/utils/helper'
@@ -27,12 +28,14 @@ import {
   HiOutlineCog6Tooth,
   HiOutlineDocumentText,
   HiOutlineHome,
+  HiOutlineShieldCheck,
   HiOutlineXMark
 } from 'react-icons/hi2'
 import styles from './Header.module.css'
 import Navigation from './header/Navigation'
 
 type Props = {
+  adminEnabled?: boolean
   unread?: number
   className?: string
   session: HeaderSessionDTO | null
@@ -59,11 +62,26 @@ const ACCOUNT_MENU_ITEMS = [
   }
 ]
 
+const ADMIN_MENU_ITEMS = [
+  ...ACCOUNT_MENU_ITEMS,
+  {
+    value: 'admin',
+    href: '/admin' as const,
+    labelKey: 'app.nav.accounts.drop_down.admin',
+    icon: HiOutlineShieldCheck
+  }
+]
+
 export function Header(props: Props) {
   const router = useRouter()
   const pathname = usePathname()
   const t = useTranslations()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const menuItems =
+    props.adminEnabled && props.session?.user.role === Role.Admin
+      ? ADMIN_MENU_ITEMS
+      : ACCOUNT_MENU_ITEMS
 
   const handleSignInClick = () => {
     const params = new URLSearchParams({
@@ -238,7 +256,7 @@ export function Header(props: Props) {
                     <MenuSeparator my="1" borderColor="border" />
 
                     <MenuItemGroup>
-                      {ACCOUNT_MENU_ITEMS.map((item) => {
+                      {menuItems.map((item) => {
                         const Icon = item.icon
                         const active = isMenuRouteActive(item.href)
                         return (

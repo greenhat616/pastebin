@@ -14,6 +14,17 @@ import {
   commitPasteRevisionAction
 } from '@/actions/paste'
 import { createCommentAction } from '@/actions/comments'
+import { getLiveAnnouncement } from '@/libs/dal/announcements'
+import { listAdminUsers } from '@/libs/dal/admin/users'
+import { listAdminComments } from '@/libs/dal/admin/comments'
+import { listAdminPastes } from '@/libs/dal/admin/pastes'
+import { listAdminAnnouncements } from '@/libs/dal/admin/announcements'
+import { getPasteRevisions } from '@/libs/dal/paste'
+import {
+  getUnreadNotificationCount,
+  listUserNotifications
+} from '@/libs/dal/notifications'
+import { visibleCommentWhere } from '@/libs/prisma/visibility'
 
 const request = new AsyncLocalStorage<Headers>()
 const expire = vi.fn()
@@ -23,6 +34,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ set: expire })
 }))
 vi.mock('next/cache', () => ({
+  io: vi.fn(),
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn()
 }))
@@ -32,6 +44,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/env.mjs', () => ({
   env: {
     NODE_ENV: 'test',
+    ADMIN_CONSOLE_ENABLED: 'true',
     PG_URL: process.env.PG_URL,
     NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
     BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
@@ -104,6 +117,41 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       })
       expect(await run(member, () => getSafeUserProfileDTO(alice))).toBeNull()
       expect(await run(member, () => getUserPasskeys(alice))).toEqual([])
+      await checkVisibility(alice, userId, marker)
+      await run(admin, async () => {
+        const users = await listAdminUsers({})
+        for (const row of users.items) {
+          expect(Object.keys(row).sort()).toEqual([
+            'createdAt',
+            'deletedAt',
+            'id',
+            'isSuspend',
+            'role'
+          ])
+        }
+        const deleted = await listAdminPastes({ filter: 'deleted' })
+        expect(deleted.items[0].id).toBe(marker)
+        expect(deleted.items[0]).not.toHaveProperty('content')
+        const comments = await listAdminComments({})
+        expect(comments.items).toHaveLength(2)
+        for (const row of comments.items) {
+          expect(row).not.toHaveProperty('content')
+          expect(row).not.toHaveProperty('anchorSnippet')
+        }
+        // All four have the same timestamp. Removing the cursor row must
+        // neither skip nor repeat the remaining announcements.
+        const page = await listAdminAnnouncements({ limit: '2' })
+        expect(page.items[0]).not.toHaveProperty('content')
+        expect(page.nextCursor).toBeTruthy()
+        await db.announcement.delete({ where: { id: page.items[1].id } })
+        const next = await listAdminAnnouncements({
+          limit: '2',
+          cursor: page.nextCursor!
+        })
+        expect(next.items).toHaveLength(2)
+        expect(next.items[0].id).toBeLessThan(page.items[1].id)
+        expect(next.nextCursor).toBeNull()
+      })
       const command = async (targetId: string) => ({
         expectedUpdatedAt: (
           await db.user.findUniqueOrThrow({ where: { id: targetId } })
@@ -293,6 +341,7 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         4
       )
     } finally {
+      await db.announcement.deleteMany({ where: { title: marker } })
       await db.paste.deleteMany({ where: { user: { email: { in: emails } } } })
       await db.adminAuditLog.deleteMany({ where: { reason: marker } })
       await db.user.deleteMany({ where: { email: { in: emails } } })
@@ -301,3 +350,79 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
   },
   30000
 )
+
+async function checkVisibility(
+  recipientId: string,
+  userId: string,
+  pasteId: string
+) {
+  const now = new Date()
+  const future = new Date(+now + 600000)
+  const past = new Date(+now - 600000)
+  await db.announcement.createMany({
+    data: [
+      { startsAt: null, content: 'draft' },
+      { startsAt: future, content: 'future' },
+      { startsAt: past, endsAt: now, content: 'ended' },
+      { startsAt: past, deletedAt: now, content: 'deleted' },
+      { startsAt: past, content: 'pinned' },
+      { startsAt: now, pinned: false, content: 'newer' }
+    ].map((item) => ({ title: pasteId, pinned: true, createdAt: now, ...item }))
+  })
+  expect(await getLiveAnnouncement()).toEqual({
+    title: pasteId,
+    content: 'pinned'
+  })
+  await db.announcement.deleteMany({
+    where: { title: pasteId, content: { in: ['pinned', 'newer'] } }
+  })
+  expect(await getLiveAnnouncement()).toBeNull()
+  await db.paste.create({
+    data: {
+      id: pasteId,
+      userId,
+      poster: 'test',
+      content: [],
+      revisions: { create: { version: 1, shortHash: 'abcdef', content: [] } }
+    }
+  })
+  const data = { pasteId, userId, content: 'test' }
+  const root = await db.comment.create({ data })
+  const reply = await db.comment.create({
+    data: { ...data, parentId: root.id }
+  })
+  await db.notification.create({
+    data: {
+      pasteId,
+      commentId: reply.id,
+      recipientId,
+      actorId: userId,
+      type: 'REPLY_TO_COMMENT'
+    }
+  })
+  const visible = async (count: number) => {
+    expect(
+      await db.comment.count({
+        where: { ...visibleCommentWhere(), id: reply.id }
+      })
+    ).toBe(count)
+    expect(await getUnreadNotificationCount(recipientId)).toBe(count)
+    expect(
+      (await listUserNotifications(recipientId, 'all')).items
+    ).toHaveLength(count)
+  }
+  await visible(1)
+  await db.comment.update({ where: { id: reply.id }, data: { hiddenAt: now } })
+  await visible(0)
+  await db.comment.update({ where: { id: reply.id }, data: { hiddenAt: null } })
+  await db.comment.update({ where: { id: root.id }, data: { hiddenAt: now } })
+  await visible(0)
+  await db.comment.update({ where: { id: root.id }, data: { deletedAt: now } })
+  await visible(0)
+  await db.comment.update({ where: { id: root.id }, data: { hiddenAt: null } })
+  await visible(1)
+  expect(await getPasteRevisions(pasteId)).toHaveLength(1)
+  await db.paste.update({ where: { id: pasteId }, data: { deletedAt: now } })
+  expect(await getPasteRevisions(pasteId)).toEqual([])
+  expect(await getUnreadNotificationCount(recipientId)).toBe(0)
+}

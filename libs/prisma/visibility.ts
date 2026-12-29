@@ -1,5 +1,15 @@
 import type { Prisma } from '@/generated/prisma/client'
 
+// Replies point directly to the root. An author-erased root leaves its
+// replies intact, while a moderator-hidden root hides the whole thread.
+export function visibleCommentWhere() {
+  return {
+    deletedAt: null,
+    hiddenAt: null,
+    OR: [{ parentId: null }, { parent: { hiddenAt: null } }]
+  } satisfies Prisma.CommentWhereInput
+}
+
 /**
  * Unified visibility filter for user-facing Paste queries.
  * Excludes soft-deleted pastes (`deletedAt != null`) and pastes whose

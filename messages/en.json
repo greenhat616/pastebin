@@ -1,5 +1,132 @@
 {
+  "admin": {
+    "workspace": "Workspace",
+    "admin": "Admin",
+    "dashboard": "Dashboard",
+    "nav": {
+      "overview": "Overview",
+      "users": "Users",
+      "pastes": "Snippets",
+      "comments": "Comments",
+      "announcements": "Notices",
+      "system": "System"
+    },
+    "readonly": "Read only",
+    "asOf": "As of {time} · UTC+8",
+    "filters": "Filter by status",
+    "empty": "No matching records",
+    "next": "Next page",
+    "first": "First page",
+    "status": {
+      "all": "All",
+      "admin": "Admins",
+      "active": "Active",
+      "suspended": "Suspended",
+      "deleted": "Deleted",
+      "removed": "Removed",
+      "expired": "Expired",
+      "hidden": "Hidden",
+      "thread": "Hidden thread",
+      "unavailable": "Unavailable",
+      "live": "Live",
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "ended": "Ended",
+      "pinned": "Pinned",
+      "normal": "Member",
+      "unknown": "Unknown",
+      "success": "Succeeded",
+      "failed": "Failed",
+      "running": "Started",
+      "healthy": "Connected",
+      "offline": "Unavailable",
+      "disabled": "Disabled"
+    },
+    "columns": {
+      "user": "User ID",
+      "role": "Role",
+      "created": "Created",
+      "state": "Status",
+      "paste": "Snippet ID",
+      "format": "Type · version",
+      "expires": "Expires",
+      "comment": "Comment",
+      "title": "Title",
+      "start": "Starts",
+      "end": "Ends",
+      "snippet": "Snippet",
+      "anonymous": "Guest"
+    },
+    "overview": {
+      "active": "Active snippets",
+      "normal": "Snippets",
+      "users": "Registered users",
+      "admins": "Admins",
+      "suspended": "Suspended",
+      "created": "New in 7 days",
+      "comments": "Comments",
+      "expired": "Awaiting cleanup",
+      "soon": "Expiring in 24h",
+      "shortcuts": "Quick links",
+      "hidden": "Hidden comments",
+      "banned": "Suspended users",
+      "expiredLink": "Expired snippets",
+      "live": "Live notices",
+      "audit": "Recent activity",
+      "empty": "No administrative changes yet",
+      "trend": "Last 7 days",
+      "trendInfo": "Based on records still stored, grouped by day in UTC+8.",
+      "sample": "Each count covers up to the latest {cap} records. Figures may be higher."
+    },
+    "audit": {
+      "user_role": "User role changed",
+      "user_suspend": "Suspension changed",
+      "paste_remove": "Snippet removed",
+      "comment_hide": "Comment hidden",
+      "announcement_publish": "Notice published",
+      "cleanup_success": "Cleanup completed",
+      "cleanup_failed": "Cleanup failed",
+      "other": "Administrative change"
+    },
+    "system": {
+      "oauth": "Single sign-on",
+      "comments": "Comment provider",
+      "database": "Database",
+      "cleanup": "Latest cleanup",
+      "builtin": "Built-in",
+      "none": "Disabled",
+      "custom": "Custom",
+      "giscus": "Giscus",
+      "artalk": "Artalk"
+    }
+  },
   "metadata": {
+    "admin": {
+      "overview": {
+        "title": "Admin Overview",
+        "description": "Monitor site activity and recent administrative changes."
+      },
+      "users": {
+        "title": "User Management",
+        "description": "Review registered accounts, roles and suspension status."
+      },
+      "pastes": {
+        "title": "Snippet Management",
+        "description": "Review snippet and Gist versions, availability and expiration."
+      },
+      "comments": {
+        "title": "Comment Management",
+        "description": "Review built-in discussions, including replies under hidden threads."
+      },
+      "announcements": {
+        "title": "Announcements",
+        "description": "Review drafts, publication windows and pinned notices."
+      },
+      "system": {
+        "title": "System Status",
+        "description": "Review service configuration and the latest recorded cleanup."
+      }
+    },
     "home": {
       "title": "New Snippet",
       "description": "Paste code, preview syntax highlighting, set an expiration time and share a link."

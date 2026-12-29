@@ -38,6 +38,7 @@ model User {
   sessions              Session[]
 
   @@index([id], map: "users_active_admin_idx", where: raw("role = 100 AND NOT is_suspend AND deleted_at IS NULL"))
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "users_recent_idx")
   @@map("users")
 }
 
@@ -172,6 +173,7 @@ model Paste {
   @@index([userId, createdAt(sort: Desc)], map: "pastes_user_id_created_at_idx")
   @@index([expiredAt], map: "pastes_expired_at_idx")
   @@index([adminRemovedAt(sort: Desc), id(sort: Desc)], map: "pastes_removed_idx", where: raw("admin_removed_at IS NOT NULL"))
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "pastes_recent_idx")
   @@map("pastes")
 }
 
@@ -241,6 +243,7 @@ model Comment {
   @@index([pasteId], map: "comments_paste_id_idx")
   @@index([userId], map: "comments_user_id_idx")
   @@index([hiddenAt(sort: Desc), id(sort: Desc)], map: "comments_hidden_idx", where: raw("hidden_at IS NOT NULL"))
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "comments_recent_idx")
   @@map("comments")
 }
 

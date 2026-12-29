@@ -8,7 +8,18 @@ import type messages from '@/messages/en.json'
 import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 
-type Page = Exclude<keyof typeof messages.metadata, 'paste'>
+type Page = Exclude<keyof typeof messages.metadata, 'paste' | 'admin'>
+
+export async function adminMetadata(
+  section: keyof typeof messages.metadata.admin
+): Promise<Metadata> {
+  const t = await getTranslations('metadata.admin')
+  return {
+    ...noIndex,
+    title: t(`${section}.title`),
+    description: t(`${section}.description`)
+  }
+}
 
 export const noIndex = { robots: { index: false } } satisfies Metadata
 export const brandSuffix = (brand: string) => ' · ' + brand

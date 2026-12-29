@@ -52,7 +52,9 @@ vi.mock('@/libs/navigation', () => ({
   })
 }))
 
+const segment = vi.hoisted(() => vi.fn(() => 'home'))
 vi.mock('next/navigation', () => ({
+  useSelectedLayoutSegment: segment,
   usePathname: () => '/'
 }))
 
@@ -84,6 +86,11 @@ describe('Homepage & layout React components', () => {
   })
 
   describe('Announcement', () => {
+    it('omits the notice in the admin workspace', () => {
+      segment.mockReturnValueOnce('admin')
+      renderWithProviders(<Announcement title="Public message" />)
+      expect(screen.queryByText('Public message')).not.toBeInTheDocument()
+    })
     it('renders nothing by default so no hardcoded dummy copy appears', () => {
       const { container } = renderWithProviders(<Announcement />)
       expect(container.querySelector('[data-scope="alert"]')).toBeNull()

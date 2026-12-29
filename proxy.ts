@@ -84,6 +84,15 @@ export async function proxy(req: NextRequest) {
     )
     return NextResponse.next({ request: { headers } })
   }
+  // Presentation hint only. The console still authenticates every read.
+  const admin =
+    normalizedPath === '/admin' || normalizedPath.startsWith('/admin/')
+  if (admin || req.headers.has('x-pesto-admin-view')) {
+    const headers = new Headers(req.headers)
+    if (admin) headers.set('x-pesto-admin-view', '1')
+    else headers.delete('x-pesto-admin-view')
+    return NextResponse.next({ request: { headers } })
+  }
   return NextResponse.next()
 }
 

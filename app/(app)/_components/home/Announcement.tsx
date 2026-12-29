@@ -2,6 +2,20 @@
 
 import { Alert } from '@/components/ui/alert'
 import { useDisclosure } from '@chakra-ui/react'
+import { useSelectedLayoutSegment } from 'next/navigation'
+import { useRouter } from '@/libs/navigation'
+import { useEffect } from 'react'
+
+// Next retains the shared layout during client navigation. Load its public
+// slot when leaving a session that began directly on an admin URL.
+export function DeferredAnnouncement() {
+  const segment = useSelectedLayoutSegment()
+  const router = useRouter()
+  useEffect(() => {
+    if (segment !== 'admin') router.refresh()
+  }, [segment, router])
+  return null
+}
 
 export type AnnouncementProps = {
   title?: string
@@ -18,13 +32,14 @@ export default function Announcement({
 }: AnnouncementProps) {
   const { open: isVisible, onClose } = useDisclosure({ defaultOpen: true })
 
-  if (!isVisible || (!title && !description)) {
+  const segment = useSelectedLayoutSegment()
+  if (segment === 'admin' || !isVisible || (!title && !description)) {
     return null
   }
 
   return (
     <Alert
-      className="w-full"
+      className="w-full mb-5 whitespace-pre-wrap wrap-anywhere"
       rounded="xl"
       variant="subtle"
       status={status}

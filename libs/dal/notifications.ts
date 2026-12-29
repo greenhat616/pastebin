@@ -1,6 +1,9 @@
 import 'server-only'
 import client from '@/libs/prisma/client'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import {
+  visibleCommentWhere,
+  visiblePasteWhere
+} from '@/libs/prisma/visibility'
 import { publicName } from '@/libs/comments/shared'
 import type { NotificationType } from '@/generated/prisma/client'
 
@@ -8,7 +11,7 @@ export function visibleNotifications(recipientId: string) {
   return {
     recipientId,
     paste: visiblePasteWhere(),
-    comment: { deletedAt: null }
+    comment: visibleCommentWhere()
   }
 }
 

@@ -1,5 +1,132 @@
 {
+  "admin": {
+    "workspace": "工作区",
+    "admin": "管理后台",
+    "dashboard": "个人面板",
+    "nav": {
+      "overview": "总览",
+      "users": "用户管理",
+      "pastes": "片段管理",
+      "comments": "评论管理",
+      "announcements": "站点公告",
+      "system": "系统状态"
+    },
+    "readonly": "只读",
+    "asOf": "更新于 {time} · 北京时间",
+    "filters": "按状态筛选",
+    "empty": "暂无符合条件的记录",
+    "next": "下一页",
+    "first": "回到首页",
+    "status": {
+      "all": "全部",
+      "admin": "管理员",
+      "active": "正常",
+      "suspended": "已封禁",
+      "deleted": "已删除",
+      "removed": "已下架",
+      "expired": "已过期",
+      "hidden": "已隐藏",
+      "thread": "讨论串隐藏",
+      "unavailable": "片段不可见",
+      "live": "展示中",
+      "draft": "草稿",
+      "scheduled": "待发布",
+      "ended": "已结束",
+      "pinned": "置顶",
+      "normal": "普通用户",
+      "unknown": "未知",
+      "success": "成功",
+      "failed": "失败",
+      "running": "已开始",
+      "healthy": "连接正常",
+      "offline": "连接失败",
+      "disabled": "未启用"
+    },
+    "columns": {
+      "user": "用户 ID",
+      "role": "角色",
+      "created": "创建时间",
+      "state": "状态",
+      "paste": "片段 ID",
+      "format": "类型 · 版本",
+      "expires": "到期时间",
+      "comment": "评论 ID",
+      "title": "标题",
+      "start": "开始时间",
+      "end": "结束时间",
+      "snippet": "片段",
+      "anonymous": "访客"
+    },
+    "overview": {
+      "active": "有效片段",
+      "normal": "普通片段",
+      "users": "注册用户",
+      "admins": "管理员",
+      "suspended": "已封禁",
+      "created": "近 7 日新增",
+      "comments": "评论",
+      "expired": "待过期清理",
+      "soon": "24 小时内到期",
+      "shortcuts": "快捷入口",
+      "hidden": "隐藏评论",
+      "banned": "封禁用户",
+      "expiredLink": "过期片段",
+      "live": "生效公告",
+      "audit": "最近管理操作",
+      "empty": "暂无管理操作",
+      "trend": "七日新增趋势",
+      "trendInfo": "按北京时间自然日统计仍在库的创建记录。",
+      "sample": "每项最多统计最近 {cap} 条记录，实际数量可能更高。"
+    },
+    "audit": {
+      "user_role": "调整用户角色",
+      "user_suspend": "变更封禁状态",
+      "paste_remove": "下架片段",
+      "comment_hide": "隐藏评论",
+      "announcement_publish": "发布公告",
+      "cleanup_success": "清理完成",
+      "cleanup_failed": "清理失败",
+      "other": "管理变更"
+    },
+    "system": {
+      "oauth": "单点登录",
+      "comments": "评论提供方",
+      "database": "数据库连接",
+      "cleanup": "最近清理",
+      "builtin": "站内评论",
+      "none": "未启用",
+      "custom": "自定义",
+      "giscus": "Giscus",
+      "artalk": "Artalk"
+    }
+  },
   "metadata": {
+    "admin": {
+      "overview": {
+        "title": "管理总览",
+        "description": "查看站点活跃情况与最近的管理操作。"
+      },
+      "users": {
+        "title": "用户管理",
+        "description": "查看注册账号、角色与封禁状态。"
+      },
+      "pastes": {
+        "title": "片段管理",
+        "description": "查看片段与 Gist 的版本、可见性和到期时间。"
+      },
+      "comments": {
+        "title": "评论管理",
+        "description": "查看站内评论及隐藏讨论串中的回复。"
+      },
+      "announcements": {
+        "title": "站点公告",
+        "description": "查看草稿、发布时段与置顶状态。"
+      },
+      "system": {
+        "title": "系统状态",
+        "description": "查看服务配置和最近一次清理记录。"
+      }
+    },
     "home": {
       "title": "新建片段",
       "description": "粘贴代码，预览语法高亮，设置有效期并生成分享链接。"
@@ -86,7 +213,7 @@
           "profile": "资料",
           "snippets": "片段",
           "settings": "设置",
-          "admin": "管理员"
+          "admin": "管理后台"
         }
       }
     }

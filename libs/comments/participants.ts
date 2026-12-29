@@ -1,6 +1,9 @@
 import 'server-only'
 import type { Prisma } from '@/generated/prisma/client'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import {
+  visibleCommentWhere,
+  visiblePasteWhere
+} from '@/libs/prisma/visibility'
 import { publicName, mentionToken } from './shared'
 import { ActionError } from '@/libs/safe-action'
 import { analyzeComment } from './markdown'
@@ -16,7 +19,11 @@ export function participants(
       ...(author ? [{ id: author }] : []),
       {
         comments: {
-          some: { pasteId, deletedAt: null, paste: visiblePasteWhere() }
+          some: {
+            pasteId,
+            ...visibleCommentWhere(),
+            paste: visiblePasteWhere()
+          }
         }
       }
     ]

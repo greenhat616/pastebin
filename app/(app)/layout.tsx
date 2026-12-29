@@ -7,6 +7,26 @@ import { AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { ReactNode, Suspense } from 'react'
 import { Header } from './_components/layout/Header'
+import Announcement, {
+  DeferredAnnouncement
+} from './_components/home/Announcement'
+import { headers } from 'next/headers'
+import { getLiveAnnouncement } from '@/libs/dal/announcements'
+import { env } from '@/env.mjs'
+
+async function SiteAnnouncement() {
+  if ((await headers()).get('x-pesto-admin-view') === '1')
+    return <DeferredAnnouncement />
+  const announcement = await getLiveAnnouncement()
+  return (
+    announcement && (
+      <Announcement
+        title={announcement.title}
+        description={announcement.content}
+      />
+    )
+  )
+}
 
 type Props = {
   children: ReactNode
@@ -32,6 +52,7 @@ async function HeaderSection() {
     >
       <Header
         session={session}
+        adminEnabled={env.ADMIN_CONSOLE_ENABLED === 'true'}
         unread={session ? await getUnreadNotificationCount(session.user.id) : 0}
       />
     </IntlClientProvider>
@@ -51,6 +72,9 @@ export default function AppLayout({ children }: Props) {
         </Suspense>
         <main className="flex-1">
           <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <Suspense>
+              <SiteAnnouncement />
+            </Suspense>
             <Suspense>{children}</Suspense>
           </div>
         </main>
