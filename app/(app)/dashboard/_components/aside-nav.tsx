@@ -63,10 +63,7 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
               }
               textDecoration="none"
             >
-              <Link
-                href={href as never}
-                aria-current={active ? 'page' : undefined}
-              >
+              <Link href={href} aria-current={active ? 'page' : undefined}>
                 {active && (
                   <m.span
                     layoutId="dashboard-mobile-nav-pill"
@@ -139,10 +136,7 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
               }
               textDecoration="none"
             >
-              <Link
-                href={href as never}
-                aria-current={active ? 'page' : undefined}
-              >
+              <Link href={href} aria-current={active ? 'page' : undefined}>
                 {active && (
                   <m.span
                     layoutId="dashboard-nav-pill"

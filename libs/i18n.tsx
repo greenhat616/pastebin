@@ -1,18 +1,31 @@
 import { env } from '@/env.mjs'
-import { routing } from '@/libs/routing'
-import { hasLocale } from 'next-intl'
+import {
+  LOCALE_COOKIE_NAME,
+  resolveRequestLocale,
+  type AppLocale
+} from '@/libs/locale'
 import { getRequestConfig } from 'next-intl/server'
+import { cookies, headers } from 'next/headers'
 import type React from 'react'
 
-export default getRequestConfig(async ({ requestLocale }) => {
-  const requested = await requestLocale
-  const locale = hasLocale(routing.locales, requested)
-    ? requested
-    : routing.defaultLocale
+async function loadMessages(locale: AppLocale) {
+  if (locale === 'zh-CN') {
+    return (await import('@/messages/zh-CN.json')).default
+  }
+  return (await import('@/messages/en.json')).default
+}
+
+export default getRequestConfig(async () => {
+  const [cookieStore, headerStore] = await Promise.all([cookies(), headers()])
+  const locale = resolveRequestLocale({
+    cookieLocale: cookieStore.get(LOCALE_COOKIE_NAME)?.value,
+    acceptLanguage: headerStore.get('accept-language')
+  })
+
   return {
     locale,
     timeZone: 'Asia/Shanghai',
-    messages: (await import(`@/messages/${locale}.json`)).default,
+    messages: await loadMessages(locale),
     defaultTranslationValues: {
       globalString: 'Global string',
       highlight: (chunks: React.ReactNode) => <strong>{chunks}</strong>

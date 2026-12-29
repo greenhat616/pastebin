@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import Announcement from '@/app/[locale]/(app)/_components/home/Announcement'
-import { Header } from '@/app/[locale]/(app)/_components/layout/Header'
+import Announcement from '@/app/(app)/_components/home/Announcement'
+import { Header } from '@/app/(app)/_components/layout/Header'
 import { CreateNormalSnippet } from '@/components/form'
 import { Provider } from '@/components/ui/provider'
 import enMessages from '@/messages/en.json'
@@ -268,7 +268,7 @@ describe('Homepage & layout React components', () => {
       expect(signInButtons.length).toBeGreaterThanOrEqual(1)
       fireEvent.click(signInButtons[0])
       expect(mockRouterPush).toHaveBeenCalledWith(
-        expect.objectContaining({ pathname: '/auth/signin' })
+        expect.stringMatching(/^\/auth\/signin\?callbackUrl=/)
       )
     })
 

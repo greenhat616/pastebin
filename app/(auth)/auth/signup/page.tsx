@@ -6,15 +6,8 @@ import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 import SignUpForm from './_components/form'
 
-type Props = {
-  params: Promise<{
-    locale: string
-  }>
-}
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale } = await params
-  const t = await getTranslations({ locale })
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations()
 
   return {
     title: `${t('auth.signup.title')} - ${t('app.name')}`
@@ -37,7 +30,7 @@ function SignUpIntlProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-export default async function SignUpPage(props: Props) {
+export default async function SignUpPage() {
   return (
     <SignUpIntlProvider>
       <Stack gap={4}>

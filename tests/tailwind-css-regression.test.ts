@@ -71,10 +71,7 @@ describe('Tailwind CSS v4 + Chakra UI v3 build CSS regression checks', () => {
 
   it('does not contain hardcoded dummy placeholder announcement copy', () => {
     const announcementSrc = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'app/[locale]/(app)/_components/home/Announcement.tsx'
-      ),
+      path.join(repoRoot, 'app/(app)/_components/home/Announcement.tsx'),
       'utf8'
     )
     expect(announcementSrc).not.toContain('Your application has been received')

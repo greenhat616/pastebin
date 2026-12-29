@@ -1,11 +1,65 @@
-import { ReactNode } from 'react'
+import React, { Suspense } from 'react'
 
-type Props = {
-  children: ReactNode
+// Global CSS
+import '@/styles/global.css'
+
+import { IntlClientProvider } from '@/components/server-provider'
+import { Provider } from '@/components/ui/provider'
+import { Toaster } from '@/components/ui/toaster'
+import { UnoCSSIndicator } from '@/components/uno-css-indicator'
+import { DEFAULT_LOCALE } from '@/libs/locale'
+import { Analytics } from '@vercel/analytics/react'
+import { Metadata } from 'next'
+import { getLocale, getTranslations } from 'next-intl/server'
+import { Fira_Code } from 'next/font/google'
+
+const firaCode = Fira_Code({
+  variable: '--font-fira-code',
+  subsets: ['latin', 'cyrillic']
+})
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('app')
+
+  return {
+    title: t('name'),
+    description: t('description')
+  }
 }
 
-// Since we have a `not-found.tsx` page on the root, a layout file
-// is required, even if it's just passing children through.
+type Props = {
+  children: React.ReactNode
+}
+
+async function RootShell({ children }: Props) {
+  const locale = await getLocale()
+
+  return (
+    <html lang={locale} suppressHydrationWarning>
+      <body className={`${firaCode.variable} font-sans`}>
+        <Provider>
+          <IntlClientProvider locale={locale} messages={{}}>
+            <UnoCSSIndicator />
+            <Suspense>{children}</Suspense>
+            <Analytics />
+            <Toaster />
+          </IntlClientProvider>
+        </Provider>
+      </body>
+    </html>
+  )
+}
+
 export default function RootLayout({ children }: Props) {
-  return children
+  return (
+    <Suspense
+      fallback={
+        <html lang={DEFAULT_LOCALE} suppressHydrationWarning>
+          <body className={`${firaCode.variable} font-sans`} />
+        </html>
+      }
+    >
+      <RootShell>{children}</RootShell>
+    </Suspense>
+  )
 }

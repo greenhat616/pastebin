@@ -115,8 +115,7 @@ export default function Snippet({
         transition="border-color 140ms cubic-bezier(0.2, 0, 0, 1), background-color 140ms cubic-bezier(0.2, 0, 0, 1)"
         _hover={{ borderColor: 'teal.solid', bg: 'bg.subtle' }}
       >
-        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-        <Link href={`/v/${snippet.id}` as any} className="block flex-1">
+        <Link href={`/v/${snippet.id}`} className="block flex-1">
           <Card.Header pb="2">
             <Flex align="flex-start" justify="space-between" gap="3">
               <Box minW="0" flex="1">

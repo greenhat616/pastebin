@@ -313,9 +313,9 @@ describe('Phase 4: React Compiler, Native Intl, Tailwind v4 & Next 16 Cache Comp
       expect(globalCss).toContain('@custom-variant dark')
 
       const darkModeFiles = [
-        'app/[locale]/(app)/_components/layout/Header.module.css',
-        'app/[locale]/(app)/v/[cuid]/_components/CodePreview.module.css',
-        'app/[locale]/(auth)/layout.module.css'
+        'app/(app)/_components/layout/Header.module.css',
+        'app/(app)/v/[cuid]/_components/CodePreview.module.css',
+        'app/(auth)/layout.module.css'
       ]
       for (const rel of darkModeFiles) {
         const css = fs.readFileSync(path.join(repoRoot, rel), 'utf8')

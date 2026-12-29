@@ -88,7 +88,7 @@ export default function Navigation(props: Props) {
         return (
           <Button key={item.key} {...buttonProps}>
             <Link
-              href={item.href as never}
+              href={item.href}
               aria-current={item.current ? 'page' : undefined}
             >
               {item.current && (
