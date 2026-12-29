@@ -342,3 +342,19 @@ model VerificationToken {
   @@unique([identifier, token])
   @@map("verification_tokens")
 }
+
+model WeatherDailyCache {
+  cityId    String   @id @map("city_id")
+  cacheKey  String   @map("cache_key")
+  forecast  Json?
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@map("weather_daily_cache")
+}
+
+model WeatherMonthlyUsage {
+  month    String @id
+  requests Int
+
+  @@map("weather_monthly_usage")
+}

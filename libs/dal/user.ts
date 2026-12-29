@@ -1,3 +1,5 @@
+import { weatherConfig } from '@/libs/weather/config'
+import { weatherAccount, type WeatherAccount } from '@/libs/weather/preferences'
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import { getCurrentActiveUser } from '@/libs/dal/auth'
 import client from '@/libs/prisma/client'
@@ -14,6 +16,7 @@ export const SAFE_USER_PROFILE_SELECT = {
 } as const
 
 export type SafeUserProfileDTO = {
+  weather?: WeatherAccount
   id: string
   email: string
   name: string | null
@@ -42,16 +45,22 @@ export const getSafeUserProfileDTO = cache(
     if (!resolvedUserId || (userId !== undefined && userId !== resolvedUserId))
       return null
 
+    const enabled = !!weatherConfig()
     const user = await client.user.findUnique({
       where: {
         id: resolvedUserId
       },
-      select: SAFE_USER_PROFILE_SELECT
+      select: {
+        ...SAFE_USER_PROFILE_SELECT,
+        ...(enabled ? { extraFields: true } : {})
+      }
     })
     if (!user) return null
 
+    const { extraFields, ...profile } = user
     return {
-      ...user,
+      ...profile,
+      ...(enabled ? { weather: weatherAccount(user.id, extraFields) } : {}),
       avatarUrl: buildUserAvatarUrl(user.email, user.avatar)
     }
   }
