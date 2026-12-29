@@ -1,4 +1,5 @@
 'use client'
+import { useAuthCaptcha } from '@/components/captcha/useAuthCaptcha'
 
 import { signInWithPasswordAction } from '@/actions/auth'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 export default function Credentials() {
   const t = useTranslations()
+  const captcha = useAuthCaptcha('login_password')
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get('callbackUrl') || undefined
@@ -110,11 +112,17 @@ export default function Credentials() {
       onSubmit: SignInWithPasswordSchema
     },
     onSubmit: async ({ value }) => {
-      await signInWithPassword({
-        email: value.email,
-        password: value.password,
-        callbackUrl
-      })
+      if (!captcha.ready) return
+      try {
+        await signInWithPassword({
+          captcha: captcha.proof,
+          email: value.email,
+          password: value.password,
+          callbackUrl
+        })
+      } finally {
+        captcha.refresh()
+      }
     }
   })
 
@@ -181,6 +189,7 @@ export default function Credentials() {
         }}
       </form.Field>
 
+      {captcha.widget}
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(isSubmitting) => {
           const loading = isSubmitting || isPasswordPending
@@ -190,7 +199,7 @@ export default function Credentials() {
               size="lg"
               rounded="xl"
               loading={loading}
-              disabled={loading || passkeyPending}
+              disabled={!captcha.ready || loading || passkeyPending}
               loadingText={t('auth.signin.credentials.loading')}
               type="submit"
             >

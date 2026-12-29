@@ -1,5 +1,6 @@
 import { CredentialsAuthType } from '@/enums/app'
 import { z } from 'zod'
+import { proofSchema } from '@/libs/captcha/proof'
 
 /**
  * Verify the auth type
@@ -161,6 +162,7 @@ export const SignUpWithPasswordSchema = z
 export const SignUpWithPasswordActionSchema = z
   .object({
     ...signUpWithPasswordBaseShape,
+    captcha: proofSchema.optional(),
     callbackUrl: z.string().optional()
   })
   .refine((data) => data.password === data.password_confirmation, {
@@ -202,12 +204,14 @@ export const SignInWithPasswordSchema = z.object({
 })
 
 export const SignInWithPasswordActionSchema = SignInWithPasswordSchema.extend({
+  captcha: proofSchema.optional(),
   callbackUrl: z.string().optional()
 })
 
 export type SignInWithPassword = z.infer<typeof SignInWithPasswordSchema>
 
 export const ForgotPasswordSchema = z.object({
+  captcha: proofSchema.optional(),
   email: z.email({
     error: 'auth.forgot_password.form.feedback.email.invalid'
   })
@@ -217,6 +221,7 @@ export type ForgotPassword = z.infer<typeof ForgotPasswordSchema>
 
 export const PasswordResetSchema = z
   .object({
+    captcha: proofSchema.optional(),
     token: z
       .string({
         error: 'auth.reset_password.form.feedback.token.required'

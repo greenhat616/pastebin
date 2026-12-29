@@ -11,6 +11,7 @@ import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkDashboard } from './dashboard-postgres'
 import { checkGovernance } from './admin-governance'
+import { checkAuthCaptcha } from './auth-captcha-postgres'
 import { checkCaptcha } from './admin-captcha'
 import { checkVerification } from './admin-verification'
 import { checkMail } from './admin-mail'
@@ -38,7 +39,17 @@ const expire = vi.fn()
 vi.mock('server-only', () => ({}))
 vi.mock('next/headers', () => ({
   headers: async () => request.getStore() ?? new Headers(),
-  cookies: async () => ({ set: expire })
+  cookies: async () => ({
+    set: expire,
+    get: (name: string) => {
+      const part = request
+        .getStore()
+        ?.get('cookie')
+        ?.split('; ')
+        .find((pair) => pair.startsWith(name + '='))
+      return part ? { value: part.slice(name.length + 1) } : undefined
+    }
+  })
 }))
 vi.mock('next/cache', () => ({
   io: vi.fn(),
@@ -54,6 +65,8 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/env.mjs', () => ({
   env: {
     NODE_ENV: 'test',
+    AUTH_GITHUB_ID: crypto.randomUUID(),
+    AUTH_GITHUB_SECRET: crypto.randomUUID(),
     CAPTCHA_PROVIDER: 'turnstile',
     CAPTCHA_ALLOWED_HOSTS: 'example.org,app.example.org',
     TURNSTILE_SITE_KEY: crypto.randomUUID(),
@@ -165,6 +178,12 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       await checkCaptcha(
         (fn) => run(admin, fn),
         (fn) => run(member, fn)
+      )
+      await checkAuthCaptcha(
+        (headers, fn) => request.run(headers, fn),
+        member,
+        c.email,
+        expire
       )
       await checkVisibility(alice, userId, marker)
       await run(admin, async () => {

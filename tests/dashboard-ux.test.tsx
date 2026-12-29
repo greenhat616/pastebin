@@ -85,6 +85,9 @@ vi.mock('next/navigation', () => ({
   })
 }))
 
+vi.mock('@/actions/auth-captcha', () => ({
+  authChallengeAction: async () => ({ data: { required: false } })
+}))
 vi.mock('@/libs/auth/client', () => ({
   authClient: {
     signOut: mockSignOut,

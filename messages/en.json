@@ -11,7 +11,7 @@
       "captchaTestFirst": "Run a successful test with the current settings first.",
       "captchaPassed": "Verification passed",
       "captchaFailed": "Verification failed. Try again later.",
-      "captchaPreview": "You can test and save settings now. Checks on these actions are not active yet.",
+      "captchaPreview": "Authentication checks are active when enabled. Publishing checks are not available yet.",
       "saveCaptcha": "Save settings",
       "scenes": {
         "snippet_member": "Create snippet as member",
@@ -695,6 +695,8 @@
     }
   },
   "errors": {
+    "captcha_required": "Complete verification and try again.",
+    "captcha_retry": "Retry verification",
     "sign_in_to_publish": "Sign in and verify your email to publish.",
     "verify_to_publish": "Verify your email in Settings to publish.",
     "unauthorized": "Authentication required",

@@ -1,4 +1,5 @@
 import 'server-only'
+import { proofSchema } from '@/libs/captcha/proof'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { ActionError } from '@/libs/action-error'
@@ -10,11 +11,7 @@ import {
   type CaptchaPolicy
 } from '@/libs/settings/schema'
 import { turnstileConfig, forcedActions } from '@/libs/captcha/config'
-import {
-  issueAdminTest,
-  verifyAdminTest,
-  proofSchema
-} from '@/libs/captcha/challenges'
+import { issueAdminTest, verifyAdminTest } from '@/libs/captcha/challenges'
 import client from '@/libs/prisma/client'
 import { govern, stale, evidence } from './governance'
 import { lockAdmin, lockRequest } from './locks'

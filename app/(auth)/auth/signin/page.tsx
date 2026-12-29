@@ -19,7 +19,7 @@ function SignInPageIntlProviders({ children }: { children: React.ReactNode }) {
   const locale = useLocale()
   return (
     <IntlClientProvider
-      messages={pick(messages, 'auth.signin') as AbstractIntlMessages}
+      messages={pick(messages, 'auth.signin', 'errors') as AbstractIntlMessages}
       locale={locale}
     >
       {children}

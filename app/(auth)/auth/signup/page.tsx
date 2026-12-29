@@ -20,6 +20,7 @@ function SignUpIntlProvider({ children }: { children: React.ReactNode }) {
         pick(
           messages,
           'auth.signup.form',
+          'errors',
           'auth.type',
           'auth.signin'
         ) as AbstractIntlMessages

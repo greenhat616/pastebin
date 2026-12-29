@@ -1,5 +1,11 @@
 'use server'
 
+import type { Proof } from '@/libs/captcha/types'
+import {
+  proofHeaders,
+  proofIdHeader,
+  proofTokenHeader
+} from '@/libs/captcha/proof'
 import { env } from '@/env.mjs'
 import type { Prisma } from '@/generated/prisma/client'
 import { auth } from '@/libs/auth'
@@ -18,6 +24,18 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 
+async function authHeaders(proof?: Proof) {
+  const result = new Headers(await headers())
+  result.delete(proofIdHeader)
+  result.delete(proofTokenHeader)
+  for (const [name, value] of Object.entries(proofHeaders(proof)))
+    result.set(name, value)
+  return result
+}
+function throwCaptcha(error: unknown) {
+  if (isBetterAuthErrorCode(error, ['CAPTCHA_REQUIRED']))
+    throw new ActionError('VALIDATION_FAILED', 'errors.captcha_required')
+}
 function isBetterAuthErrorCode(error: unknown, codes: string[]): boolean {
   if (!(error instanceof APIError)) return false
   const body = error.body as { code?: string; message?: string } | undefined
@@ -42,9 +60,10 @@ export const signInWithPasswordAction = publicActionClient
           email: parsedInput.email,
           password: parsedInput.password
         },
-        headers: await headers()
+        headers: await authHeaders(parsedInput.captcha)
       })
     } catch (error) {
+      throwCaptcha(error)
       if (isBetterAuthErrorCode(error, ['ACCOUNT_SUSPENDED'])) {
         throw new ActionError('ACCOUNT_SUSPENDED', 'errors.account_suspended', {
           fallbackMessage: 'Your account has been suspended.'
@@ -83,10 +102,11 @@ export const signUpWithPasswordAction = publicActionClient
           password: parsedInput.password,
           name: parsedInput.nickname
         },
-        headers: await headers()
+        headers: await authHeaders(parsedInput.captcha)
       })
       createdUserId = res?.user?.id
     } catch (error) {
+      throwCaptcha(error)
       if (
         isBetterAuthErrorCode(error, [
           'USER_ALREADY_EXISTS',
@@ -137,13 +157,18 @@ export const requestPasswordResetAction = publicActionClient
   .outputSchema(z.object({ requested: z.literal(true) }))
   .action(async ({ parsedInput }) => {
     const redirectTo = `${new URL(env.NEXT_PUBLIC_APP_URL).origin}/auth/password/reset`
-    await auth.api.requestPasswordReset({
-      body: {
-        email: parsedInput.email,
-        redirectTo
-      },
-      headers: await headers()
-    })
+    try {
+      await auth.api.requestPasswordReset({
+        body: {
+          email: parsedInput.email,
+          redirectTo
+        },
+        headers: await authHeaders(parsedInput.captcha)
+      })
+    } catch (error) {
+      throwCaptcha(error)
+      throw error
+    }
     return { requested: true as const }
   })
 
@@ -161,9 +186,10 @@ export const resetPasswordAction = publicActionClient
           token: parsedInput.token,
           newPassword: parsedInput.password
         },
-        headers: await headers()
+        headers: await authHeaders(parsedInput.captcha)
       })
     } catch (error) {
+      throwCaptcha(error)
       if (error instanceof APIError) {
         throw new ActionError(
           'VALIDATION_FAILED',

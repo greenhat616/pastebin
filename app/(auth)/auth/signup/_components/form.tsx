@@ -1,4 +1,6 @@
 'use client'
+import { useAuthCaptcha } from '@/components/captcha/useAuthCaptcha'
+import { preparePasskeySignupAction } from '@/actions/auth-captcha'
 
 import { signUpWithPasswordAction } from '@/actions/auth'
 import { Button } from '@/components/ui/button'
@@ -44,6 +46,11 @@ export default function SignUpForm() {
     ? authType
     : CredentialsAuthType.Password
 
+  const captcha = useAuthCaptcha(
+    effectiveAuthType === CredentialsAuthType.Password
+      ? 'signup_password'
+      : 'signup_passkey'
+  )
   const {
     executeAsync: signUpWithPassword,
     isPending: isPasswordPending,
@@ -100,19 +107,36 @@ export default function SignUpForm() {
       }
     },
     onSubmit: async ({ value }) => {
+      if (!captcha.ready) return
       if (effectiveAuthType === CredentialsAuthType.Password) {
-        await signUpWithPassword({
-          email: value.email,
-          nickname: value.nickname,
-          password: value.password,
-          password_confirmation: value.password_confirmation,
-          callbackUrl
-        })
+        try {
+          await signUpWithPassword({
+            captcha: captcha.proof,
+            email: value.email,
+            nickname: value.nickname,
+            password: value.password,
+            password_confirmation: value.password_confirmation,
+            callbackUrl
+          })
+        } finally {
+          captcha.refresh()
+        }
         return
       }
 
       setPasskeyPending(true)
       try {
+        if (captcha.proof) {
+          const ticket = await preparePasskeySignupAction({
+            email: value.email,
+            name: value.nickname,
+            captcha: captcha.proof
+          })
+          if (!ticket.data?.ready) {
+            toaster.error({ title: t('errors.captcha_required') })
+            return
+          }
+        }
         const res = await authClient.passkey.addPasskey({
           name: value.nickname,
           context: JSON.stringify({
@@ -134,7 +158,10 @@ export default function SignUpForm() {
         const target = sanitizeCallbackUrl(callbackUrl, window.location.origin)
         router.push(target)
         router.refresh()
+      } catch {
+        toaster.error({ title: t('errors.operation_failed') })
       } finally {
+        captcha.refresh()
         setPasskeyPending(false)
       }
     }
@@ -256,6 +283,7 @@ export default function SignUpForm() {
         </>
       )}
 
+      {captcha.widget}
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(isSubmitting) => {
           const loading = isSubmitting || isBusy
@@ -265,7 +293,7 @@ export default function SignUpForm() {
               size="lg"
               rounded="xl"
               loading={loading}
-              disabled={loading}
+              disabled={loading || !captcha.ready}
               loadingText={t('auth.signup.form.loading')}
               type="submit"
             >

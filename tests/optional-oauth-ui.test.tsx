@@ -29,6 +29,9 @@ const {
   mockGetUserPasskeys: vi.fn()
 }))
 
+vi.mock('@/actions/auth-captcha', () => ({
+  authChallengeAction: async () => ({ data: { required: false } })
+}))
 vi.mock('server-only', () => ({}))
 
 vi.mock('@/libs/auth/oauth', () => ({

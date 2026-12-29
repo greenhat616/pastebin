@@ -22,7 +22,16 @@ import {
   verifyPassword
 } from '@/libs/services/users/user'
 import { passkey } from '@better-auth/passkey'
-import { betterAuth } from 'better-auth'
+import { enforceAuthCaptcha } from '@/libs/captcha/auth'
+import {
+  beforeRegistration,
+  bindRegistration,
+  optionsPath,
+  finishPath,
+  parsePasskeySignupContext,
+  checkRegistrationContext
+} from '@/libs/captcha/passkey'
+import { betterAuth, getCurrentAdapter } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import {
   APIError,
@@ -33,7 +42,6 @@ import { deleteSessionCookie } from 'better-auth/cookies'
 import { nextCookies } from 'better-auth/next-js'
 import crypto from 'node:crypto'
 import 'server-only'
-import { z } from 'zod'
 
 type BetterAuthEnv = Pick<
   typeof env,
@@ -72,21 +80,6 @@ export function resolveAuthSecret(
   }
 
   return undefined
-}
-
-const PasskeySignupContextSchema = z.object({
-  email: z.email(),
-  name: z.string().trim().min(1).max(64)
-})
-
-function parsePasskeySignupContext(context: string | null | undefined) {
-  if (!context) return null
-  try {
-    const parsed = PasskeySignupContextSchema.safeParse(JSON.parse(context))
-    return parsed.success ? parsed.data : null
-  } catch {
-    return null
-  }
 }
 
 export async function assertCanDeletePasskey(userId: string) {
@@ -136,13 +129,26 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
       new URL(authEnv.NEXT_PUBLIC_APP_URL).origin
     ],
     database: prismaAdapter(client, {
-      provider: 'postgresql'
+      provider: 'postgresql',
+      transaction: true
     }),
     user: {
       fields: {
         image: 'avatar'
       },
       additionalFields: {
+        deletedAt: {
+          type: 'date',
+          input: false,
+          required: false,
+          returned: false
+        },
+        extraFields: {
+          type: 'json',
+          input: false,
+          required: false,
+          returned: false
+        },
         role: {
           type: 'number',
           defaultValue: Role.User,
@@ -220,11 +226,20 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
       },
       session: {
         create: {
-          before: async (session) => {
-            const user = await client.user.findUnique({
-              where: { id: session.userId },
-              select: { isSuspend: true, deletedAt: true }
-            })
+          before: async (session, ctx = null) => {
+            // A newly registered user is visible only inside the adapter transaction.
+            const user = ctx
+              ? await (
+                  await getCurrentAdapter(ctx.context.adapter)
+                ).findOne<{ isSuspend: boolean; deletedAt: Date | null }>({
+                  model: 'user',
+                  where: [{ field: 'id', value: session.userId }],
+                  select: ['isSuspend', 'deletedAt']
+                })
+              : await client.user.findUnique({
+                  where: { id: session.userId },
+                  select: { isSuspend: true, deletedAt: true }
+                })
             if (!user || user.deletedAt) {
               throw new APIError('UNAUTHORIZED', {
                 code: 'UNAUTHORIZED',
@@ -268,6 +283,9 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
             })
           }
         }
+        if (ctx.path === optionsPath || ctx.path === finishPath)
+          return beforeRegistration(ctx)
+        await enforceAuthCaptcha(ctx)
         if (ctx.path === '/request-password-reset') {
           const resetFinish = resetDeadline()
           if (!(await allowReset(ctx.body?.email))) {
@@ -337,6 +355,7 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === optionsPath) return bindRegistration(ctx)
         if (ctx.path !== '/request-password-reset') return
         const { resetFinish } = ctx.context as typeof ctx.context & {
           resetFinish?: number
@@ -351,7 +370,7 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
         origin: appURL.origin,
         registration: {
           requireSession: false,
-          resolveUser: async ({ context }) => {
+          resolveUser: async ({ ctx, context }) => {
             const signup = parsePasskeySignupContext(context)
             if (!signup) {
               throw new APIError('BAD_REQUEST', {
@@ -360,6 +379,7 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
                   'Valid email and nickname are required for passkey sign-up.'
               })
             }
+            await checkRegistrationContext(ctx, signup)
             const existing = await client.user.findUnique({
               where: { email: signup.email },
               select: { id: true }
@@ -377,9 +397,8 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
             }
           },
           afterVerification: async ({ ctx, context }) => {
-            if (ctx.context.session?.user?.id) {
-              return { userId: ctx.context.session.user.id }
-            }
+            const session = await getAuthoritativeSessionFromCtx(ctx)
+            if (session) return { userId: session.user.id }
             const signup = parsePasskeySignupContext(context)
             if (!signup) {
               throw new APIError('BAD_REQUEST', {
@@ -387,27 +406,32 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
                 message: 'Invalid passkey sign-up context.'
               })
             }
-            const existing = await client.user.findUnique({
-              where: { email: signup.email },
-              select: { id: true }
-            })
+            const existing = await ctx.context.internalAdapter.findUserByEmail(
+              signup.email
+            )
             if (existing) {
               throw new APIError('CONFLICT', {
                 code: 'EMAIL_ALREADY_TAKEN',
                 message: 'Email has already been taken.'
               })
             }
-            const created = await client.user.create({
-              data: {
+            // The plugin runs this callback, passkey persistence and sign-in
+            // inside one adapter transaction when createSession is set.
+            await checkRegistrationContext(ctx, signup)
+            if (!ctx.body?.createSession)
+              throw new APIError('BAD_REQUEST', {
+                code: 'INVALID_SIGNUP_CONTEXT',
+                message: 'Session required.'
+              })
+            const created = await ctx.context.internalAdapter.createUser(
+              {
                 email: signup.email,
                 name: signup.name,
                 emailVerified: false,
-                role: Role.User,
-                isSuspend: false,
                 extraFields: { passwordGenerated: true, hasPassword: false }
               },
-              select: { id: true }
-            })
+              { method: 'passkey' }
+            )
             return { userId: created.id }
           }
         }

@@ -11,7 +11,7 @@
       "captchaTestFirst": "请先通过当前配置的验证测试",
       "captchaPassed": "验证通过",
       "captchaFailed": "验证失败，请稍后重试",
-      "captchaPreview": "目前仅可测试和保存设置，各项操作尚未启用验证。",
+      "captchaPreview": "已支持账号相关操作，发布和评论设置暂不生效。",
       "saveCaptcha": "保存设置",
       "scenes": {
         "snippet_member": "登录后新建片段",
@@ -695,6 +695,8 @@
     }
   },
   "errors": {
+    "captcha_required": "请完成人机验证后重试",
+    "captcha_retry": "重新验证",
     "sign_in_to_publish": "请先登录并验证邮箱",
     "verify_to_publish": "请先在设置中验证邮箱",
     "unauthorized": "请先登录",
