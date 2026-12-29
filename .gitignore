@@ -33,6 +33,7 @@ yarn-error.log*
 
 # edgeone (generated at build time with secret cron payload; never commit)
 edgeone.json
+/.edgeone/
 
 # typescript
 *.tsbuildinfo

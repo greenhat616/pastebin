@@ -73,6 +73,20 @@ To verify this flow locally, point `PG_URL` and `PG_DIRECT_URL` at an empty
 local database named `pesto_bootstrap_test`, run migrations and build, then
 run `node scripts/check-bootstrap.mjs` without other traffic.
 
+### EdgeOne deployment
+
+Set `NEXT_PUBLIC_APP_URL` at build time to the reachable origin of **this
+deployment**, including for previews. In standalone builds the proxy checks
+first-run status with an uncached request to `/api/installation` on that origin.
+The endpoint returns only a boolean and keeps Prisma in the Node.js function.
+Allow that request through any access controls without requiring browser
+cookies. Other builds query the database directly.
+
+Run `node scripts/check-standalone.mjs` after building with
+`NEXT_PRIVATE_STANDALONE=true`. It rebundles the proxy with OpenNext and
+reserves 1 MiB of the 5 MiB Edge Functions limit for platform code. After
+`edgeone makers build`, it also checks the complete local Edge and SSR packages.
+
 ### Access controls and suspension
 
 Apply the admin migrations with Prisma before starting the new application.

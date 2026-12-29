@@ -1,4 +1,3 @@
-import { needsSetup } from '@/libs/dal/installation'
 import {
   LOCALE_COOKIE_MAX_AGE,
   LOCALE_COOKIE_NAME,
@@ -10,6 +9,24 @@ import { getSessionCookie } from 'better-auth/cookies'
 import { NextRequest, NextResponse } from 'next/server'
 
 const PROTECTED_PREFIXES = ['/dashboard', '/admin', '/me'] as const
+
+async function needsSetup() {
+  if (process.env.PESTO_EDGE_PROXY !== '1') {
+    const installation = await import('@/libs/dal/installation')
+    return installation.needsSetup()
+  }
+
+  // Use the configured deployment, never a client-supplied Host header.
+  const url = new URL('/api/installation', process.env.NEXT_PUBLIC_APP_URL)
+  const response = await fetch(url, {
+    cache: 'no-store',
+    redirect: 'error'
+  })
+  if (!response.ok) throw new Error('Installation check failed')
+  const setup: unknown = await response.json()
+  if (typeof setup !== 'boolean') throw new Error('Invalid installation status')
+  return setup
+}
 
 function withLegacyLocaleCookie(
   res: NextResponse,
