@@ -138,8 +138,15 @@ export async function getVisibleRenderedPaste(
       ))
     }))
   )
-  // Highlighting can outlast a short TTL.
-  if (!isPasteVisible(paste)) return null
+  // Recheck the live row after highlighting, including concurrent removals.
+  if (
+    !isPasteVisible(paste) ||
+    !(await client.paste.findFirst({
+      where: { id: cuid, ...visiblePasteWhere() },
+      select: { id: true }
+    }))
+  )
+    return null
   return {
     id: paste.id,
     title: paste.title ?? '',
@@ -172,7 +179,7 @@ export function invalidatePasteCache(cuid: string): void {
 export const getPasteRevisions = cache(
   async (pasteId: string): Promise<PasteRevisionDTO[]> => {
     const revisions = await client.pasteRevision.findMany({
-      where: { pasteId },
+      where: { pasteId, paste: visiblePasteWhere() },
       orderBy: { version: 'desc' }
     })
 

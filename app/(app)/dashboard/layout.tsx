@@ -9,6 +9,9 @@ import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { Suspense } from 'react'
 import AsideNav from './_components/aside-nav'
+import { WorkspaceSwitch } from '../_components/layout/WorkspaceSwitch'
+import { env } from '@/env.mjs'
+import { Role } from '@/enums/user'
 
 export const metadata = noIndex
 
@@ -17,14 +20,32 @@ type DashboardLayoutProps = {
 }
 
 async function AsideNavSection() {
-  const [locale, messages] = await Promise.all([getLocale(), getMessages()])
-  return (
+  const [locale, messages, user] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getCurrentActiveUser()
+  ])
+  const nav = (
     <IntlClientProvider
       locale={locale}
       messages={pick(messages, 'dashboard.nav') as AbstractIntlMessages}
     >
       <AsideNav items={dashboardConfig.sidebarNavItems} />
     </IntlClientProvider>
+  )
+  if (user?.role !== Role.Admin || env.ADMIN_CONSOLE_ENABLED !== 'true')
+    return nav
+  return (
+    <Box
+      w={{ md: '216px' }}
+      flexShrink={0}
+      position={{ md: 'sticky' }}
+      top={{ md: '20' }}
+      alignSelf={{ md: 'flex-start' }}
+    >
+      <WorkspaceSwitch admin={false} />
+      {nav}
+    </Box>
   )
 }
 

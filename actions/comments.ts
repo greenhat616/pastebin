@@ -20,7 +20,10 @@ import {
 } from '@/libs/comments/validation'
 import client from '@/libs/prisma/client'
 import { withActiveWriter } from '@/libs/dal/write-session'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import {
+  visibleCommentWhere,
+  visiblePasteWhere
+} from '@/libs/prisma/visibility'
 import { ActionError, authActionClient } from '@/libs/safe-action'
 import type { Content } from '@/libs/validation/paste'
 import { headers } from 'next/headers'
@@ -100,7 +103,13 @@ export const createCommentAction = builtin
       const paste = await visible(tx, pasteId)
       const replay = async () => {
         const existing = await tx.comment.findFirst({
-          where: { clientMutationId, pasteId, userId, deletedAt: null },
+          where: {
+            clientMutationId,
+            pasteId,
+            userId,
+            ...visibleCommentWhere(),
+            paste: visiblePasteWhere()
+          },
           select: { id: true }
         })
         return existing?.id.toString()
@@ -121,7 +130,12 @@ export const createCommentAction = builtin
       let replyToUserId: string | null = null
       if (replyToCommentId) {
         const target = await tx.comment.findFirst({
-          where: { id: BigInt(replyToCommentId), pasteId, deletedAt: null }
+          where: {
+            id: BigInt(replyToCommentId),
+            pasteId,
+            ...visibleCommentWhere(),
+            paste: visiblePasteWhere()
+          }
         })
         if (!target) missing()
         parentId = target.parentId ?? target.id
@@ -129,7 +143,7 @@ export const createCommentAction = builtin
         // Replies always use the root's immutable anchor, even when replying to a reply.
         const root = target.parentId
           ? await tx.comment.findFirst({
-              where: { id: parentId, pasteId, parentId: null }
+              where: { id: parentId, pasteId, parentId: null, hiddenAt: null }
             })
           : target
         if (!root) missing()
@@ -223,7 +237,8 @@ export const updateCommentAction = builtin
           id: BigInt(commentId),
           pasteId,
           userId: ctx.user.id,
-          deletedAt: null,
+          ...visibleCommentWhere(),
+          paste: visiblePasteWhere(),
           version: expectedVersion
         },
         data: {
@@ -287,7 +302,8 @@ export const resolveCommentThreadAction = builtin
             id: BigInt(commentId),
             pasteId,
             parentId: null,
-            deletedAt: null,
+            ...visibleCommentWhere(),
+            paste: visiblePasteWhere(),
             lineStart: { not: null },
             version: expectedVersion,
             ...(paste.userId === ctx.user.id ? {} : { userId: ctx.user.id })

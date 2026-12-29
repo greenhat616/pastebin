@@ -1,7 +1,10 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
 import client from '@/libs/prisma/client'
-import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import {
+  visibleCommentWhere,
+  visiblePasteWhere
+} from '@/libs/prisma/visibility'
 import { commentsTag } from '@/libs/comments/cache'
 import {
   renderComment,
@@ -43,7 +46,7 @@ export async function getPasteComments(
   })
   if (!paste) return null
   const comments = await client.comment.findMany({
-    where: { pasteId, deletedAt: null, paste: visiblePasteWhere() },
+    where: { pasteId, ...visibleCommentWhere(), paste: visiblePasteWhere() },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
       user: { select: { id: true, name: true, avatar: true } },

@@ -1,5 +1,5 @@
 import { PasteType } from '@/enums/paste'
-import { pageMetadata, pasteMetadata } from '@/libs/metadata'
+import { adminMetadata, pageMetadata, pasteMetadata } from '@/libs/metadata'
 import en from '@/messages/en.json'
 import zh from '@/messages/zh-CN.json'
 import { createTranslator } from 'next-intl'
@@ -43,12 +43,25 @@ describe.each([
     robots: { index: false }
   }
 
+  it('keeps all admin titles localized and unindexed', async () => {
+    getTranslations.mockResolvedValue(
+      createTranslator({ locale, messages, namespace: 'metadata.admin' })
+    )
+    for (const section of Object.keys(
+      messages.metadata.admin
+    ) as (keyof typeof en.metadata.admin)[]) {
+      expect(await adminMetadata(section)).toEqual({
+        ...messages.metadata.admin[section],
+        robots: { index: false }
+      })
+    }
+  })
   it('only generates social cards on the public landing pages', async () => {
     getTranslations.mockResolvedValue(t)
     for (const key of Object.keys(
       en.metadata
     ) as (keyof typeof en.metadata)[]) {
-      if (key === 'paste') continue
+      if (key === 'paste' || key === 'admin') continue
       const m = await pageMetadata(key)
       const copy = messages.metadata[key]
       expect(m.description).toBe(copy.description)

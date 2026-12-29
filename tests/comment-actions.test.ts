@@ -92,7 +92,14 @@ it('checks scoped mutation replays, validates the parent and inherits its root, 
   }
   expect((await createCommentAction(reply)).serverError?.code).toBe('NOT_FOUND')
   expect(db.comment.findFirst).toHaveBeenCalledWith({
-    where: { pasteId: 'p', id: 42n, deletedAt: null }
+    where: {
+      pasteId: 'p',
+      id: 42n,
+      deletedAt: null,
+      hiddenAt: null,
+      OR: [{ parentId: null }, { parent: { hiddenAt: null } }],
+      paste: expect.objectContaining({ deletedAt: null })
+    }
   })
   expect(db.comment.createManyAndReturn).not.toHaveBeenCalled()
   const anchor = {

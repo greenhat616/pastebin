@@ -639,6 +639,7 @@ export const getRevisionDiffTokensAction = publicActionClient
     const revisions = await client.pasteRevision.findMany({
       where: {
         pasteId: paste.id,
+        paste: visiblePasteWhere(),
         version: { lte: parsedInput.version }
       },
       orderBy: { version: 'desc' },

@@ -18,6 +18,19 @@ const nextConfig = {
   reactStrictMode: true,
   reactCompiler: true,
   cacheComponents: true,
+  async headers() {
+    return ['/admin/:path*', '/api/admin/:path*'].map((source) => ({
+      source,
+      headers: [
+        {
+          key: 'Cache-Control',
+          value: 'private, no-store, max-age=0, must-revalidate'
+        },
+        { key: 'X-Robots-Tag', value: 'noindex' },
+        { key: 'Referrer-Policy', value: 'no-referrer' }
+      ]
+    }))
+  },
   partialPrefetching: true,
   skipTrailingSlashRedirect: true,
   serverExternalPackages: ['@node-rs/argon2', '@prisma/adapter-pg', 'shiki'],
