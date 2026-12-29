@@ -128,3 +128,9 @@
     }
   }
 }
+
+@media (max-width: 359px) {
+  .header .main .brand-name {
+    display: none;
+  }
+}

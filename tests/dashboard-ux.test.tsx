@@ -53,6 +53,7 @@ vi.mock('@/actions/user', () => ({
   modifyPasswordAction: vi.fn()
 }))
 
+vi.mock('@/actions/notifications', () => ({}))
 vi.mock('@/libs/navigation', () => ({
   Link: ({
     href,

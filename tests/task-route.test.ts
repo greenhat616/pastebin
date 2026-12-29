@@ -1,3 +1,4 @@
+import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { Role } from '@/enums/user'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -36,6 +37,9 @@ const { mockPrisma, mockEnv, mockInvalidatePasteCache } = vi.hoisted(() => {
   }
 })
 
+vi.mock('@/libs/comments/cache', () => ({
+  invalidatePasteCommentsCache: vi.fn()
+}))
 vi.mock('server-only', () => ({}))
 vi.mock('@/env.mjs', () => ({ env: mockEnv }))
 vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
@@ -72,6 +76,7 @@ describe('/api/task route handlers', () => {
       expect(res.status).toBe(200)
       expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
       expect(mockInvalidatePasteCache).toHaveBeenCalledWith('expired-1')
+      expect(invalidatePasteCommentsCache).toHaveBeenCalledWith('expired-1')
     })
 
     it('returns 401 when Authorization Bearer token is wrong', async () => {
@@ -124,6 +129,7 @@ describe('/api/task route handlers', () => {
       })
       expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
       expect(mockInvalidatePasteCache).toHaveBeenCalledWith('expired-2')
+      expect(invalidatePasteCommentsCache).toHaveBeenCalledWith('expired-2')
     })
 
     it('returns 200 when Authorization Bearer header is valid', async () => {

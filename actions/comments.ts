@@ -1,0 +1,244 @@
+'use server'
+
+import { env } from '@/env.mjs'
+import type { Prisma } from '@/generated/prisma/client'
+import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
+import {
+  analyzeForWrite,
+  limitCandidates,
+  participants
+} from '@/libs/comments/participants'
+import { reconcile } from '@/libs/comments/reconcile'
+import { publicName } from '@/libs/comments/shared'
+import type { Candidate, FileAnchor } from '@/libs/comments/types'
+import {
+  candidatesInput,
+  createInput,
+  updateInput,
+  deleteInput
+} from '@/libs/comments/validation'
+import client from '@/libs/prisma/client'
+import { visiblePasteWhere } from '@/libs/prisma/visibility'
+import { ActionError, authActionClient } from '@/libs/safe-action'
+import type { Content } from '@/libs/validation/paste'
+import { headers } from 'next/headers'
+
+function missing(): never {
+  throw new ActionError('NOT_FOUND', 'comments.unavailable')
+}
+
+const builtin = authActionClient.use(({ next }) => {
+  if ((env.COMMENTS_PROVIDER ?? 'builtin') !== 'builtin') missing()
+  return next()
+})
+
+async function visible(tx: Prisma.TransactionClient, id: string) {
+  const paste = await tx.paste.findFirst({
+    where: { id, ...visiblePasteWhere() },
+    select: { userId: true, currentVersion: true }
+  })
+  return paste ?? missing()
+}
+
+export const listPasteMentionCandidatesAction = builtin
+  .metadata({ actionName: 'listPasteMentionCandidates' })
+  .inputSchema(candidatesInput)
+  .action(
+    async ({ parsedInput: { pasteId, query }, ctx }): Promise<Candidate[]> => {
+      const h = await headers()
+      limitCandidates(
+        ctx.user.id,
+        h.get('x-real-ip') ??
+          h.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+          ''
+      )
+      const { userId } = await visible(client, pasteId)
+      const users = await client.user.findMany({
+        where: {
+          ...participants(pasteId, userId),
+          NOT: { name: { contains: '@' } },
+          ...(query
+            ? {
+                name: {
+                  contains: query.replace(/[\\%_]/g, '\\$&'),
+                  mode: 'insensitive'
+                }
+              }
+            : {})
+        },
+        select: { name: true, id: true, avatar: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: 8
+      })
+      return users.map((u) => ({
+        userId: u.id,
+        displayName: publicName(u),
+        shortPublicId: u.id.slice(-4),
+        roleTag: u.id === userId ? 'author' : 'participant',
+        avatarUrl: u.avatar
+      }))
+    }
+  )
+
+export const createCommentAction = builtin
+  .metadata({ actionName: 'createComment' })
+  .inputSchema(createInput)
+  .action(async ({ parsedInput: input, ctx }) => {
+    const {
+      pasteId,
+      content,
+      clientMutationId,
+      replyToCommentId,
+      targetFileId,
+      targetFilename,
+      targetRevision
+    } = input
+    const userId = ctx.user.id
+    const id = await client.$transaction(async (tx) => {
+      const paste = await visible(tx, pasteId)
+      const replay = async () => {
+        const existing = await tx.comment.findFirst({
+          where: { clientMutationId, pasteId, userId, deletedAt: null },
+          select: { id: true }
+        })
+        return existing?.id.toString()
+      }
+      const existing = await replay()
+      if (existing) return existing
+
+      let anchor: FileAnchor = {
+        targetFileId: null,
+        targetRevision: null,
+        targetFilename: null
+      }
+      let parentId: bigint | null = null
+      let replyToUserId: string | null = null
+      if (replyToCommentId) {
+        const target = await tx.comment.findFirst({
+          where: { id: BigInt(replyToCommentId), pasteId, deletedAt: null }
+        })
+        if (!target) missing()
+        parentId = target.parentId ?? target.id
+        replyToUserId = target.userId
+        anchor = {
+          targetFileId: target.targetFileId,
+          targetRevision: target.targetRevision,
+          targetFilename: target.targetFilename
+        }
+      } else if (targetFileId || targetFilename) {
+        const row = await tx.paste.findFirst({
+          where: {
+            id: pasteId,
+            ...visiblePasteWhere(),
+            currentVersion: paste.currentVersion
+          },
+          select: { content: true }
+        })
+        const file = (row?.content as Content[] | undefined)?.find((f) =>
+          targetFileId
+            ? f.id === targetFileId
+            : !f.id &&
+              targetRevision === paste.currentVersion &&
+              f.filename === targetFilename
+        )
+        if (!file?.filename) missing()
+        anchor = {
+          targetFileId: file.id ?? null,
+          targetRevision: paste.currentVersion,
+          targetFilename: file.filename
+        }
+      }
+      const { mentions, excerpt } = await analyzeForWrite(
+        tx,
+        input,
+        paste.userId
+      )
+      // ON CONFLICT DO NOTHING also handles two concurrent retries of the same request.
+      const [created] = await tx.comment.createManyAndReturn({
+        data: [
+          {
+            ...anchor,
+            userId,
+            pasteId,
+            content,
+            mentions,
+            clientMutationId,
+            parentId,
+            replyToUserId
+          }
+        ],
+        skipDuplicates: true
+      })
+      if (!created) return (await replay()) ?? missing()
+      await reconcile(tx, created, paste.userId, excerpt)
+      return created.id.toString()
+    })
+    invalidatePasteCommentsCache(pasteId)
+    return { id }
+  })
+
+export const updateCommentAction = builtin
+  .metadata({ actionName: 'updateComment' })
+  .inputSchema(updateInput)
+  .action(async ({ parsedInput: input, ctx }) => {
+    const { pasteId, commentId, expectedVersion, content } = input
+    await client.$transaction(async (tx) => {
+      const paste = await visible(tx, pasteId)
+      const { mentions, excerpt } = await analyzeForWrite(
+        tx,
+        input,
+        paste.userId
+      )
+      const [comment] = await tx.comment.updateManyAndReturn({
+        where: {
+          id: BigInt(commentId),
+          pasteId,
+          userId: ctx.user.id,
+          deletedAt: null,
+          version: expectedVersion
+        },
+        data: {
+          content,
+          mentions,
+          editedAt: new Date(),
+          version: { increment: 1 }
+        }
+      })
+      if (!comment) throw new ActionError('CONFLICT', 'comments.edit_conflict')
+      await reconcile(tx, comment, paste.userId, excerpt)
+    })
+    invalidatePasteCommentsCache(pasteId)
+    return { id: commentId }
+  })
+
+export const deleteCommentAction = builtin
+  .metadata({ actionName: 'deleteComment' })
+  .inputSchema(deleteInput)
+  .action(
+    async ({ parsedInput: { pasteId, commentId, expectedVersion }, ctx }) => {
+      await client.$transaction(async (tx) => {
+        await visible(tx, pasteId)
+        const id = BigInt(commentId)
+        const result = await tx.comment.updateMany({
+          where: {
+            id,
+            pasteId,
+            userId: ctx.user.id,
+            version: expectedVersion,
+            deletedAt: null
+          },
+          data: {
+            deletedAt: new Date(),
+            content: '',
+            mentions: [],
+            version: { increment: 1 }
+          }
+        })
+        if (!result.count)
+          throw new ActionError('CONFLICT', 'comments.edit_conflict')
+        await tx.notification.deleteMany({ where: { pasteId, commentId: id } })
+      })
+      invalidatePasteCommentsCache(pasteId)
+      return { id: commentId }
+    }
+  )

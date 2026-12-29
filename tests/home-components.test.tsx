@@ -30,6 +30,7 @@ vi.mock('@/actions/paste', () => ({
   renderPastePreviewAction: mockRenderPastePreviewAction
 }))
 
+vi.mock('@/actions/notifications', () => ({}))
 vi.mock('@/libs/navigation', () => ({
   Link: ({
     href,

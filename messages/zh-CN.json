@@ -83,8 +83,28 @@
     },
     "notifications": {
       "heading": "通知",
-      "subtitle": "查看来自您账号的通知消息。",
-      "empty": "暂无通知。"
+      "subtitle": "查看与你相关的片段评论、回复和提及。",
+      "empty": "暂无通知。",
+      "bell": "通知（{count} 条未读）",
+      "all": "全部",
+      "unread": "未读",
+      "view_all": "查看全部通知",
+      "mark_all": "全部标为已读",
+      "marked_read": "已标为已读",
+      "marked_unread": "已标为未读",
+      "mark_read": "标为已读",
+      "mark_unread": "标为未读",
+      "failed": "操作失败，请重试。",
+      "previous": "上一页",
+      "next": "下一页",
+      "COMMENT_ON_PASTE": "评论",
+      "REPLY_TO_COMMENT": "回复",
+      "MENTION_IN_COMMENT": "提及",
+      "event": {
+        "COMMENT_ON_PASTE": "评论了你的片段",
+        "REPLY_TO_COMMENT": "回复了你的评论",
+        "MENTION_IN_COMMENT": "提到了你"
+      }
     },
     "settings": {
       "heading": "设置",
@@ -512,7 +532,8 @@
       }
     },
     "lines": "{count} 行",
-    "file_count": "{count} 文件"
+    "file_count": "{count} 文件",
+    "comment_file": "针对此文件评论"
   },
   "auth": {
     "type": {
@@ -658,5 +679,54 @@
         }
       }
     }
+  },
+  "comments": {
+    "heading": "评论讨论",
+    "all": "全部文件",
+    "filter": "按文件筛选",
+    "target": "评论位置",
+    "global": "整个片段",
+    "author": "片段作者",
+    "participant": "参与者",
+    "edited": "已编辑",
+    "copy": "复制评论链接",
+    "copied": "链接已复制",
+    "reply": "回复",
+    "reply_to": "回复 {name}",
+    "quote": "引用",
+    "edit": "编辑评论",
+    "delete": "删除",
+    "confirm": "确认删除",
+    "cancel": "取消",
+    "removed": "已删除评论",
+    "deleted": "此评论已删除。",
+    "empty": "还没有评论，来聊聊吧。",
+    "signin": "登录后评论",
+    "write": "发表评论",
+    "post": "发布评论",
+    "save": "保存修改",
+    "posted": "评论已发布",
+    "saved": "修改已保存",
+    "placeholder": "写下你的想法，或提及参与者…",
+    "rich": "富文本",
+    "source": "Markdown 源码",
+    "fallback": "切换富文本可能改变格式，已保留原始 Markdown 源码。",
+    "failed": "操作失败，请重试。",
+    "historical": "{name}（v{revision} 历史文件）",
+    "renamed": "（评论于 v{revision} {name}）",
+    "disabled": "当前站点未启用原生评论，无法定位历史评论 #comment-{id}。",
+    "rate_limit": "查询过于频繁，请稍后再试。",
+    "edit_conflict": "评论已变更，请刷新后重新编辑。",
+    "unavailable": "片段、文件或评论已不可用。",
+    "too_many": "最多可提及 10 位用户。",
+    "bold": "加粗",
+    "italic": "斜体",
+    "strike": "删除线",
+    "list": "无序列表",
+    "tasks": "任务列表",
+    "code": "代码块",
+    "table": "插入表格",
+    "emoji": "表情",
+    "mention": "提及参与者"
   }
 }

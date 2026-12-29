@@ -1,22 +1,50 @@
-import { getTranslations } from 'next-intl/server'
-import { HiOutlineInbox } from 'react-icons/hi2'
+import { IntlClientProvider } from '@/components/server-provider'
+import { InboxList } from '@/components/notifications'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
+import { listUserNotifications } from '@/libs/dal/notifications'
+import { getLocale, getMessages, getTranslations } from 'next-intl/server'
+import { z } from 'zod'
 import Header from '../_components/header'
 import Shell from '../_components/shell'
 
-export default async function NotificationsPage() {
-  const t = await getTranslations('dashboard.notifications')
+const filterSchema = z.enum([
+  'all',
+  'unread',
+  'COMMENT_ON_PASTE',
+  'REPLY_TO_COMMENT',
+  'MENTION_IN_COMMENT'
+])
+export default async function NotificationsPage({
+  searchParams
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const [user, t, locale, messages, params] = await Promise.all([
+    getCurrentActiveUser(),
+    getTranslations('dashboard.notifications'),
+    getLocale(),
+    getMessages(),
+    searchParams
+  ])
+  if (!user) return null
+  const filter = filterSchema.catch('all').parse(params.filter)
+  const page = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100000)
+    .catch(1)
+    .parse(params.page)
+  const inbox = await listUserNotifications(user.id, filter, page)
   return (
     <Shell>
       <Header heading={t('heading')} text={t('subtitle')} />
-      <div className="rounded-xl mt-10">
-        <div className="flex items-center h-[150px] justify-center">
-          <HiOutlineInbox size={50} className="text-muted-foreground/40" />
-        </div>
-
-        <h2 className="text-center text-sm text-muted-foreground">
-          {t('empty')}
-        </h2>
-      </div>
+      <IntlClientProvider
+        locale={locale}
+        messages={{ dashboard: messages.dashboard }}
+      >
+        <InboxList inbox={inbox} filter={filter} page={page} />
+      </IntlClientProvider>
     </Shell>
   )
 }

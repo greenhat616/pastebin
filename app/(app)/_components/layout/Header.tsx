@@ -1,5 +1,6 @@
 'use client'
 
+import { NotificationBell } from '@/components/notifications'
 import AnimatedLogo from '@/components/animated-logo'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -23,7 +24,6 @@ import { useState } from 'react'
 import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineBars3,
-  HiOutlineBell,
   HiOutlineCog6Tooth,
   HiOutlineDocumentText,
   HiOutlineHome,
@@ -33,6 +33,7 @@ import styles from './Header.module.css'
 import Navigation from './header/Navigation'
 
 type Props = {
+  unread?: number
   className?: string
   session: HeaderSessionDTO | null
 }
@@ -154,21 +155,7 @@ export function Header(props: Props) {
               </>
             ) : (
               <>
-                <IconButton
-                  type="button"
-                  variant="ghost"
-                  colorPalette="gray"
-                  size="sm"
-                  rounded="lg"
-                  color="fg.muted"
-                  _hover={{ bg: 'bg.subtle', color: 'fg' }}
-                  aria-label="Notifications"
-                  onClick={() => {
-                    router.push('/dashboard/notifications')
-                  }}
-                >
-                  <HiOutlineBell className="h-5 w-5" aria-hidden="true" />
-                </IconButton>
+                <NotificationBell unread={props.unread ?? 0} />
 
                 <MenuRoot positioning={{ placement: 'bottom-end', gutter: 8 }}>
                   <MenuTrigger asChild>

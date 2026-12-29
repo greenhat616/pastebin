@@ -1,3 +1,5 @@
+import { commentId } from '@/libs/comments/validation'
+import { CommentsSlot, builtinEnabled } from '@/libs/comments/providers'
 import { Avatar } from '@/components/ui/avatar'
 import { Tag } from '@/components/ui/tag'
 import { PasteType } from '@/enums/paste'
@@ -11,7 +13,9 @@ import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
 import { Box, Flex, Heading, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
-import { getLocale, getTimeZone } from 'next-intl/server'
+import { getLocale, getTimeZone, getTranslations } from 'next-intl/server'
+import { io } from 'next/cache'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import CodePreview from './_components/CodePreview'
 import CodePreviewIntlProvider from './_components/CodePreviewIntlProvider'
@@ -20,6 +24,7 @@ import PasteDetailWorkbench, {
 } from './_components/PasteDetailWorkbench'
 
 type Props = {
+  searchParams?: Promise<{ comment?: string }>
   params: Promise<{ cuid: string }>
 }
 
@@ -132,11 +137,17 @@ export default async function View(props: Props) {
     getLocale(),
     getCurrentSession()
   ])
+  // Expiration is checked against the request clock, including anonymous prefetches.
+  await io()
   const [timeZone, data] = await Promise.all([
     getTimeZone({ locale }),
     getVisibleRenderedPaste(cuid)
   ])
   if (!data) notFound()
+  const target = !builtinEnabled()
+    ? commentId.safeParse((await props.searchParams)?.comment).data
+    : undefined
+  const t = await getTranslations('comments')
 
   const isOwner = Boolean(
     session?.user?.id && data.userId && session.user.id === data.userId
@@ -148,6 +159,11 @@ export default async function View(props: Props) {
 
   return (
     <div>
+      {target && (
+        <Text role="status" mb="3" bg="bg.subtle" p="3" rounded="md">
+          {t('disabled', { id: target })}
+        </Text>
+      )}
       <SnippetDetailHeader data={data} locale={locale} timeZone={timeZone} />
       <CodePreviewIntlProvider>
         <PasteDetailWorkbench
@@ -156,9 +172,26 @@ export default async function View(props: Props) {
           isOwner={isOwner}
           locale={locale}
         >
-          <CodePreview files={data.files} pasteId={data.id} />
+          <CodePreview
+            files={data.files}
+            pasteId={data.id}
+            commentable={builtinEnabled() && isGistOrVersioned}
+          />
         </PasteDetailWorkbench>
       </CodePreviewIntlProvider>
+      <Suspense>
+        <CommentsSlot
+          pasteId={data.id}
+          pasteTitle={data.title}
+          files={data.files.map((f) => ({
+            fileId: f.id,
+            filename: f.filename,
+            syntax: f.syntax
+          }))}
+          currentRevision={data.currentVersion}
+          locale={locale}
+        />
+      </Suspense>
     </div>
   )
 }

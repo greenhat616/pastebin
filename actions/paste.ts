@@ -2,6 +2,7 @@
 
 import { PasteType } from '@/enums/paste'
 import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
+import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache, searchExtraFilenames } from '@/libs/dal/paste'
 import {
   computeExcerpt,
@@ -584,6 +585,7 @@ export const deletePasteAction = authActionClient
       })
     }
     invalidatePasteCache(parsedInput.id)
+    invalidatePasteCommentsCache(parsedInput.id)
     revalidatePath('/dashboard/snippets')
     return { id: parsedInput.id }
   })
