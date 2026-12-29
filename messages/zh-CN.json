@@ -372,6 +372,22 @@
     "subtitle": "语法高亮、实时预览与自定义有效期，粘贴即分享。"
   },
   "dashboard": {
+    "weather": {
+      "label": "概览天气",
+      "region": "地区",
+      "auto": "自动",
+      "manual": "手动指定城市",
+      "scope": "保存范围",
+      "account": "同步到账号",
+      "device": "仅当前设备",
+      "choose": "选择城市",
+      "search": "搜索城市",
+      "empty": "无匹配城市",
+      "hide": "隐藏天气",
+      "change": "切换",
+      "source": "和风天气",
+      "failed": "保存失败"
+    },
     "waive": {
       "first": "回到首页",
       "next": "下一页",

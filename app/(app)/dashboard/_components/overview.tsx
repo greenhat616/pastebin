@@ -1,3 +1,6 @@
+import { IntlClientProvider } from '@/components/server-provider'
+import { getMessages } from 'next-intl/server'
+import Weather from './weather'
 import { PasteType } from '@/enums/paste'
 import {
   type getDashboard,
@@ -124,23 +127,40 @@ export async function Metrics({ data, page, filter }: Props) {
   if (credentials.passkeys) methods.unshift('Passkey ' + credentials.passkeys)
   return (
     <>
-      <Stack gap="1">
-        <Text fontSize="sm" color="fg.muted">
-          {date} · {clock}
-        </Text>
-        <Heading
-          as="h1"
-          size={{ base: '2xl', md: '3xl' }}
-          overflowWrap="anywhere"
-        >
-          {name ? t('greeting', { hello, name }) : hello}
-        </Heading>
-        {(soon > 0 || unread > 0) && (
-          <Text color="fg.muted" fontSize="sm">
-            {t('summary', { soon, unread })}
+      <Flex
+        direction={{ base: 'column', lg: 'row' }}
+        align={{ lg: 'center' }}
+        justify="space-between"
+        gap={credentials.weather ? '3' : '0'}
+      >
+        <Stack minW="0" gap="1">
+          <Text fontSize="sm" color="fg.muted">
+            {date} · {clock}
           </Text>
+          <Heading
+            as="h1"
+            size={{ base: '2xl', md: '3xl' }}
+            overflowWrap="anywhere"
+          >
+            {name ? t('greeting', { hello, name }) : hello}
+          </Heading>
+          {(soon > 0 || unread > 0) && (
+            <Text color="fg.muted" fontSize="sm">
+              {t('summary', { soon, unread })}
+            </Text>
+          )}
+        </Stack>
+        {credentials.weather && (
+          <IntlClientProvider
+            locale={locale}
+            messages={{
+              dashboard: { weather: (await getMessages()).dashboard.weather }
+            }}
+          >
+            <Weather account={credentials.weather} />
+          </IntlClientProvider>
         )}
-      </Stack>
+      </Flex>
       <SimpleGrid columns={{ base: 2, xl: 4 }} gap={{ base: '3', md: '4' }}>
         <Metric
           label={t('active')}

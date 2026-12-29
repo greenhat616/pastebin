@@ -10,6 +10,10 @@ import {
 } from '@/actions/paste'
 import { renewPasteAction } from '@/actions/renew'
 import { getActivity, getDashboard } from '@/libs/dal/dashboard'
+import { saveWeather } from '@/actions/weather'
+import { postgresStore } from '@/libs/weather/postgres'
+import { dailyKey } from '@/libs/weather/time'
+import { cityById } from '@/libs/weather/cities'
 import db from '@/libs/prisma/client'
 
 type Run = <T>(fn: () => Promise<T>) => Promise<T>
@@ -62,12 +66,53 @@ export async function checkDashboard(userId: string, owner: Run, other: Run) {
     where: { id: userId },
     data: { extraFields: { hasPassword: true } }
   })
+  const weather = { enabled: true, cityId: 'cn-shanghai' }
+  expect(await owner(() => saveWeather(weather))).toBe(true)
+  expect(
+    (
+      await db.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { extraFields: true }
+      })
+    ).extraFields
+  ).toEqual({ hasPassword: true, weather })
+  const slot = dailyKey(cityById(weather.cityId)!, 'test', Date.now())
+  try {
+    const claims = await Promise.all(
+      Array.from({ length: 4 }, () => postgresStore.claim(slot))
+    )
+    expect(claims.filter(Boolean)).toHaveLength(1)
+    const day = { text: '晴', code: '100' }
+    const forecast = {
+      high: 14,
+      low: 6,
+      day,
+      night: day,
+      expiresAt: Date.now() + 60000
+    }
+    await postgresStore.publish(slot, forecast)
+    expect(await postgresStore.read(slot)).toEqual(forecast)
+    expect(await postgresStore.read({ ...slot, key: 'next' })).toBeNull()
+    await db.$executeRaw`INSERT INTO weather_monthly_usage(month,requests)
+      VALUES (to_char(now() AT TIME ZONE 'Asia/Shanghai','YYYY-MM'),44999)`
+    const reservations = await Promise.all(
+      Array.from({ length: 4 }, () => postgresStore.reserveRequest())
+    )
+    expect(reservations.filter(Boolean)).toHaveLength(1)
+  } finally {
+    await db.weatherDailyCache.deleteMany({ where: { cityId: slot.cityId } })
+    await db.weatherMonthlyUsage.deleteMany()
+  }
   const data = await owner(() => getDashboard())
   expect(data).toMatchObject({
     simple: 1,
     gists: 1,
     soon: 1,
-    credentials: { password: true, total: 1 },
+    credentials: {
+      password: true,
+      total: 1,
+      weather: { userId, preference: weather }
+    },
     languages: [
       { lang: 'typescript', count: 2 },
       { lang: 'json', count: 1 },
