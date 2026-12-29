@@ -60,6 +60,7 @@ model AdminAuditLog {
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "audit_recent_idx")
   @@index([targetType, targetId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_object_idx")
   @@index([requestId, id], map: "audit_request_idx")
+  @@index([createdAt, id], map: "audit_pending_refresh_idx", where: raw("action = 'cache.pending'"))
   @@map("admin_audit_logs")
 }
 

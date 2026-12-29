@@ -11,7 +11,7 @@ export async function requireConsoleAdmin() {
 }
 
 export type Area = 'users' | 'pastes' | 'comments' | 'announcements'
-export function writesEnabled(area: Area) {
+export function writesEnabled(area: Area | 'system') {
   return (
     env.ADMIN_CONSOLE_ENABLED === 'true' &&
     env.ADMIN_WRITES_ENABLED === 'true' &&
@@ -19,7 +19,7 @@ export function writesEnabled(area: Area) {
   )
 }
 
-export function requireWrites(area: Area) {
+export function requireWrites(area: Area | 'system') {
   if (!writesEnabled(area))
     throw new ActionError('FORBIDDEN', 'errors.forbidden')
 }

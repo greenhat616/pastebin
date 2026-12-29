@@ -1,8 +1,8 @@
 import { ResponseCode } from '@/enums/response'
 import { env } from '@/env.mjs'
-import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
-import { invalidatePasteCache } from '@/libs/dal/paste'
-import client from '@/libs/prisma/client'
+import { cleanupExpired } from '@/libs/services/tasks/cleanup-expired'
+import { recordSnapshot } from '@/libs/services/tasks/snapshot'
+import { retryRefreshes } from '@/libs/services/tasks/refresh'
 import { fail, success } from '@/utils/response'
 import crypto from 'node:crypto'
 import { NextRequest } from 'next/server'
@@ -52,44 +52,16 @@ async function isAuthorizedPostRequest(
 
 async function executeScheduledTask() {
   try {
-    // Include soft-deleted pastes and clean up comments first.
-    const expiredPastes = await client.paste.findMany({
-      where: {
-        expiredAt: {
-          lte: new Date()
-        }
-      },
-      select: {
-        id: true
-      }
-    })
-    if (expiredPastes.length > 0) {
-      const expiredIds = expiredPastes.map((paste) => paste.id)
-      await client.$transaction([
-        client.comment.deleteMany({
-          where: {
-            pasteId: {
-              in: expiredIds
-            }
-          }
-        }),
-        client.paste.deleteMany({
-          where: {
-            id: {
-              in: expiredIds
-            }
-          }
-        })
-      ])
-      for (const id of expiredIds) {
-        invalidatePasteCache(id)
-        invalidatePasteCommentsCache(id)
-      }
-    }
-
+    const run = await cleanupExpired()
+    if (run.status === 'failed')
+      return fail(ResponseCode.InternalError, { status: 500 })
+    // Independent maintenance must not rerun a committed cleanup on failure.
+    await retryRefreshes().catch(() => console.error('Cache sweep unavailable'))
+    await recordSnapshot().catch(() =>
+      console.error('Overview snapshot unavailable')
+    )
     return success(null)
-  } catch (error) {
-    console.error(error)
+  } catch {
     return fail(ResponseCode.InternalError, { status: 500 })
   }
 }

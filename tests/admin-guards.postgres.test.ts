@@ -10,6 +10,7 @@ import { withActiveWriter } from '@/libs/dal/write-session'
 import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkGovernance } from './admin-governance'
+import { checkOperations } from './admin-operations'
 import {
   submitPasteNormalAction,
   createGistAction,
@@ -123,6 +124,11 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       })
       expect(await run(member, () => getSafeUserProfileDTO(alice))).toBeNull()
       expect(await run(member, () => getUserPasskeys(alice))).toEqual([])
+      await checkOperations(
+        (fn) => run(admin, fn),
+        (fn) => run(member, fn),
+        userId
+      )
       await checkVisibility(alice, userId, marker)
       await run(admin, async () => {
         const users = await listAdminUsers({})
@@ -266,7 +272,7 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         })
       ).rejects.toThrow(/Inactive session owner|constraint/i)
       const audit = await db.adminAuditLog.findFirstOrThrow({
-        where: { requestId: suspension.requestId }
+        where: { requestId: suspension.requestId, action: 'user.suspend' }
       })
       expect(audit.beforeState).toEqual({ role: 1, isSuspend: false })
       expect(audit.afterState).toEqual({ role: 1, isSuspend: true })
@@ -385,7 +391,7 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       await db.$disconnect()
     }
   },
-  30000
+  60000
 )
 
 async function checkVisibility(

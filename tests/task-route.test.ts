@@ -1,50 +1,22 @@
-import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockPrisma, mockEnv, mockInvalidatePasteCache } = vi.hoisted(() => {
-  const prismaObj = {
-    user: {
-      findFirst: vi.fn(),
-      update: vi.fn()
-    },
-    paste: {
-      findMany: vi.fn(),
-      deleteMany: vi.fn()
-    },
-    comment: {
-      deleteMany: vi.fn()
-    },
-    $transaction: vi.fn()
-  }
-
-  prismaObj.$transaction.mockImplementation(async (arg: unknown) =>
-    typeof arg === 'function'
-      ? (arg as (tx: typeof prismaObj) => Promise<unknown>)(prismaObj)
-      : Promise.all(arg as Promise<unknown>[])
-  )
-
-  return {
-    mockPrisma: prismaObj,
-    mockEnv: {
-      CRON_TASK_TOKEN: undefined as string | undefined
-    },
-    mockInvalidatePasteCache: vi.fn()
-  }
-})
-
-vi.mock('@/libs/comments/cache', () => ({
-  invalidatePasteCommentsCache: vi.fn()
+const { mockEnv, cleanup, retry, snapshot } = vi.hoisted(() => ({
+  mockEnv: { CRON_TASK_TOKEN: undefined as string | undefined },
+  cleanup: vi.fn(),
+  retry: vi.fn(),
+  snapshot: vi.fn()
 }))
 vi.mock('server-only', () => ({}))
 vi.mock('@/env.mjs', () => ({ env: mockEnv }))
-vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
-vi.mock('@/libs/dal/paste', () => ({
-  invalidatePasteCache: mockInvalidatePasteCache
+vi.mock('@/libs/services/tasks/cleanup-expired', () => ({
+  cleanupExpired: cleanup
 }))
+vi.mock('@/libs/services/tasks/refresh', () => ({ retryRefreshes: retry }))
+vi.mock('@/libs/services/tasks/snapshot', () => ({ recordSnapshot: snapshot }))
 
 import { GET, POST } from '@/app/api/task/route'
 import { generateEdgeOneConfig } from '@/scripts/generate-edgeone-config.mjs'
@@ -53,20 +25,13 @@ describe('/api/task route handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.CRON_TASK_TOKEN = 'super-secret-cron-token'
-    mockPrisma.paste.findMany.mockResolvedValue([])
-  })
-
-  afterEach(() => {
-    expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
-    expect(mockPrisma.user.update).not.toHaveBeenCalled()
+    cleanup.mockResolvedValue({ status: 'finish' })
+    retry.mockResolvedValue({ pending: 0 })
+    snapshot.mockResolvedValue(undefined)
   })
 
   describe('GET /api/task', () => {
     it('returns 200 and runs cleanup when Authorization Bearer token is valid', async () => {
-      mockPrisma.paste.findMany.mockResolvedValue([{ id: 'expired-1' }])
-      mockPrisma.comment.deleteMany.mockResolvedValue({ count: 1 })
-      mockPrisma.paste.deleteMany.mockResolvedValue({ count: 1 })
-
       const req = new NextRequest('http://localhost:3000/api/task', {
         method: 'GET',
         headers: { Authorization: 'Bearer super-secret-cron-token' }
@@ -74,9 +39,10 @@ describe('/api/task route handlers', () => {
       const res = await GET(req)
 
       expect(res.status).toBe(200)
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
-      expect(mockInvalidatePasteCache).toHaveBeenCalledWith('expired-1')
-      expect(invalidatePasteCommentsCache).toHaveBeenCalledWith('expired-1')
+      expect(cleanup).toHaveBeenCalledWith()
+      expect(retry).toHaveBeenCalledWith()
+      expect(snapshot).toHaveBeenCalledWith()
+      expect(await res.text()).not.toContain(mockEnv.CRON_TASK_TOKEN)
     })
 
     it('returns 401 when Authorization Bearer token is wrong', async () => {
@@ -87,7 +53,7 @@ describe('/api/task route handlers', () => {
       const res = await GET(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
+      expect(cleanup).not.toHaveBeenCalled()
     })
 
     it('returns 401 when Authorization header is missing', async () => {
@@ -97,16 +63,12 @@ describe('/api/task route handlers', () => {
       const res = await GET(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
+      expect(cleanup).not.toHaveBeenCalled()
     })
   })
 
   describe('POST /api/task', () => {
     it('returns 200 when JSON body has valid cron_secret', async () => {
-      mockPrisma.paste.findMany.mockResolvedValue([{ id: 'expired-2' }])
-      mockPrisma.comment.deleteMany.mockResolvedValue({ count: 0 })
-      mockPrisma.paste.deleteMany.mockResolvedValue({ count: 1 })
-
       const req = new NextRequest('http://localhost:3000/api/task', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -115,9 +77,10 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(200)
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
-      expect(mockInvalidatePasteCache).toHaveBeenCalledWith('expired-2')
-      expect(invalidatePasteCommentsCache).toHaveBeenCalledWith('expired-2')
+      expect(cleanup).toHaveBeenCalledWith()
+      expect(retry).toHaveBeenCalledWith()
+      expect(snapshot).toHaveBeenCalledWith()
+      expect(await res.text()).not.toContain(mockEnv.CRON_TASK_TOKEN)
     })
 
     it('returns 200 when Authorization Bearer header is valid', async () => {
@@ -128,7 +91,7 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(200)
-      expect(mockPrisma.paste.findMany).toHaveBeenCalledTimes(1)
+      expect(cleanup).toHaveBeenCalledTimes(1)
     })
 
     it('returns 401 when JSON body has wrong cron_secret', async () => {
@@ -140,7 +103,7 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
+      expect(cleanup).not.toHaveBeenCalled()
     })
 
     it('returns 401 when JSON body is malformed', async () => {
@@ -152,7 +115,7 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
+      expect(cleanup).not.toHaveBeenCalled()
     })
 
     it('returns 401 when cron_secret is not a string or body is empty', async () => {
@@ -169,7 +132,7 @@ describe('/api/task route handlers', () => {
       })
       const emptyRes = await POST(emptyReq)
       expect(emptyRes.status).toBe(401)
-      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
+      expect(cleanup).not.toHaveBeenCalled()
     })
   })
 })

@@ -109,6 +109,16 @@ vi.mock('@/app/(app)/dashboard/settings/_components/profiles', () => ({
 
 import { modifyPasswordAction, modifyProfileAction } from '@/actions/user'
 import ProfileSection from '@/app/(app)/dashboard/settings/_components/profile-section'
+const cronCleanup = vi.hoisted(() => vi.fn())
+vi.mock('@/libs/services/tasks/cleanup-expired', () => ({
+  cleanupExpired: cronCleanup
+}))
+vi.mock('@/libs/services/tasks/refresh', () => ({
+  retryRefreshes: async () => ({ pending: 0 })
+}))
+vi.mock('@/libs/services/tasks/snapshot', () => ({
+  recordSnapshot: async () => undefined
+}))
 import { GET as runCronTask } from '@/app/api/task/route'
 
 describe('Security Regression Tests', () => {
@@ -308,40 +318,29 @@ describe('Security Regression Tests', () => {
       expect(res.status).toBe(401)
     })
 
-    it('deletes comments before expired pastes in a transaction when authorized', async () => {
-      mockEnv.CRON_TASK_TOKEN = 'super-secret-cron-token'
-      mockPrisma.paste.findMany.mockResolvedValue([
-        { id: 'paste-1' },
-        { id: 'paste-2' }
-      ])
-      mockPrisma.comment.deleteMany.mockResolvedValue({ count: 3 })
-      mockPrisma.paste.deleteMany.mockResolvedValue({ count: 2 })
-
+    it('never accepts manual options or cutoff from a scheduled request', async () => {
+      mockEnv.CRON_TASK_TOKEN = crypto.randomUUID()
+      cronCleanup.mockResolvedValue({ status: 'finish' })
       const req = new NextRequest('http://localhost:3000/api/task', {
-        headers: { Authorization: 'Bearer super-secret-cron-token' }
+        headers: { Authorization: `Bearer ${mockEnv.CRON_TASK_TOKEN}` }
       })
       const res = await runCronTask(req)
       expect(res.status).toBe(200)
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
-      expect(mockPrisma.comment.deleteMany).toHaveBeenCalledWith({
-        where: { pasteId: { in: ['paste-1', 'paste-2'] } }
-      })
-      expect(mockPrisma.paste.deleteMany).toHaveBeenCalledWith({
-        where: { id: { in: ['paste-1', 'paste-2'] } }
-      })
+      expect(cronCleanup).toHaveBeenCalledWith()
     })
-
     it('returns 500 instead of swallowing errors on database failure', async () => {
       mockEnv.CRON_TASK_TOKEN = 'super-secret-cron-token'
-      mockPrisma.paste.findMany.mockRejectedValue(
-        new Error('DB connection lost')
-      )
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      cronCleanup.mockRejectedValueOnce(new Error('private database failure'))
 
       const req = new NextRequest('http://localhost:3000/api/task', {
         headers: { Authorization: 'Bearer super-secret-cron-token' }
       })
       const res = await runCronTask(req)
       expect(res.status).toBe(500)
+      expect(log).not.toHaveBeenCalled()
+      expect(await res.text()).not.toContain('private database failure')
+      log.mockRestore()
     })
   })
 })

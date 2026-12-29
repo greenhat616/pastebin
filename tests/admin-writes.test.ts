@@ -4,6 +4,8 @@ import { available, localTime } from '@/app/(app)/admin/_components/commands'
 import { writesEnabled } from '@/libs/dal/admin/console'
 import { refresh, targetSchema } from '@/libs/services/admin/governance'
 import { publishSchema } from '@/libs/services/admin/announcements'
+import { batchSchema } from '@/libs/services/admin/batch'
+import { readCleanup } from '@/libs/services/tasks/status'
 import { revalidatePath, revalidateTag } from 'next/cache'
 
 const env = vi.hoisted(() => ({
@@ -32,6 +34,7 @@ describe('admin write contracts', () => {
     for (const area of [
       'users',
       'pastes',
+      'system',
       'announcements',
       'comments'
     ] as const)
@@ -71,6 +74,56 @@ describe('admin write contracts', () => {
       false
     )
     expect(localTime('2026-12-29T16:00:00.000Z')).toBe('2026-12-30T00:00')
+  })
+  it('requires 1–50 unique versioned targets, a shared reason and no implicit selection', () => {
+    const items = Array.from({ length: 50 }, (_, i) => ({
+      id: String(i),
+      expectedUpdatedAt: new Date().toISOString(),
+      expectedVersion: 1
+    }))
+    const command = {
+      operation: 'remove',
+      requestId: randomUUID(),
+      reason: 'review',
+      items
+    }
+    expect(batchSchema.safeParse(command).success).toBe(true)
+    for (const extra of [
+      { items: [] },
+      { items: [items[0], items[0]] },
+      { items: [...items, { ...items[0], id: 'extra' }] },
+      { items: [{ ...items[0], expectedVersion: 0 }] },
+      { all: true },
+      { reason: ' ' }
+    ])
+      expect(batchSchema.safeParse({ ...command, ...extra }).success).toBe(
+        false
+      )
+  })
+  it('treats abandoned starts and unrecognized failure details as unknown', () => {
+    const row = {
+      action: 'cleanup.start',
+      createdAt: new Date(),
+      afterState: null
+    }
+    expect(readCleanup(row).status).toBe('running')
+    expect(readCleanup({ ...row, createdAt: new Date(0) }).status).toBe(
+      'unknown'
+    )
+    const failure = {
+      status: 'failed',
+      code: 'DB',
+      deleted: 0,
+      batches: 0,
+      pending: false
+    }
+    const failed = { ...row, action: 'cleanup.failed' }
+    expect(
+      readCleanup({ ...failed, afterState: { ...failure, detail: 'private' } })
+    ).toEqual(failure)
+    expect(
+      readCleanup({ ...failed, afterState: { ...failure, code: 'private' } })
+    ).toMatchObject({ status: 'unknown', code: null })
   })
   it('continues invalidating when one refresh fails after commit', () => {
     vi.mocked(revalidatePath).mockImplementationOnce(() => {

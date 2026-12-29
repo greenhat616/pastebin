@@ -4,8 +4,8 @@ import { Prisma } from '@/generated/prisma/client'
 import { ActionError } from '@/libs/action-error'
 import { requireAdmin } from '@/libs/dal/admin/auth'
 import { requireWrites } from '@/libs/dal/admin/console'
-import { SESSION_FRESH_AGE_MS } from '@/libs/dal/auth'
-import { lockActiveWriter } from '@/libs/dal/write-session'
+import { lockAdmin, lockRequest } from './locks'
+import { enqueueRefresh, completeRefresh } from '../tasks/refresh'
 import client, { appTable } from '@/libs/prisma/client'
 import { z } from 'zod'
 
@@ -82,18 +82,25 @@ export async function changeUserAccess(input: Change) {
   if (user.id === command.targetId)
     throw new ActionError('FORBIDDEN', 'errors.forbidden')
 
-  return client.$transaction(
+  const { after, job } = await client.$transaction(
     async (tx) => {
       await lockAdminChanges(tx)
       await tx.$queryRaw`SELECT id FROM ${appTable('users')}
       WHERE id IN (${user.id}, ${command.targetId}) ORDER BY id FOR UPDATE`
-      const actor = await lockActiveWriter(tx, session, true)
-      if (actor.role !== Role.Admin)
-        throw new ActionError('FORBIDDEN', 'errors.forbidden')
-      const age = Date.now() - actor.issued.getTime()
-      if (age < 0 || age > SESSION_FRESH_AGE_MS) {
-        throw new ActionError('STEP_UP_REQUIRED', 'errors.step_up_required')
-      }
+      await lockAdmin(tx, session, true)
+      await lockRequest(tx, command.requestId)
+      if (
+        await tx.adminAuditLog.findFirst({
+          where: {
+            actorKind: 'admin',
+            actorId: user.id,
+            requestId: command.requestId,
+            action: { not: command.action }
+          },
+          select: { id: true }
+        })
+      )
+        conflict()
 
       const before = await tx.user.findUnique({
         where: { id: command.targetId, deletedAt: null },
@@ -140,8 +147,14 @@ export async function changeUserAccess(input: Change) {
       })
       await tx.session.deleteMany({ where: { userId: command.targetId } })
       await auditAccess(tx, user.id, command, before, after)
-      return after
+      const job = await enqueueRefresh(
+        tx,
+        { actorKind: 'admin', actorId: user.id, requestId: command.requestId },
+        { area: 'users', pasteIds: [] }
+      )
+      return { after, job }
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
   )
+  return { ...after, ...(await completeRefresh(job)) }
 }

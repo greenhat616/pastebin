@@ -101,6 +101,17 @@ export default async function Overview() {
   const columns = { base: 2, lg: 4 }
   return (
     <Page section="overview" asOf={data.asOf}>
+      <Flex>
+        <Text color="teal.fg" fontSize="xs" fontWeight="medium">
+          {t(
+            data.scheduled
+              ? 'ops.snapshot'
+              : Math.max(users.sample, pastes.sample, created, comments) >= cap
+                ? 'ops.sample'
+                : 'ops.live'
+          )}
+        </Text>
+      </Flex>
       <SimpleGrid columns={columns} gap={{ base: '3', lg: '4' }}>
         {metrics.map(({ label, value, icon: Icon, detail }) => (
           <Box key={label} {...panel} p={{ base: '3.5', lg: '5' }}>
@@ -142,11 +153,12 @@ export default async function Overview() {
           </Box>
         ))}
       </SimpleGrid>
-      {Math.max(users.sample, pastes.sample, created, comments) >= cap && (
-        <Text fontSize="xs" color="fg.muted">
-          {t('overview.sample', { cap: count(cap) })}
-        </Text>
-      )}
+      {!data.scheduled &&
+        Math.max(users.sample, pastes.sample, created, comments) >= cap && (
+          <Text fontSize="xs" color="fg.muted">
+            {t('overview.sample', { cap: count(cap) })}
+          </Text>
+        )}
       <Stack gap="3">
         <Heading as="h2" size="md">
           {t('overview.shortcuts')}
