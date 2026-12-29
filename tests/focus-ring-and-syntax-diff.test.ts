@@ -26,9 +26,11 @@ describe('Shiki continuous per-side tokenization & word-level diff', () => {
     expect(lines).toHaveLength(3)
 
     // Line 1 & 2 should both share comment token color (continuous multi-line state)
+    // and normalize min-light's faint #C2C3C5 comment color to readable #6E7781
     expect(lines![0][0].darkColor).toBeTruthy()
-    expect(lines![0][0].lightColor).toBeTruthy()
+    expect(lines![0][0].lightColor).toBe('#6E7781')
     expect(lines![1][0].darkColor).toBe(lines![0][0].darkColor)
+    expect(lines![1][0].lightColor).toBe('#6E7781')
 
     // Line 3 should have distinct keyword + string tokens with both light & dark colors
     const keyword = lines![2].find((t) => t.content === 'const')
@@ -163,7 +165,7 @@ describe('Global Teal focus-ring & overflow clipping regressions', () => {
     }
   })
 
-  it('keeps shiki out of client FileDiffPanel and libs/diff', () => {
+  it('keeps shiki out of client FileDiffPanel and libs/diff, and avoids CSS specificity clobber on table cells', () => {
     for (const rel of [
       'libs/diff.ts',
       'app/(app)/v/[cuid]/_components/FileDiffPanel.tsx',
@@ -173,5 +175,15 @@ describe('Global Teal focus-ring & overflow clipping regressions', () => {
       expect(src).not.toMatch(/from\s+['"]shiki(?:\/[^'"]*)?['"]/)
       expect(src).not.toMatch(/from\s+['"]@\/libs\/shiki['"]/)
     }
+
+    const diffCss = fs.readFileSync(
+      path.join(
+        repoRoot,
+        'app/(app)/v/[cuid]/_components/FileDiffPanel.module.css'
+      ),
+      'utf8'
+    )
+    expect(diffCss).toContain(':where(.row td)')
+    expect(diffCss).not.toMatch(/^\.row\s+td\s*\{/m)
   })
 })
