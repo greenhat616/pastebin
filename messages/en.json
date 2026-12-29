@@ -14,7 +14,7 @@
         "cleanup": "Permanently delete up to 300 expired snippets in three batches, including their revisions, discussions and notifications. Unexpired snippets will be kept."
       },
       "acknowledge": "I understand this deletion cannot be undone.",
-      "limited": "Only one manual run per minute is allowed. Try again later.",
+      "limited": "Limited to one run per minute. Try again shortly.",
       "conflict": "No changes were made. Refresh and review the conflicting IDs below.",
       "confirmed": "Updated {count} snippets",
       "retry": "Retry refresh",
@@ -23,7 +23,7 @@
       "refresh": "Cache refresh",
       "overdue": "Over 7 days old · Manual retry required",
       "scanFailed": "Unable to list pending requests. You can still retry a known request ID.",
-      "empty": "No recent requests awaiting refresh",
+      "empty": "No pending refresh requests",
       "unavailable": "No pending refresh found for that ID.",
       "retried": "Retried {count} refresh jobs",
       "title": "Expiration cleanup",
@@ -59,13 +59,13 @@
       "cancel": "Cancel",
       "confirm": "Confirm",
       "reason": "Reason for this change",
-      "placeholder": "Required. Omit emails and sensitive information.",
-      "stale": "This record changed. Reopen it to review the latest version.",
+      "placeholder": "Required. Avoid sensitive data.",
+      "stale": "Record changed. Reopen to review.",
       "saved": "Change saved",
       "pending": "Change saved. Refresh pending.",
-      "failed": "Unable to complete the request. Refresh and check the current state.",
-      "invalid": "Check the fields and reason before confirming.",
-      "verify": "This action needs a sign-in within the last 15 minutes. Sign in again and review the record before continuing.",
+      "failed": "Request failed. Refresh to check.",
+      "invalid": "Check fields and reason.",
+      "verify": "Requires sign-in within the last 15 minutes.",
       "signin": "Sign out and sign in again",
       "id": "Record ID",
       "role": "Role",
@@ -79,17 +79,17 @@
       "paste": "Snippet ID",
       "version": "Version",
       "self": "You cannot change your own access.",
-      "blocked": "No actions available for this record.",
+      "blocked": "No actions available",
       "security": "All sessions for this account will end. Existing content is retained.",
       "restoreAdmin": "This account will regain full administrator access.",
-      "excerpt": "Comment excerpt · up to 500 characters",
+      "excerpt": "Excerpt · max 500 chars",
       "preview": "Public preview",
       "title": "Title",
       "content": "Message",
       "pinned": "Pin above other notices",
       "starts": "Starts · UTC+8",
       "ends": "Ends · UTC+8",
-      "schedule": "Blank dates mean immediate start and no end. Publish to apply date changes.",
+      "schedule": "Leave blank to publish immediately with no end date.",
       "windowError": "The end must be after the start and in the future.",
       "eraseCheck": "I understand that erasing the comment cannot be undone.",
       "label": {
@@ -139,7 +139,7 @@
     "readonly": "Read only",
     "asOf": "As of {time} · UTC+8",
     "filters": "Filter by status",
-    "empty": "No matching records",
+    "empty": "No records",
     "next": "Next page",
     "first": "First page",
     "status": {
@@ -200,10 +200,10 @@
       "expiredLink": "Expired snippets",
       "live": "Live notices",
       "audit": "Recent activity",
-      "empty": "No administrative changes yet",
+      "empty": "No recent activity",
       "trend": "Last 7 days",
-      "trendInfo": "Based on records still stored, grouped by day in UTC+8.",
-      "sample": "Each count covers up to the latest {cap} records. Figures may be higher."
+      "trendInfo": "Daily records in UTC+8",
+      "sample": "Capped at latest {cap} records"
     },
     "audit": {
       "cleanup_finish": "Expiration cleanup completed",
@@ -327,7 +327,7 @@
   },
   "app": {
     "name": "Pesto",
-    "description": "A simple pastebin application",
+    "description": "Lightweight code snippet sharing",
     "nav": {
       "menu": {
         "home": "Home",
@@ -341,8 +341,8 @@
           "label": "Sign Out",
           "toast": {
             "success": {
-              "title": "Signed out successfully",
-              "description": "We will redirect you to the previous page right away."
+              "title": "Signed out",
+              "description": "Redirecting…"
             }
           }
         },
@@ -359,7 +359,7 @@
   "home": {
     "badge": "Code Sharing",
     "title": "Create & share code snippets",
-    "subtitle": "Syntax highlighting across languages, live preview, and configurable expiration in one click."
+    "subtitle": "Syntax highlighting, live preview, and custom expiration."
   },
   "dashboard": {
     "waive": {
@@ -367,10 +367,10 @@
       "next": "Next page",
       "heading": "Removed snippets",
       "button": "Waive restoration",
-      "warning": "This permanently prevents administrators from restoring the selected snippet. This cannot be undone.",
+      "warning": "Once waived, this snippet cannot be restored. This cannot be undone.",
       "cancel": "Cancel",
       "confirm": "Confirm waiver",
-      "failed": "This record may have changed. Refresh and check its status.",
+      "failed": "Status changed. Refresh and try again.",
       "done": "Restoration waived"
     },
     "nav": {
@@ -381,22 +381,22 @@
     },
     "overview": {
       "heading": "Overview",
-      "welcome": "Welcome back, {name}. Today is {date}."
+      "welcome": "Welcome back, {name} · {date}"
     },
     "snippets": {
       "heading": "Snippets",
-      "subtitle": "View unexpired snippets you posted.",
-      "empty": "No snippets found.",
-      "create_button": "Create snippet",
+      "subtitle": "Manage your active snippets and Gists",
+      "empty": "No snippets yet",
+      "create_button": "New snippet",
       "filters": {
         "all": "All",
-        "quick": "Quick Paste",
+        "quick": "Quick",
         "gist": "Gist"
       },
-      "search_placeholder": "Search title, description, excerpt or filename",
-      "no_matches": "No snippets match your filter.",
+      "search_placeholder": "Search title, content, or filename",
+      "no_matches": "No matching snippets",
       "untitled": "Untitled #{id}",
-      "no_description": "No description provided.",
+      "no_description": "No description",
       "quick_badge": "Quick",
       "gist_badge": "Gist",
       "posted_on": "Posted {time}",
@@ -410,9 +410,9 @@
       },
       "toast": {
         "created_title": "Snippet created",
-        "created_desc": "Your snippet has been created successfully ({id}).",
+        "created_desc": "Created #{id}",
         "upgraded_title": "Upgraded to Gist",
-        "upgraded_desc": "Baseline v1 revision is now ready.",
+        "upgraded_desc": "Initial v1 revision ready",
         "deleted_title": "Snippet deleted",
         "failed_title": "Action failed"
       },
@@ -420,18 +420,18 @@
     },
     "notifications": {
       "heading": "Notifications",
-      "subtitle": "Comments, replies and mentions on your snippets and discussions.",
-      "empty": "No notifications found.",
+      "subtitle": "Comments, replies, and mentions",
+      "empty": "No notifications",
       "bell": "Notifications ({count} unread)",
       "all": "All",
       "unread": "Unread",
-      "view_all": "View all notifications",
-      "mark_all": "Mark all as read",
+      "view_all": "View all",
+      "mark_all": "Mark all read",
       "marked_read": "Marked as read",
       "marked_unread": "Marked as unread",
       "mark_read": "Mark as read",
       "mark_unread": "Mark as unread",
-      "failed": "Could not complete the action. Try again.",
+      "failed": "Action failed. Try again.",
       "previous": "Previous",
       "next": "Next",
       "COMMENT_ON_PASTE": "Comments",
@@ -445,30 +445,30 @@
     },
     "settings": {
       "heading": "Settings",
-      "subtitle": "Manage account and website settings.",
+      "subtitle": "Profile, security, and preferences",
       "profiles": {
         "title": "Profiles",
-        "description": "Update your public profile, or manage password, passkeys, and SSO on the right.",
+        "description": "Public profile and sign-in methods",
         "gravatar_hint": "Synced via Gravatar",
         "fields": {
           "nickname": {
             "label": "Nickname",
             "placeholder": "Enter your nickname",
-            "helper": "This is how your name will be displayed in the account."
+            "helper": "Shown on your profile and public snippets"
           },
           "email": {
-            "label": "Email address",
-            "helper": "We'll never share your email with anyone else."
+            "label": "Email",
+            "helper": "Kept private"
           },
           "website": {
             "label": "Website",
             "placeholder": "https://",
-            "helper": "Your personal website, blog, or portfolio."
+            "helper": "Personal site or blog"
           },
           "bio": {
             "label": "Bio",
             "placeholder": "Bio...",
-            "helper": "Tell us a little bit about yourself."
+            "helper": "Shown on your public profile"
           }
         },
         "save": "Save",
@@ -484,21 +484,21 @@
           "unnamed": "Unnamed passkey",
           "add": "Add Passkey",
           "adding": "Adding Passkey...",
-          "empty": "No passkey found.",
+          "empty": "No passkeys yet",
           "created_at": "Created at: {time}",
           "added_at": "Added: {time}",
           "remove": "Remove",
           "removing": "Removing...",
           "toast": {
-            "add_failed": "Failed to add passkey.",
-            "added_title": "Passkey added.",
-            "added_description": "Your passkey has been added.",
-            "rename_failed": "Failed to change passkey name.",
-            "renamed_title": "Passkey name changed.",
-            "renamed_description": "Your passkey name has been changed.",
-            "remove_failed": "Failed to remove passkey.",
-            "removed_title": "Passkey removed.",
-            "removed_description": "Your passkey has been removed."
+            "add_failed": "Failed to add passkey",
+            "added_title": "Passkey added",
+            "added_description": "Ready for passwordless sign-in",
+            "rename_failed": "Failed to rename passkey",
+            "renamed_title": "Passkey renamed",
+            "renamed_description": "Name updated",
+            "remove_failed": "Failed to remove passkey",
+            "removed_title": "Passkey removed",
+            "removed_description": "Credential revoked"
           }
         },
         "change_password": {
@@ -507,12 +507,12 @@
           "new_password_placeholder": "New password",
           "confirm_password_label": "Confirm password",
           "confirm_password_placeholder": "Confirm new password",
-          "apply": "Apply",
+          "apply": "Save",
           "applying": "Applying...",
           "toast": {
-            "success_title": "Password changed.",
-            "success_description": "Your password has been changed.",
-            "failed_title": "Failed to change password."
+            "success_title": "Password updated",
+            "success_description": "Use your new password next time you sign in",
+            "failed_title": "Failed to update password"
           }
         }
       },
@@ -524,19 +524,19 @@
         "link_provider": "Link {provider}",
         "unlink_provider": "Unlink {provider}",
         "unlink_dialog_title": "Unlink {provider}",
-        "link_failed": "Link account failed.",
-        "unlink_failed": "Unlink account failed.",
-        "unlinked_success": "Account unlinked."
+        "link_failed": "Failed to link account",
+        "unlink_failed": "Failed to unlink account",
+        "unlinked_success": "Account unlinked"
       },
       "apps": {
         "title": "Apps",
         "language": {
-          "label": "Languages",
-          "helper": "Manage the languages you want to use in the app."
+          "label": "Language",
+          "helper": "Choose display language"
         },
         "theme": {
-          "label": "Prefer Theme",
-          "helper": "Automatically detect or choose a theme for the app.",
+          "label": "Theme",
+          "helper": "Follow system or pick a theme",
           "options": {
             "system": "System",
             "light": "Light",
@@ -544,36 +544,36 @@
           }
         },
         "save": "Save",
-        "saved": "App preferences saved."
+        "saved": "Preferences saved"
       }
     }
   },
   "errors": {
     "unauthorized": "Authentication required",
-    "forbidden": "You do not have permission to do this.",
+    "forbidden": "Permission denied",
     "admin_conflict": "The account changed or this operation would leave no active administrator.",
-    "account_suspended": "Your account has been suspended",
-    "step_up_required": "Additional verification is required",
-    "validation_failed": "Please check your input",
-    "internal_error": "Something went wrong while executing the operation",
-    "not_found": "Requested resource was not found",
+    "account_suspended": "Account suspended",
+    "step_up_required": "Identity verification required",
+    "validation_failed": "Check your input",
+    "internal_error": "Something went wrong. Try again.",
+    "not_found": "Not found",
     "operation_failed": "Operation failed"
   },
   "validation": {
     "user": {
       "name_too_short": "Nickname is required",
-      "name_too_long": "Nickname is too long (maximum is 64 characters)",
-      "website_invalid": "Please enter a valid website URL",
-      "bio_too_long": "Bio is too long (maximum is 500 characters)"
+      "name_too_long": "Max 64 characters",
+      "website_invalid": "Enter a valid URL",
+      "bio_too_long": "Max 500 characters"
     }
   },
   "actions": {
     "user": {
       "request_twice_confirmation": {
         "invalid_token": "Invalid confirmation token",
-        "no_authenticator_found": "No passkey found for this account",
+        "no_authenticator_found": "No passkey linked",
         "failed": "Verification failed",
-        "not_allowed_error": "Verification was cancelled or timed out"
+        "not_allowed_error": "Verification cancelled or timed out"
       },
       "confirm_twice": {
         "invalid_ctx": "Invalid verification context",
@@ -589,7 +589,7 @@
       },
       "remove_authenticator": {
         "no_authenticator_found": "Passkey not found",
-        "last_auth_method": "Cannot remove your last remaining sign-in method"
+        "last_auth_method": "Keep at least one sign-in method"
       },
       "link_account": {
         "account_already_linked": "This account is already linked",
@@ -597,14 +597,14 @@
       },
       "unlink_account": {
         "account_not_linked": "This account is not linked",
-        "last_auth_method": "Cannot unlink your last remaining sign-in method"
+        "last_auth_method": "Keep at least one sign-in method"
       }
     }
   },
   "components": {
     "twice_confirmation": {
       "title": "Confirm your identity",
-      "description": "Please verify your identity before continuing.",
+      "description": "Verify your identity to continue",
       "verify_with_passkey": "Verify with Passkey",
       "verifying": "Verifying...",
       "use_password_instead": "Use Password Instead",
@@ -616,35 +616,35 @@
     },
     "profile_form": {
       "feedback": {
-        "validation_failed": "Please check your profile details",
-        "success": "Profile updated.",
-        "failed": "Profile update failed."
+        "validation_failed": "Check your profile details",
+        "success": "Profile updated",
+        "failed": "Update failed"
       }
     },
     "change_password_form": {
       "feedback": {
         "password": {
           "required": "Password is required",
-          "too_short": "Password must be at least 1 character"
+          "too_short": "Password cannot be empty"
         },
         "password_confirmation": {
           "required": "Password confirmation is required",
-          "mismatch": "Passwords do not match"
+          "mismatch": "Passwords don't match"
         }
       }
     },
     "code_form": {
       "feedback": {
-        "validation_failed": "Please check your input",
+        "validation_failed": "Check your input",
         "fail": {
           "title": "Failed to submit",
-          "description": "Cause: {error}."
+          "description": "{error}"
         }
       },
       "validation": {
         "poster": {
           "required": "Poster is required",
-          "too_long": "Poster is too long (maximum is 20 characters)"
+          "too_long": "Max 20 characters"
         },
         "syntax": {
           "required": "Syntax is required",
@@ -661,16 +661,16 @@
         },
         "content": {
           "required": "Content is required",
-          "too_long": "Content is too long (maximum is 65535 characters)"
+          "too_long": "Max 65535 characters"
         },
         "title": {
-          "too_long": "Title is too long (maximum is 120 characters)"
+          "too_long": "Max 120 characters"
         },
         "description": {
-          "too_long": "Description is too long (maximum is 500 characters)"
+          "too_long": "Max 500 characters"
         },
         "commit_message": {
-          "too_long": "Commit message is too long (maximum is 200 characters)"
+          "too_long": "Max 200 characters"
         },
         "files": {
           "limit": "Up to 10 files",
@@ -679,41 +679,41 @@
         }
       },
       "mode": {
-        "quick": "Quick Paste",
-        "gist": "Gist Mode",
-        "hint": "Draft stays intact when switching modes",
-        "preserved": "Draft preserved ({count} chars)"
+        "quick": "Quick",
+        "gist": "Gist",
+        "hint": "Draft preserved when switching",
+        "preserved": "Draft kept ({count} chars)"
       },
       "form": {
         "submitting": "Submitting...",
         "metadata": {
-          "add": "Add title / description (optional)",
-          "hide": "Hide title / description"
+          "add": "Add title & description",
+          "hide": "Hide title & description"
         },
         "title": {
           "label": "Title",
           "gist_label": "Gist Title",
-          "placeholder": "Title (optional), e.g. Nginx reverse proxy config",
+          "placeholder": "Title, e.g. Nginx reverse proxy",
           "gist_placeholder": "e.g. Prisma 7 cache guard helper"
         },
         "description": {
           "label": "Description",
-          "placeholder": "Short description (optional) for easier lookup"
+          "placeholder": "Short description"
         },
         "commit_message": {
-          "label": "Commit Message",
+          "label": "Commit message",
           "placeholder": "Initial commit"
         },
         "draft": {
           "saved": "Draft saved · {time}",
           "restored": "Draft restored · {time}",
           "clear": "Clear",
-          "cleared_title": "Local draft cleared"
+          "cleared_title": "Draft cleared"
         },
         "poster": {
           "label": "Poster",
           "placeholder": "Enter your nickname",
-          "helper_text": "Maximum 20 characters"
+          "helper_text": "Max 20 chars"
         },
         "syntax": {
           "plain_text": "Plain Text",
@@ -723,7 +723,7 @@
         "expiration": {
           "label": "Expiration",
           "placeholder": "Select expiration",
-          "helper_text": "Approximate and not guaranteed",
+          "helper_text": "Approximate",
           "options": {
             "none": "None",
             "thirty_minutes": "30 Minutes",
@@ -740,9 +740,9 @@
           "placeholder": "Enter your code, snippet, or text here...",
           "characters": "{count} / {max} chars",
           "lines": "{count} lines",
-          "empty_preview": "Nothing to preview yet. Switch to Edit to paste code."
+          "empty_preview": "Nothing to preview"
         },
-        "hint": "Powered by Shiki syntax highlighting with live preview",
+        "hint": "Syntax highlighting and live preview",
         "actions": {
           "submit": "Submit",
           "create_gist": "Create Gist (v1)",
@@ -763,12 +763,12 @@
         "name": "Filename {index}",
         "budget": "{count} / {max} files · {total, number} / {limit, number} characters",
         "preserved": "Only the first file will be posted. {count, plural, one {One other file stays} other {# other files stay}} in your draft.",
-        "temporary": "Quick Paste posts only the first file. Save the Gist to keep all files."
+        "temporary": "Quick mode posts only the first file. Switch to Gist to keep all files."
       }
     }
   },
   "code-preview": {
-    "untitled": "Untitled snippet #{id}",
+    "untitled": "Untitled #{id}",
     "untitled_gist": "Untitled Gist",
     "gist_badge": "Gist",
     "info": {
@@ -790,12 +790,12 @@
     "tabs": {
       "code": "Code",
       "revisions": "Revisions",
-      "edit": "Edit & Commit"
+      "edit": "Edit"
     },
     "snapshot": {
-      "viewing": "Viewing historical snapshot v{version} ({hash}) · Latest is v{latest}",
+      "viewing": "Snapshot v{version} ({hash}) · Latest v{latest}",
       "back_to_latest": "Back to latest",
-      "rollback": "Rollback to this version"
+      "rollback": "Rollback"
     },
     "revisions": {
       "latest_tag": "Latest",
@@ -803,8 +803,8 @@
       "rollback": "Rollback",
       "rolling_back": "Rolling back...",
       "empty_title": "No revision history yet",
-      "empty_desc": "Upgrade this snippet to a Gist to start tracking revisions and diffs.",
-      "no_diff": "No line changes in this revision.",
+      "empty_desc": "Upgrade to a Gist to track revisions and diffs",
+      "no_diff": "No line changes",
       "all": "All changes ({count})",
       "added": "Added",
       "modified": "Modified",
@@ -822,11 +822,11 @@
       "title_label": "Title",
       "title_placeholder": "Enter snippet title",
       "description_label": "Description",
-      "description_placeholder": "Describe what this snippet does (optional)",
+      "description_placeholder": "Short description",
       "syntax_label": "Syntax",
-      "content_label": "Code Content",
-      "commit_message_label": "Commit Message",
-      "commit_message_placeholder": "Describe your changes, e.g. fix edge case",
+      "content_label": "Content",
+      "commit_message_label": "Commit message",
+      "commit_message_placeholder": "Describe your changes",
       "submit": "Commit v{version}",
       "submitting": "Committing...",
       "unchanged": "Unchanged",
@@ -835,44 +835,44 @@
     "feedback": {
       "copy": {
         "success": {
-          "title": "Copied to clipboard",
-          "description": "The content has been copied to your clipboard."
+          "title": "Copied",
+          "description": "Copied to clipboard"
         },
         "fail": {
-          "title": "Failed to copy to clipboard",
-          "description": "Cause: {error}."
+          "title": "Copy failed",
+          "description": "{error}"
         }
       },
       "share": {
         "success": {
-          "title": "Share link copied to clipboard",
-          "description": "You can now share the link with others."
+          "title": "Link copied",
+          "description": "Ready to share"
         },
         "fail": {
-          "title": "Failed to copy share link to clipboard",
-          "description": "Cause: {error}."
+          "title": "Copy failed",
+          "description": "{error}"
         }
       },
       "commit_success": {
         "title": "Committed v{version}",
-        "description": "Saved revision {hash}."
+        "description": "Revision {hash}"
       },
       "commit_fail": {
-        "title": "Failed to commit revision"
+        "title": "Commit failed"
       },
       "rollback_success": {
         "title": "Rolled back to v{target}",
-        "description": "Created non-destructive revision v{version} ({hash})."
+        "description": "New revision v{version} ({hash})"
       },
       "rollback_fail": {
-        "title": "Failed to rollback"
+        "title": "Rollback failed"
       },
       "upgrade_success": {
         "title": "Upgraded to Gist",
-        "description": "Baseline v1 revision created."
+        "description": "Initial v1 revision created"
       },
       "upgrade_fail": {
-        "title": "Failed to upgrade"
+        "title": "Upgrade failed"
       }
     },
     "lines": "{count, plural, one {# line} other {# lines}}",
@@ -892,7 +892,7 @@
       "expand_remaining": "Expand remaining {count, plural, one {# line} other {# lines}}",
       "collapse_long_file": "Collapse to first {count} lines",
       "truncated_summary": "Showing first {shown} of {total} lines",
-      "truncated_hint": "Expand to search the full file with Ctrl+F"
+      "truncated_hint": "Expand to search full file"
     }
   },
   "auth": {
@@ -944,15 +944,15 @@
           "password": {
             "required": "Password is required"
           },
-          "no_authenticator": "No passkey found, please sign in with password",
+          "no_authenticator": "No passkey linked. Sign in with password.",
           "invalid": "Invalid credentials",
           "error": {
             "title": "Failed to sign in",
-            "description": "Cause: {error}."
+            "description": "{error}"
           },
           "success": {
-            "title": "Signed in successfully",
-            "description": "We will redirect you to the previous page right away."
+            "title": "Signed in",
+            "description": "Redirecting…"
           }
         },
         "button": "Sign In",
@@ -965,7 +965,7 @@
     },
     "signup": {
       "title": "Sign Up",
-      "firstAdmin": "First setup: Create your administrator account",
+      "firstAdmin": "First setup · Create administrator account",
       "form": {
         "placeholder": {
           "email": "Email",
@@ -974,7 +974,7 @@
           "password_confirmation": "Confirm Password"
         },
         "feedback": {
-          "validation_failed": "Please check your input",
+          "validation_failed": "Check your input",
           "email": {
             "required": "Email is required",
             "invalid": "Invalid email"
@@ -991,17 +991,17 @@
             "mismatch": "Passwords do not match"
           },
           "remote": {
-            "email": "Email has already been taken"
+            "email": "Email already registered"
           },
           "error": {
             "title": "Failed to sign up",
-            "description": "Cause: {error}.",
-            "not_allowed_error": "Passkey registration was cancelled or timed out",
-            "invalid_state_error": "This authenticator is already registered"
+            "description": "{error}",
+            "not_allowed_error": "Passkey registration cancelled or timed out",
+            "invalid_state_error": "Passkey already registered"
           },
           "success": {
-            "title": "Signed up successfully",
-            "description": "We will redirect you to the previous page right away."
+            "title": "Account created",
+            "description": "Redirecting…"
           }
         },
         "buttons": {
@@ -1048,7 +1048,7 @@
           "password_confirmation": "Confirm Password"
         },
         "feedback": {
-          "validation_failed": "Please check your input",
+          "validation_failed": "Check your input",
           "email": {
             "required": "Email is required",
             "invalid": "Invalid email"
@@ -1062,15 +1062,15 @@
             "mismatch": "Passwords do not match"
           },
           "remote": {
-            "email": "Email has already been taken"
+            "email": "Email already registered"
           },
           "error": {
             "title": "Failed to sign up",
-            "description": "Cause: {error}."
+            "description": "{error}"
           },
           "success": {
-            "title": "Signed up successfully",
-            "description": "We will redirect you to the previous page right away."
+            "title": "Account created",
+            "description": "Redirecting…"
           }
         },
         "buttons": {
@@ -1082,7 +1082,7 @@
     }
   },
   "comments": {
-    "heading": "Discussion",
+    "heading": "Comments",
     "all": "All files",
     "filter": "Filter by file",
     "target": "Comment on",
@@ -1099,16 +1099,16 @@
     "delete": "Delete",
     "confirm": "Confirm deletion",
     "cancel": "Cancel",
-    "removed": "Comment deleted",
-    "deleted": "This comment was deleted.",
-    "empty": "No comments yet. Start the conversation.",
+    "removed": "Deleted",
+    "deleted": "Comment deleted",
+    "empty": "No comments yet",
     "signin": "Sign in to comment",
     "write": "Write a comment",
     "post": "Comment",
     "save": "Save changes",
     "posted": "Comment posted",
     "saved": "Changes saved",
-    "placeholder": "Share feedback or mention a participant…",
+    "placeholder": "Write a comment or @mention…",
     "rich": "Rich text",
     "source": "Markdown source",
     "hide_inline": "Hide inline comments",
@@ -1124,16 +1124,16 @@
     "reopen": "Reopen",
     "inline": "Inline only",
     "open": "Unresolved",
-    "stale_lines": "The selected lines are no longer available. Refresh and select them again.",
-    "fallback": "Rich text could change the formatting. Your original Markdown has been preserved.",
-    "failed": "Could not complete the action. Try again.",
+    "stale_lines": "Selected lines changed. Refresh and try again.",
+    "fallback": "Rich text may alter formatting; kept Markdown source.",
+    "failed": "Action failed. Try again.",
     "historical": "{name} (historical file, v{revision})",
     "renamed": "(originally {name}, v{revision})",
-    "disabled": "Built-in comments are disabled. Cannot locate comment #comment-{id}.",
-    "rate_limit": "Too many searches. Try again in a minute.",
-    "edit_conflict": "This comment changed. Refresh before editing again.",
-    "unavailable": "This snippet, file or comment is no longer available.",
-    "too_many": "Mention up to ten people.",
+    "disabled": "Comments are disabled. Cannot locate #comment-{id}.",
+    "rate_limit": "Too many requests. Try again shortly.",
+    "edit_conflict": "Comment updated elsewhere. Refresh to edit.",
+    "unavailable": "Content unavailable",
+    "too_many": "Mention up to 10 people",
     "bold": "Bold",
     "italic": "Italic",
     "strike": "Strikethrough",

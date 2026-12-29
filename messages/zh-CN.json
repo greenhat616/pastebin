@@ -2,7 +2,7 @@
   "admin": {
     "ops": {
       "select": "选择 {id}",
-      "limit": "仅勾选本页同状态的片段，每次最多 50 条。",
+      "limit": "仅可选本页同状态片段，单次上限 50 条",
       "chosen": "已选 {count} 条",
       "clear": "取消选择",
       "remove": "批量下架",
@@ -14,25 +14,25 @@
         "cleanup": "最多分 3 批永久删除 300 条已过期片段及其版本、讨论和通知，未过期片段不受影响。"
       },
       "acknowledge": "我确认永久清理后无法恢复。",
-      "limited": "每位管理员每分钟限执行一次，请稍后重试。",
-      "conflict": "整批未更改，请刷新后核对以下冲突 ID。",
+      "limited": "每分钟限执行一次，请稍后重试",
+      "conflict": "存在冲突，整批未变更，请刷新核对以下 ID",
       "confirmed": "已更新 {count} 条片段",
       "retry": "补发刷新",
       "request": "请求 ID",
-      "retryHint": "按请求 ID 补发缓存刷新，不会再次删除内容。定时巡检覆盖最近七天。",
+      "retryHint": "按请求 ID 补发缓存刷新，不删内容；巡检覆盖近 7 天",
       "refresh": "缓存刷新",
       "overdue": "超过七天，需手动补发",
-      "scanFailed": "暂时无法读取待补发列表，仍可输入已知的请求 ID 补发。",
-      "empty": "最近没有待补发请求",
+      "scanFailed": "待补发列表加载失败，可手动输入请求 ID",
+      "empty": "无待补发请求",
       "unavailable": "未找到该请求的待补发刷新。",
       "retried": "已补发 {count} 项刷新",
       "title": "过期清理",
-      "hint": "含已过期的软删片段。被锁定的记录留待下次清理。",
+      "hint": "含已过期的软删片段，锁定项留待下次处理",
       "last": "最近运行",
       "deleted": "清理数量",
       "batches": "已提交批次",
       "code": "状态码",
-      "partial": "仍有过期记录，可再次执行以继续清理。",
+      "partial": "仍有过期记录，可再次运行继续清理",
       "disabled": "手动操作未开启。",
       "unknown": "未知",
       "finish": "清理完成",
@@ -59,13 +59,13 @@
       "cancel": "取消",
       "confirm": "确认执行",
       "reason": "操作原因",
-      "placeholder": "必填，请勿填写邮箱或敏感信息",
-      "stale": "记录已变更，请重新打开并核对最新状态。",
+      "placeholder": "必填，勿含敏感信息",
+      "stale": "记录已变更，请重新打开核对",
       "saved": "已保存变更",
       "pending": "已生效，刷新待重试。",
-      "failed": "操作未完成，请刷新并核对当前状态。",
-      "invalid": "请检查表单与操作原因。",
-      "verify": "此操作需要最近 15 分钟内登录。请重新登录并核对最新记录。",
+      "failed": "操作未完成，请刷新核对",
+      "invalid": "请检查表单与原因",
+      "verify": "此操作需 15 分钟内重新登录验证",
       "signin": "退出并重新登录",
       "id": "记录 ID",
       "role": "当前角色",
@@ -79,18 +79,18 @@
       "paste": "片段 ID",
       "version": "版本",
       "self": "无法在此变更自己的权限。",
-      "blocked": "这条记录当前没有可用操作。",
+      "blocked": "当前无可用操作",
       "security": "该账号的所有会话都将失效，已发布的内容会保留。",
       "restoreAdmin": "该账号将恢复全部管理员权限。",
-      "excerpt": "评论节选 · 最多 500 字",
+      "excerpt": "评论节选（限 500 字）",
       "preview": "站点预览",
       "title": "公告标题",
       "content": "公告正文",
       "pinned": "优先置顶展示",
       "starts": "开始时间 · 北京时间",
       "ends": "结束时间 · 北京时间",
-      "schedule": "留空表示立即生效、长期展示。发布时应用排期。",
-      "windowError": "结束时间必须晚于开始时间和当前时间。",
+      "schedule": "留空则立即生效且长期展示",
+      "windowError": "结束时间须晚于开始时间及当前时间",
       "eraseCheck": "我确认永久抹除后无法恢复。",
       "label": {
         "promote": "授予管理员权限",
@@ -139,7 +139,7 @@
     "readonly": "只读",
     "asOf": "更新于 {time} · 北京时间",
     "filters": "按状态筛选",
-    "empty": "暂无符合条件的记录",
+    "empty": "暂无记录",
     "next": "下一页",
     "first": "回到首页",
     "status": {
@@ -199,11 +199,11 @@
       "banned": "封禁用户",
       "expiredLink": "过期片段",
       "live": "生效公告",
-      "audit": "最近管理操作",
-      "empty": "暂无管理操作",
+      "audit": "最近操作",
+      "empty": "暂无操作记录",
       "trend": "七日新增趋势",
-      "trendInfo": "按北京时间自然日统计仍在库的创建记录。",
-      "sample": "每项最多统计最近 {cap} 条记录，实际数量可能更高。"
+      "trendInfo": "近 7 日创建记录（北京时间）",
+      "sample": "每项最多统计 {cap} 条"
     },
     "audit": {
       "cleanup_finish": "过期清理完成",
@@ -327,7 +327,7 @@
   },
   "app": {
     "name": "Pesto",
-    "description": "一个简单的粘贴板应用",
+    "description": "轻量代码片段分享工具",
     "nav": {
       "menu": {
         "home": "主页",
@@ -341,8 +341,8 @@
           "label": "退出登录",
           "toast": {
             "success": {
-              "title": "退出登录成功",
-              "description": "我们将在几秒钟内将您重定向至之前的页面。"
+              "title": "已退出登录",
+              "description": "正在跳转…"
             }
           }
         },
@@ -357,9 +357,9 @@
     }
   },
   "home": {
-    "badge": "代码片段分享",
-    "title": "快速创建并分享代码片段",
-    "subtitle": "支持多种编程语言语法高亮、即时预览与自定义失效时间，一键生成分享链接。"
+    "badge": "代码分享",
+    "title": "创建并分享代码片段",
+    "subtitle": "语法高亮、实时预览与自定义有效期，粘贴即分享。"
   },
   "dashboard": {
     "waive": {
@@ -367,10 +367,10 @@
       "next": "下一页",
       "heading": "已下架的片段",
       "button": "放弃恢复",
-      "warning": "确认后，管理员将无法再恢复此片段。此操作不可撤销。",
+      "warning": "放弃后不可恢复，操作无法撤销。",
       "cancel": "取消",
       "confirm": "确认放弃恢复",
-      "failed": "记录可能已变更，请刷新核对。",
+      "failed": "状态已更新，请刷新重试",
       "done": "已放弃恢复"
     },
     "nav": {
@@ -381,23 +381,23 @@
     },
     "overview": {
       "heading": "概览",
-      "welcome": "欢迎回来，{name}。今天是 {date}。"
+      "welcome": "欢迎回来，{name} · {date}"
     },
     "snippets": {
       "heading": "片段",
-      "subtitle": "查看您发布的未过期代码片段。",
-      "empty": "暂无代码片段。",
-      "create_button": "新建片段",
+      "subtitle": "管理你发布的有效片段与 Gist",
+      "empty": "暂无片段",
+      "create_button": "新建",
       "filters": {
         "all": "全部",
-        "quick": "极简剪贴",
-        "gist": "Gist 版本"
+        "quick": "简单",
+        "gist": "Gist"
       },
-      "search_placeholder": "搜索标题、简介、摘录或文件名",
-      "no_matches": "没有符合条件的片段。",
+      "search_placeholder": "搜索标题、内容或文件名",
+      "no_matches": "无匹配片段",
       "untitled": "未命名 #{id}",
       "no_description": "暂无描述",
-      "quick_badge": "极简",
+      "quick_badge": "简单",
       "gist_badge": "Gist",
       "posted_on": "发布于 {time}",
       "expires": "{time}过期",
@@ -410,9 +410,9 @@
       },
       "toast": {
         "created_title": "片段已创建",
-        "created_desc": "您的片段已成功创建（{id}）。",
+        "created_desc": "已创建 #{id}",
         "upgraded_title": "已升级为 Gist",
-        "upgraded_desc": "已生成初始基线版本 v1。",
+        "upgraded_desc": "已生成 v1 版本",
         "deleted_title": "片段已删除",
         "failed_title": "操作失败"
       },
@@ -420,55 +420,55 @@
     },
     "notifications": {
       "heading": "通知",
-      "subtitle": "查看与你相关的片段评论、回复和提及。",
-      "empty": "暂无通知。",
+      "subtitle": "评论、回复与提及",
+      "empty": "暂无通知",
       "bell": "通知（{count} 条未读）",
       "all": "全部",
       "unread": "未读",
-      "view_all": "查看全部通知",
-      "mark_all": "全部标为已读",
+      "view_all": "查看全部",
+      "mark_all": "全部已读",
       "marked_read": "已标为已读",
       "marked_unread": "已标为未读",
       "mark_read": "标为已读",
       "mark_unread": "标为未读",
-      "failed": "操作失败，请重试。",
+      "failed": "操作失败，请重试",
       "previous": "上一页",
       "next": "下一页",
       "COMMENT_ON_PASTE": "评论",
       "REPLY_TO_COMMENT": "回复",
       "MENTION_IN_COMMENT": "提及",
       "event": {
-        "COMMENT_ON_PASTE": "评论了你的片段",
-        "REPLY_TO_COMMENT": "回复了你的评论",
+        "COMMENT_ON_PASTE": "评论了片段",
+        "REPLY_TO_COMMENT": "回复了你",
         "MENTION_IN_COMMENT": "提到了你"
       }
     },
     "settings": {
       "heading": "设置",
-      "subtitle": "管理您的账号资料、登录安全与站点偏好设置。",
+      "subtitle": "账号资料、安全与偏好",
       "profiles": {
         "title": "个人资料",
-        "description": "编辑公开资料，或在右侧管理密码、Passkeys 与第三方账号绑定。",
+        "description": "公开资料与登录方式",
         "gravatar_hint": "由 Gravatar 自动同步",
         "fields": {
           "nickname": {
             "label": "昵称",
             "placeholder": "输入昵称",
-            "helper": "此名称将展示在您的账号与公开粘贴片段中。"
+            "helper": "展示在账号与公开片段中"
           },
           "email": {
-            "label": "邮箱地址",
-            "helper": "我们绝不会将您的邮箱分享给第三方。"
+            "label": "邮箱",
+            "helper": "不会对外公开"
           },
           "website": {
             "label": "个人网站",
             "placeholder": "https://",
-            "helper": "您的个人主页、博客或作品集地址。"
+            "helper": "个人主页或博客"
           },
           "bio": {
             "label": "个人简介",
-            "placeholder": "介绍一下你自己...",
-            "helper": "用简短的话介绍一下自己。"
+            "placeholder": "简短介绍",
+            "helper": "公开展示在个人资料中"
           }
         },
         "save": "保存",
@@ -484,21 +484,21 @@
           "unnamed": "未命名 Passkey",
           "add": "添加 Passkey",
           "adding": "添加中...",
-          "empty": "暂未添加任何 Passkey。",
+          "empty": "暂无 Passkey",
           "created_at": "创建于：{time}",
           "added_at": "添加于：{time}",
           "remove": "移除",
           "removing": "移除中...",
           "toast": {
-            "add_failed": "添加 Passkey 失败。",
-            "added_title": "Passkey 已添加。",
-            "added_description": "您的 Passkey 已成功添加。",
-            "rename_failed": "修改 Passkey 名称失败。",
-            "renamed_title": "Passkey 名称已更新。",
-            "renamed_description": "您的 Passkey 名称已修改。",
-            "remove_failed": "移除 Passkey 失败。",
-            "removed_title": "Passkey 已移除。",
-            "removed_description": "您的 Passkey 已成功移除。"
+            "add_failed": "添加失败",
+            "added_title": "已添加 Passkey",
+            "added_description": "现可使用 Passkey 登录",
+            "rename_failed": "重命名失败",
+            "renamed_title": "已更新名称",
+            "renamed_description": "Passkey 名称已保存",
+            "remove_failed": "移除失败",
+            "removed_title": "已移除 Passkey",
+            "removed_description": "该通行密钥已失效"
           }
         },
         "change_password": {
@@ -507,12 +507,12 @@
           "new_password_placeholder": "输入新密码",
           "confirm_password_label": "确认新密码",
           "confirm_password_placeholder": "再次输入新密码",
-          "apply": "保存修改",
+          "apply": "保存",
           "applying": "保存中...",
           "toast": {
-            "success_title": "密码已修改。",
-            "success_description": "您的账号密码已成功更新。",
-            "failed_title": "修改密码失败。"
+            "success_title": "密码已更新",
+            "success_description": "下次登录请使用新密码",
+            "failed_title": "修改失败"
           }
         }
       },
@@ -524,87 +524,87 @@
         "link_provider": "绑定 {provider}",
         "unlink_provider": "解绑 {provider}",
         "unlink_dialog_title": "解绑 {provider}",
-        "link_failed": "绑定账号失败。",
-        "unlink_failed": "解绑账号失败。",
-        "unlinked_success": "账号已解绑。"
+        "link_failed": "绑定失败",
+        "unlink_failed": "解绑失败",
+        "unlinked_success": "已解绑"
       },
       "apps": {
         "title": "应用偏好",
         "language": {
           "label": "界面语言",
-          "helper": "管理您希望在应用中使用的显示语言。"
+          "helper": "选择界面显示语言"
         },
         "theme": {
           "label": "外观主题",
-          "helper": "自动跟随系统外观，或为应用手动选择主题。",
+          "helper": "跟随系统或手动指定",
           "options": {
-            "system": "跟随系统 (System)",
-            "light": "亮色模式 (Light)",
-            "dark": "暗色模式 (Dark)"
+            "system": "跟随系统",
+            "light": "亮色",
+            "dark": "暗色"
           }
         },
         "save": "保存",
-        "saved": "应用偏好已保存。"
+        "saved": "已保存偏好"
       }
     }
   },
   "errors": {
     "unauthorized": "请先登录",
-    "forbidden": "你没有执行此操作的权限。",
-    "admin_conflict": "账号状态已变更，或此操作会导致没有可用的管理员。",
-    "account_suspended": "您的账户已被停用",
-    "step_up_required": "需要重新验证身份后才能继续操作",
-    "validation_failed": "请检查您的输入",
-    "internal_error": "操作执行失败，请稍后重试",
-    "not_found": "请求的资源不存在",
+    "forbidden": "无操作权限",
+    "admin_conflict": "账号状态已变更，或无法移除最后一位管理员",
+    "account_suspended": "账号已停用",
+    "step_up_required": "请先验证身份",
+    "validation_failed": "输入有误，请检查",
+    "internal_error": "操作失败，请稍后重试",
+    "not_found": "内容不存在",
     "operation_failed": "操作失败"
   },
   "validation": {
     "user": {
-      "name_too_short": "昵称不能为空",
-      "name_too_long": "昵称太长（最多 64 个字符）",
-      "website_invalid": "请输入有效的网站链接",
-      "bio_too_long": "个人简介太长（最多 500 个字符）"
+      "name_too_short": "请输入昵称",
+      "name_too_long": "昵称最多 64 个字符",
+      "website_invalid": "请输入有效网址",
+      "bio_too_long": "简介最多 500 个字符"
     }
   },
   "actions": {
     "user": {
       "request_twice_confirmation": {
-        "invalid_token": "无效的验证令牌",
-        "no_authenticator_found": "当前账户未绑定通行密钥",
-        "failed": "二次验证失败",
-        "not_allowed_error": "用户主动取消或验证超时"
+        "invalid_token": "验证令牌无效",
+        "no_authenticator_found": "未绑定 Passkey",
+        "failed": "验证失败",
+        "not_allowed_error": "验证已取消或超时"
       },
       "confirm_twice": {
-        "invalid_ctx": "无效的验证上下文",
-        "invalid_password": "密码不正确",
-        "invalid_authentication_response": "通行密钥验证响应无效"
+        "invalid_ctx": "验证上下文无效",
+        "invalid_password": "密码错误",
+        "invalid_authentication_response": "Passkey 验证无效"
       },
       "modify_password": {
-        "invalid_password": "无效的密码"
+        "invalid_password": "密码无效"
       },
       "modify_authenticator_name": {
-        "invalid_input": "无效的通行密钥名称",
-        "no_authenticator_found": "未找到对应的通行密钥"
+        "invalid_input": "名称无效",
+        "no_authenticator_found": "未找到该 Passkey"
       },
       "remove_authenticator": {
-        "no_authenticator_found": "未找到对应的通行密钥",
-        "last_auth_method": "无法移除最后一个可用的登录方式"
+        "no_authenticator_found": "未找到该 Passkey",
+        "last_auth_method": "需保留至少一种登录方式"
       },
       "link_account": {
-        "account_already_linked": "该第三方账号已绑定",
-        "unsupported_provider": "不支持的第三方登录方式"
+        "account_already_linked": "该账号已绑定",
+        "unsupported_provider": "不支持该登录方式"
       },
       "unlink_account": {
-        "account_not_linked": "该第三方账号尚未绑定",
-        "last_auth_method": "无法解绑最后一个可用的登录方式"
+        "account_not_linked": "该账号未绑定",
+        "last_auth_method": "需保留至少一种登录方式"
       }
     }
   },
   "components": {
     "twice_confirmation": {
       "title": "验证您的身份",
-      "description": "继续此敏感操作前，请先验证您的身份。",
+      "description": "请先验证身份以继续",
       "verify_with_passkey": "使用 Passkey 验证",
       "verifying": "验证中...",
       "use_password_instead": "改用密码验证",
@@ -616,104 +616,104 @@
     },
     "profile_form": {
       "feedback": {
-        "validation_failed": "请检查您的个人资料输入",
-        "success": "个人资料已更新。",
-        "failed": "个人资料更新失败。"
+        "validation_failed": "请检查个人资料",
+        "success": "资料已更新",
+        "failed": "更新失败"
       }
     },
     "change_password_form": {
       "feedback": {
         "password": {
-          "required": "密码是必填项",
+          "required": "请输入密码",
           "too_short": "密码不能为空"
         },
         "password_confirmation": {
-          "required": "确认密码是必填项",
-          "mismatch": "两次输入的密码不一致"
+          "required": "请确认密码",
+          "mismatch": "两次密码不一致"
         }
       }
     },
     "code_form": {
       "feedback": {
-        "validation_failed": "请检查您的输入",
+        "validation_failed": "输入有误，请检查",
         "fail": {
           "title": "提交失败",
-          "description": "原因：{error}。"
+          "description": "{error}"
         }
       },
       "validation": {
         "poster": {
-          "required": "昵称是必填项",
-          "too_long": "昵称太长（最多 20 个字符）"
+          "required": "请输入昵称",
+          "too_long": "最多 20 个字符"
         },
         "syntax": {
-          "required": "语法是必填项",
+          "required": "请选择语法",
           "invalid": "不支持的语法"
         },
         "expiration": {
-          "required": "失效时间是必填项",
-          "invalid": "不支持的失效时间"
+          "required": "请选择有效期",
+          "invalid": "不支持该有效期"
         },
         "filename": {
-          "required": "文件名是必填项",
-          "invalid": "文件名限 120 字符，不能使用路径、控制字符或首尾空格",
-          "duplicate": "文件名重复（不区分大小写）"
+          "required": "请输入文件名",
+          "invalid": "限 120 字符，不含路径或控制字符",
+          "duplicate": "文件名不能重复"
         },
         "content": {
-          "required": "内容是必填项",
-          "too_long": "内容太长（最多 65535 个字符）"
+          "required": "请输入内容",
+          "too_long": "最多 65535 个字符"
         },
         "title": {
-          "too_long": "标题太长（最多 120 个字符）"
+          "too_long": "最多 120 个字符"
         },
         "description": {
-          "too_long": "描述太长（最多 500 个字符）"
+          "too_long": "最多 500 个字符"
         },
         "commit_message": {
-          "too_long": "提交说明太长（最多 200 个字符）"
+          "too_long": "最多 200 个字符"
         },
         "files": {
-          "limit": "最多添加 10 个文件",
-          "total": "文件内容合计不能超过 262,144 个字符",
+          "limit": "最多 10 个文件",
+          "total": "总计不超过 262,144 个字符",
           "duplicate_id": "文件 ID 重复"
         }
       },
       "mode": {
-        "quick": "极简模式",
-        "gist": "Gist 模式",
-        "hint": "切换模式自动保留草稿",
-        "preserved": "已无损保留草稿（{count} 字符）"
+        "quick": "简单",
+        "gist": "Gist",
+        "hint": "切换时保留草稿",
+        "preserved": "已保留草稿（{count} 字）"
       },
       "form": {
         "submitting": "提交中...",
         "metadata": {
-          "add": "添加标题 / 描述（可选）",
-          "hide": "收起标题 / 描述"
+          "add": "添加标题与描述",
+          "hide": "收起标题与描述"
         },
         "title": {
           "label": "标题",
           "gist_label": "Gist 标题",
-          "placeholder": "标题（可选），例如：Nginx 反向代理配置",
-          "gist_placeholder": "例如：Prisma 7 缓存守卫与过期校验封装"
+          "placeholder": "标题，如 Nginx 反向代理配置",
+          "gist_placeholder": "如 Prisma 7 缓存守卫封装"
         },
         "description": {
           "label": "描述",
-          "placeholder": "简短描述（可选），便于在片段列表中检索"
+          "placeholder": "简短描述"
         },
         "commit_message": {
-          "label": "提交说明 (Commit Message)",
+          "label": "提交说明",
           "placeholder": "Initial commit"
         },
         "draft": {
           "saved": "草稿已保存 · {time}",
           "restored": "已恢复本地草稿 · {time}",
           "clear": "清空",
-          "cleared_title": "已清空本地草稿"
+          "cleared_title": "草稿已清空"
         },
         "poster": {
           "label": "昵称",
-          "placeholder": "输入您的昵称",
-          "helper_text": "最多 20 个字符"
+          "placeholder": "输入昵称",
+          "helper_text": "最多 20 字"
         },
         "syntax": {
           "plain_text": "纯文本",
@@ -721,9 +721,9 @@
           "placeholder": "选择语法"
         },
         "expiration": {
-          "label": "失效时间",
-          "placeholder": "选择失效时间",
-          "helper_text": "大约时间，不保证准确",
+          "label": "有效期",
+          "placeholder": "选择有效期",
+          "helper_text": "近似时间",
           "options": {
             "none": "无",
             "thirty_minutes": "30 分钟",
@@ -740,9 +740,9 @@
           "placeholder": "在此输入您的代码、片段或文本...",
           "characters": "{count} / {max} 字符",
           "lines": "{count} 行",
-          "empty_preview": "暂无内容，返回「编辑」粘贴代码即可预览高亮效果。"
+          "empty_preview": "暂无预览内容"
         },
-        "hint": "支持 Shiki 语法高亮与实时预览",
+        "hint": "语法高亮与实时预览",
         "actions": {
           "submit": "提交",
           "create_gist": "创建 Gist (v1)",
@@ -762,26 +762,26 @@
         "auto": "自动",
         "name": "文件名 {index}",
         "budget": "{count} / {max} 文件 · {total, number} / {limit, number} 字符",
-        "preserved": "仅提交主文件，另 {count} 个文件保留在草稿中。",
-        "temporary": "极简模式只发布主文件。要保留全部文件，请切回 Gist 提交。"
+        "preserved": "仅发布主文件，其余 {count} 个文件保留在草稿中",
+        "temporary": "简单模式仅发布主文件，保留多文件请切回 Gist"
       }
     }
   },
   "code-preview": {
-    "untitled": "未命名剪贴 #{id}",
+    "untitled": "未命名 #{id}",
     "untitled_gist": "未命名 Gist",
     "gist_badge": "Gist",
     "info": {
       "poster": "作者",
       "syntax": "语法",
-      "expiration": "失效于：{expiration}",
-      "expiration_never": "从不",
-      "posted_at": "发布于：{time}",
-      "updated_at": "最新提交：{time}"
+      "expiration": "有效期：{expiration}",
+      "expiration_never": "永不过期",
+      "posted_at": "发布于 {time}",
+      "updated_at": "更新于 {time}"
     },
     "actions": {
       "raw": "Raw",
-      "share": "复制分享链接",
+      "share": "复制链接",
       "copy": "复制",
       "copied": "已复制",
       "upgrade_to_gist": "升级为 Gist",
@@ -790,44 +790,44 @@
     "tabs": {
       "code": "代码",
       "revisions": "提交历史",
-      "edit": "编辑并提交"
+      "edit": "编辑"
     },
     "snapshot": {
-      "viewing": "正在查看历史快照 v{version}（{hash}）· 最新版本为 v{latest}",
+      "viewing": "历史快照 v{version}（{hash}）· 最新 v{latest}",
       "back_to_latest": "返回最新版",
-      "rollback": "回滚到此版本"
+      "rollback": "回滚此版本"
     },
     "revisions": {
       "latest_tag": "最新",
       "view_snapshot": "查看此版本",
-      "rollback": "回滚到此版本",
+      "rollback": "回滚此版本",
       "rolling_back": "回滚中...",
       "empty_title": "暂无版本历史",
-      "empty_desc": "将该片段升级为 Gist 即可开始记录版本历史与 Unified Diff。",
-      "no_diff": "此版本无行级变更。",
+      "empty_desc": "升级为 Gist 即可记录版本历史与变更对比",
+      "no_diff": "无行级变更",
       "all": "全部变更 ({count})",
       "added": "新增",
       "modified": "修改",
       "renamed": "重命名",
       "deleted": "删除",
-      "rename_only": "文件已重命名，内容未变。",
-      "more": "继续显示 {count} 行",
+      "rename_only": "仅重命名，内容未变",
+      "more": "再显示 {count} 行",
       "view_unified": "统一视图",
       "view_split": "双栏对比",
       "diff_view_label": "Diff 视图模式",
-      "plain_fallback": "超大文件 · 纯文本",
+      "plain_fallback": "大文件 · 纯文本",
       "highlighting": "语法高亮中…"
     },
     "edit": {
       "title_label": "标题",
       "title_placeholder": "输入片段标题",
       "description_label": "描述",
-      "description_placeholder": "说明片段用途、运行环境或注意事项（可选）",
+      "description_placeholder": "简短描述",
       "syntax_label": "语法",
-      "content_label": "代码内容",
-      "commit_message_label": "提交说明 (Commit Message)",
-      "commit_message_placeholder": "描述本次变更，例如：fix: 补充空内容边界保护",
-      "submit": "提交新版本 (v{version})",
+      "content_label": "内容",
+      "commit_message_label": "提交说明",
+      "commit_message_placeholder": "描述本次变更",
+      "submit": "提交 v{version}",
       "submitting": "提交中...",
       "unchanged": "未修改",
       "changed": "{count} 个文件变更"
@@ -835,41 +835,41 @@
     "feedback": {
       "copy": {
         "success": {
-          "title": "复制成功",
-          "description": "内容已复制到您的剪贴板。"
+          "title": "已复制",
+          "description": "已复制到剪贴板"
         },
         "fail": {
           "title": "复制失败",
-          "description": "原因: {error}。"
+          "description": "{error}"
         }
       },
       "share": {
         "success": {
-          "title": "已复制分享链接",
-          "description": "您现在可以与他人分享该链接。"
+          "title": "已复制链接",
+          "description": "可直接分享"
         },
         "fail": {
-          "title": "无法复制分享链接",
-          "description": "原因: {error}。"
+          "title": "复制失败",
+          "description": "{error}"
         }
       },
       "commit_success": {
-        "title": "已提交新版本 v{version}",
-        "description": "已保存提交 {hash}。"
+        "title": "已提交 v{version}",
+        "description": "提交 {hash}"
       },
       "commit_fail": {
-        "title": "提交版本失败"
+        "title": "提交失败"
       },
       "rollback_success": {
         "title": "已回滚至 v{target}",
-        "description": "已生成非破坏性新版本 v{version}（{hash}）。"
+        "description": "已生成新版本 v{version}（{hash}）"
       },
       "rollback_fail": {
         "title": "回滚失败"
       },
       "upgrade_success": {
         "title": "已升级为 Gist",
-        "description": "已生成初始基线版本 v1。"
+        "description": "已生成初始版本 v1"
       },
       "upgrade_fail": {
         "title": "升级失败"
@@ -891,8 +891,8 @@
       "unresolved_short": "{count} 条未解决",
       "expand_remaining": "展开剩余 {count} 行",
       "collapse_long_file": "收起至前 {count} 行",
-      "truncated_summary": "当前仅渲染前 {shown} / {total} 行",
-      "truncated_hint": "展开后可使用浏览器 Ctrl+F 全文搜索"
+      "truncated_summary": "已显示前 {shown} / {total} 行",
+      "truncated_hint": "展开后可全文搜索"
     }
   },
   "auth": {
@@ -910,10 +910,10 @@
       },
       "feedback": {
         "webauthn_registration": {
-          "invalid": "无效的通行密钥注册响应"
+          "invalid": "Passkey 注册响应无效"
         },
         "webauthn_authentication": {
-          "invalid": "无效的通行密钥验证响应"
+          "invalid": "Passkey 验证响应无效"
         }
       }
     },
@@ -922,13 +922,13 @@
       "form": {
         "feedback": {
           "error": {
-            "not_allowed_error": "用户主动取消或验证超时。"
+            "not_allowed_error": "验证已取消或超时"
           }
         }
       },
       "webauthn": {
         "feedback": {
-          "auth_invalid": "通行密钥验证失败"
+          "auth_invalid": "Passkey 验证失败"
         }
       },
       "credentials": {
@@ -938,21 +938,21 @@
         },
         "feedback": {
           "email": {
-            "required": "邮箱是必填项",
-            "invalid": "无效的邮箱"
+            "required": "请输入邮箱",
+            "invalid": "邮箱格式无效"
           },
           "password": {
-            "required": "密码是必填项"
+            "required": "请输入密码"
           },
-          "no_authenticator": "未找到通行密钥，请使用密码登录",
+          "no_authenticator": "未绑定 Passkey，请用密码登录",
           "invalid": "邮箱或密码错误",
           "error": {
             "title": "登录失败",
-            "description": "原因: {error}。"
+            "description": "{error}"
           },
           "success": {
-            "title": "登录成功",
-            "description": "我们将在几秒钟内将您重定向至之前的页面。"
+            "title": "已登录",
+            "description": "正在跳转…"
           }
         },
         "button": "登录",
@@ -965,7 +965,7 @@
     },
     "signup": {
       "title": "注册",
-      "firstAdmin": "首次安装：创建管理员账号",
+      "firstAdmin": "首次安装 · 创建管理员账号",
       "form": {
         "placeholder": {
           "email": "邮箱",
@@ -974,36 +974,36 @@
           "password_confirmation": "确认密码"
         },
         "feedback": {
-          "validation_failed": "请检查您的输入",
-          "not_allowed_error": "用户主动取消或验证超时。",
-          "invalid_state_error": "验证器已被用户注册。",
+          "validation_failed": "输入有误，请检查",
+          "not_allowed_error": "验证已取消或超时",
+          "invalid_state_error": "该通行密钥已注册",
           "email": {
-            "required": "邮箱是必填项",
-            "invalid": "无效的邮箱"
+            "required": "请输入邮箱",
+            "invalid": "邮箱格式无效"
           },
           "nickname": {
-            "required": "昵称是必填项"
+            "required": "请输入昵称"
           },
           "password": {
-            "required": "密码是必填项",
-            "mismatch": "两次输入的密码不一致"
+            "required": "请输入密码",
+            "mismatch": "两次密码不一致"
           },
           "password_confirmation": {
-            "required": "确认密码是必填项",
-            "mismatch": "两次输入的密码不一致"
+            "required": "请确认密码",
+            "mismatch": "两次密码不一致"
           },
           "remote": {
-            "email": "邮箱已被注册"
+            "email": "邮箱已注册"
           },
           "error": {
             "title": "注册失败",
-            "description": "原因：{error}。",
-            "not_allowed_error": "用户主动取消或验证超时。",
-            "invalid_state_error": "验证器已被用户注册。"
+            "description": "{error}",
+            "not_allowed_error": "验证已取消或超时",
+            "invalid_state_error": "该通行密钥已注册"
           },
           "success": {
             "title": "注册成功",
-            "description": "我们将在几秒钟内将您重定向至之前的页面。"
+            "description": "正在跳转…"
           }
         },
         "buttons": {
@@ -1018,7 +1018,7 @@
       "form": {
         "feedback": {
           "email": {
-            "invalid": "无效的邮箱"
+            "invalid": "邮箱格式无效"
           }
         }
       }
@@ -1027,22 +1027,22 @@
       "form": {
         "feedback": {
           "token": {
-            "required": "重置令牌是必填项",
-            "invalid": "无效的重置令牌"
+            "required": "缺少重置令牌",
+            "invalid": "重置令牌无效"
           },
           "password": {
-            "required": "密码是必填项"
+            "required": "请输入密码"
           },
           "password_confirmation": {
-            "required": "确认密码是必填项",
-            "mismatch": "两次输入的密码不一致"
+            "required": "请确认密码",
+            "mismatch": "两次密码不一致"
           }
         }
       }
     }
   },
   "comments": {
-    "heading": "评论讨论",
+    "heading": "评论",
     "all": "全部文件",
     "filter": "按文件筛选",
     "target": "评论位置",
@@ -1059,41 +1059,41 @@
     "delete": "删除",
     "confirm": "确认删除",
     "cancel": "取消",
-    "removed": "已删除评论",
-    "deleted": "此评论已删除。",
-    "empty": "还没有评论，来聊聊吧。",
+    "removed": "已删除",
+    "deleted": "该评论已删除",
+    "empty": "暂无评论",
     "signin": "登录后评论",
     "write": "发表评论",
     "post": "发布评论",
     "save": "保存修改",
     "posted": "评论已发布",
     "saved": "修改已保存",
-    "placeholder": "写下你的想法，或提及参与者…",
+    "placeholder": "写下评论或 @提及…",
     "rich": "富文本",
     "source": "Markdown 源码",
     "hide_inline": "隐藏行内评论",
     "show_inline": "显示行内评论",
     "comment_line": "评论第 {line} 行",
-    "select_lines": "点击评论，拖动或按住 Shift 点击选择多行",
+    "select_lines": "点击评论，拖动或 Shift 点击选多行",
     "start_line": "起始行",
     "end_line": "结束行",
     "outdated": "已过时",
-    "moved": "跟随自 {source}",
+    "moved": "源自 {source}",
     "resolved": "已解决",
     "resolve": "标记已解决",
     "reopen": "重新打开",
     "inline": "仅行内评论",
     "open": "未解决",
-    "stale_lines": "所选行已失效，请刷新后重新选择。",
-    "fallback": "切换富文本可能改变格式，已保留原始 Markdown 源码。",
-    "failed": "操作失败，请重试。",
+    "stale_lines": "所选行已变更，请刷新重试",
+    "fallback": "富文本可能改变格式，已保留 Markdown 源码",
+    "failed": "操作失败，请重试",
     "historical": "{name}（v{revision} 历史文件）",
     "renamed": "（评论于 v{revision} {name}）",
-    "disabled": "当前站点未启用原生评论，无法定位历史评论 #comment-{id}。",
-    "rate_limit": "查询过于频繁，请稍后再试。",
-    "edit_conflict": "评论已变更，请刷新后重新编辑。",
-    "unavailable": "片段、文件或评论已不可用。",
-    "too_many": "最多可提及 10 位用户。",
+    "disabled": "评论已关闭，无法定位 #comment-{id}",
+    "rate_limit": "查询过于频繁，请稍后重试",
+    "edit_conflict": "评论已更新，请刷新后再编辑",
+    "unavailable": "内容已不可用",
+    "too_many": "最多提及 10 人",
     "bold": "加粗",
     "italic": "斜体",
     "strike": "删除线",
