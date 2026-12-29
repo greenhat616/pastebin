@@ -472,7 +472,13 @@
       "renamed": "重命名",
       "deleted": "删除",
       "rename_only": "文件已重命名，内容未变。",
-      "more": "继续显示 {count} 行"
+      "more": "继续显示 {count} 行",
+      "view_unified": "统一视图",
+      "view_split": "双栏对比",
+      "word_diff": "词级高亮",
+      "diff_view_label": "Diff 视图模式",
+      "plain_fallback": "超大文件 · 纯文本",
+      "highlighting": "语法高亮中…"
     },
     "edit": {
       "title_label": "标题",

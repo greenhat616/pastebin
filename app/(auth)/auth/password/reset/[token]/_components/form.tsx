@@ -115,7 +115,7 @@ export function PasswordResetForm({ token }: { token: string }) {
           return (
             <Button
               type="submit"
-              colorScheme="gray"
+              colorPalette="teal"
               size="lg"
               rounded="xl"
               loading={loading}

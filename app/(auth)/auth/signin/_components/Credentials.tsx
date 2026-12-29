@@ -186,7 +186,7 @@ export default function Credentials() {
           const loading = isSubmitting || isPasswordPending
           return (
             <Button
-              colorScheme="gray"
+              colorPalette="teal"
               size="lg"
               rounded="xl"
               loading={loading}

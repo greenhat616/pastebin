@@ -4,29 +4,33 @@ import { PasteType } from '@/enums/paste'
 import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
 import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache, searchExtraFilenames } from '@/libs/dal/paste'
+import { matchMultiFilePairs, type RevisionDiffTokensMap } from '@/libs/diff'
 import {
   computeExcerpt,
   normalizeDescription,
   normalizeTitle
 } from '@/libs/paste-helpers'
 import client from '@/libs/prisma/client'
+import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import {
   ActionError,
   authActionClient,
   publicActionClient
 } from '@/libs/safe-action'
 import { defaultFilename } from '@/libs/shiki/languages'
-import { codeToHTML } from '@/libs/shiki'
+import { codeToHTML, tokenizeCodeLines } from '@/libs/shiki'
 import {
   CommitPasteRevisionSchema,
   Content,
   type GistBody,
+  GetRevisionDiffTokensSchema,
   GistFilesSchema,
   MAX_FILENAME_LENGTH,
   CreateGistFormSchema,
   CreateNormalSnippetFormSchema,
   RenderPastePreviewSchema,
   RevertPasteRevisionSchema,
+  RevisionDiffTokensResponseSchema,
   UpgradePasteToGistSchema
 } from '@/libs/validation/paste'
 import { revalidatePath } from 'next/cache'
@@ -599,3 +603,88 @@ export const searchExtraFilenamesAction = authActionClient
   .action(async ({ parsedInput, ctx }) =>
     searchExtraFilenames(ctx.user.id, parsedInput.query)
   )
+
+/**
+ * On-demand server-side Shiki dual-theme tokenization for a revision's changed files.
+ * Enforces `visiblePasteWhere()` so deleted or expired pastes can never be queried.
+ */
+export const getRevisionDiffTokensAction = publicActionClient
+  .metadata({ actionName: 'getRevisionDiffTokens' })
+  .inputSchema(GetRevisionDiffTokensSchema)
+  .outputSchema(RevisionDiffTokensResponseSchema)
+  .action(async ({ parsedInput }) => {
+    const paste = await client.paste.findFirst({
+      where: {
+        id: parsedInput.pasteId,
+        ...visiblePasteWhere()
+      },
+      select: { id: true }
+    })
+
+    if (!paste) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested resource was not found.'
+      })
+    }
+
+    const revisions = await client.pasteRevision.findMany({
+      where: {
+        pasteId: paste.id,
+        version: { lte: parsedInput.version }
+      },
+      orderBy: { version: 'desc' },
+      take: 2,
+      select: {
+        version: true,
+        content: true
+      }
+    })
+
+    const current = revisions[0]
+    if (!current || current.version !== parsedInput.version) {
+      throw new ActionError('NOT_FOUND', 'errors.not_found', {
+        fallbackMessage: 'Requested revision was not found.'
+      })
+    }
+
+    const previous = revisions[1]
+    const beforeFiles = (previous?.content ?? []) as Content[]
+    const afterFiles = (current.content ?? []) as Content[]
+    const pairs = matchMultiFilePairs(beforeFiles, afterFiles)
+
+    const entries = await Promise.all(
+      pairs
+        .filter(
+          (pair) =>
+            pair.status !== 'unchanged' &&
+            pair.oldFile?.content !== pair.newFile?.content
+        )
+        .map(async (pair) => {
+          const [oldLines, newLines] = await Promise.all([
+            pair.oldFile
+              ? tokenizeCodeLines(pair.oldFile.content, pair.oldFile.syntax)
+              : Promise.resolve(null),
+            pair.newFile
+              ? tokenizeCodeLines(pair.newFile.content, pair.newFile.syntax)
+              : Promise.resolve(null)
+          ])
+          const fallback =
+            (Boolean(pair.oldFile?.content) && oldLines === null) ||
+            (Boolean(pair.newFile?.content) && newLines === null)
+          return [
+            pair.key,
+            {
+              oldLines,
+              newLines,
+              ...(fallback ? { fallback: true } : {})
+            }
+          ] as const
+        })
+    )
+
+    const files: RevisionDiffTokensMap = Object.fromEntries(entries)
+    return {
+      version: current.version,
+      files
+    }
+  })

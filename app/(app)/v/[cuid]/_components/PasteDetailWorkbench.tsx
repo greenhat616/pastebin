@@ -2,6 +2,7 @@
 
 import {
   commitPasteRevisionAction,
+  getRevisionDiffTokensAction,
   revertPasteRevisionAction,
   upgradePasteToGistAction
 } from '@/actions/paste'
@@ -13,7 +14,7 @@ import { PasteType } from '@/enums/paste'
 import type { CachedRenderedPaste, PasteRevisionDTO } from '@/libs/dal/paste'
 import { GistFilesEditor } from '@/components/gist-files'
 import { FileDiffPanel } from './FileDiffPanel'
-import { computeMultiFileDiff } from '@/libs/diff'
+import { computeMultiFileDiff, type RevisionDiffTokensMap } from '@/libs/diff'
 import { MOTION_ENTER, MOTION_SPRING } from '@/libs/motion'
 import { useRouter } from '@/libs/navigation'
 import {
@@ -34,7 +35,7 @@ import { Box, Card, Flex, Input, SimpleGrid, Text } from '@chakra-ui/react'
 import { m } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   HiOutlineArrowUturnLeft,
   HiOutlineClock,
@@ -215,6 +216,75 @@ export default function PasteDetailWorkbench({
     [activeTab, revisions, safeSelectedIdx, selectedRevision]
   )
 
+  const diffTokensCacheRef = useRef<Map<string, RevisionDiffTokensMap>>(
+    new Map()
+  )
+  const [diffTokensByKey, setDiffTokensByKey] = useState<
+    Record<string, RevisionDiffTokensMap>
+  >({})
+  const [highlightingKey, setHighlightingKey] = useState<string | null>(null)
+
+  const selectedRevCacheKey = selectedRevision
+    ? `${paste.id}:${selectedRevision.id}`
+    : null
+
+  const hasDiffRows = Boolean(
+    selectedDiff?.entries.some(
+      (entry) => entry.status !== 'unchanged' && entry.diff.rows.length > 0
+    )
+  )
+
+  useEffect(() => {
+    if (
+      activeTab !== 'revisions' ||
+      !selectedRevision ||
+      !selectedRevCacheKey ||
+      !hasDiffRows
+    ) {
+      return
+    }
+    if (diffTokensCacheRef.current.has(selectedRevCacheKey)) {
+      return
+    }
+
+    let cancelled = false
+    const frameId = requestAnimationFrame(() => {
+      if (!cancelled) setHighlightingKey(selectedRevCacheKey)
+    })
+
+    Promise.resolve(
+      getRevisionDiffTokensAction({
+        pasteId: paste.id,
+        version: selectedRevision.version
+      })
+    )
+      .then((res) => {
+        if (cancelled) return
+        if (res?.data?.files) {
+          diffTokensCacheRef.current.set(selectedRevCacheKey, res.data.files)
+          setDiffTokensByKey((prev) => ({
+            ...prev,
+            [selectedRevCacheKey]: res.data!.files
+          }))
+        }
+      })
+      .catch(() => {
+        // Plain-text diff remains visible as fallback.
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setHighlightingKey((prev) =>
+            prev === selectedRevCacheKey ? null : prev
+          )
+        }
+      })
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frameId)
+    }
+  }, [activeTab, hasDiffRows, paste.id, selectedRevCacheKey, selectedRevision])
+
   const nextVersion = useMemo(() => {
     const highestRev = revisions[0]?.version ?? 0
     return Math.max(paste.currentVersion, highestRev, 1) + 1
@@ -261,6 +331,9 @@ export default function PasteDetailWorkbench({
         borderBottomWidth="1px"
         borderColor="border"
         mb="5"
+        pt="1"
+        px="1"
+        mx="-1"
         overflowX="auto"
       >
         {tabs.map((tab) => {
@@ -274,7 +347,7 @@ export default function PasteDetailWorkbench({
               data-testid={`detail-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={classNames(
-                'relative inline-flex items-center gap-2 px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
+                'relative inline-flex items-center gap-2 rounded-t-md px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-500',
                 active
                   ? 'text-teal-600 dark:text-teal-300 font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
@@ -444,7 +517,7 @@ export default function PasteDetailWorkbench({
                       data-testid={`revision-item-v${rev.version}`}
                       onClick={() => setSelectedRevIdx(idx)}
                       className={classNames(
-                        'w-full rounded-xl border p-3 text-left transition-colors',
+                        'w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-500',
                         selected
                           ? 'border-teal-500/50 bg-teal-500/10'
                           : 'border-border bg-card hover:border-border/80 hover:bg-muted/50'
@@ -608,6 +681,15 @@ export default function PasteDetailWorkbench({
                   <FileDiffPanel
                     key={selectedRevision.id}
                     entries={selectedDiff.entries}
+                    syntaxTokens={
+                      selectedRevCacheKey
+                        ? diffTokensByKey[selectedRevCacheKey]
+                        : undefined
+                    }
+                    isHighlighting={
+                      Boolean(selectedRevCacheKey) &&
+                      highlightingKey === selectedRevCacheKey
+                    }
                   />
                 </Card.Root>
               )}

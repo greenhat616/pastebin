@@ -113,6 +113,12 @@ function FileCard({
       id={id}
       tabIndex={-1}
       scrollMarginTop="20"
+      _focus={{ outline: 'none' }}
+      _focusVisible={{
+        outline: '2px solid',
+        outlineColor: 'teal.focusRing',
+        outlineOffset: '2px'
+      }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onFocus={() => setFocus(true)}

@@ -147,6 +147,7 @@ export default function Discussion({
         key={c.id}
         id={'comment-' + c.id}
         tabIndex={-1}
+        className="focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500"
         style={{ scrollMarginTop: 84, borderRadius: 12 }}
         animate={{
           boxShadow:

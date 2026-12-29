@@ -51,6 +51,8 @@ export function FileJumpBar({
         gap="1.5"
         overflowX="auto"
         py="1"
+        px="1"
+        mx="-1"
       >
         {files.map(({ filename }, i) => (
           <Button
@@ -205,6 +207,12 @@ export function GistFilesEditor({
               bg="bg.panel"
               borderColor="border"
               overflow="hidden"
+              _focus={{ outline: 'none' }}
+              _focusVisible={{
+                outline: '2px solid',
+                outlineColor: 'teal.focusRing',
+                outlineOffset: '2px'
+              }}
             >
               <Flex
                 align="center"
@@ -226,6 +234,8 @@ export function GistFilesEditor({
                       placeholder={label}
                       size="sm"
                       bg="bg.panel"
+                      borderColor="border"
+                      rounded="md"
                       flex={{ base: '1 1 100%', sm: '1 1 10rem' }}
                       fontFamily="mono"
                       maxLength={MAX_FILENAME_LENGTH}
@@ -321,8 +331,12 @@ export function GistFilesEditor({
                   px="3"
                   py="2.5"
                   minH={files.length === 1 ? '280px' : '164px'}
-                  focusRing="inside"
                   colorPalette="teal"
+                  _focusVisible={{
+                    outline: 'none',
+                    boxShadow:
+                      'inset 0 0 0 2px var(--chakra-colors-teal-focus-ring)'
+                  }}
                 />
               )}
               <Flex

@@ -167,7 +167,7 @@ export default function SnippetsBoard({
                 data-testid={`snippets-filter-${tab.id}`}
                 onClick={() => setFilter(tab.id)}
                 className={classNames(
-                  'relative inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+                  'relative inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-500',
                   active
                     ? 'text-teal-600 dark:text-teal-300 font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
@@ -212,11 +212,6 @@ export default function SnippetsBoard({
             bg="bg.canvas"
             borderColor="border"
             rounded="lg"
-            _hover={{ borderColor: 'border.emphasized' }}
-            _focusVisible={{
-              borderColor: 'teal.solid',
-              boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-            }}
             placeholder={t('search_placeholder')}
             aria-label={t('search_placeholder')}
             data-testid="snippets-search-input"

@@ -1,0 +1,200 @@
+.diffSurface {
+  --diff-add-bg: rgba(22, 163, 74, 0.095);
+  --diff-add-gutter: rgba(22, 163, 74, 0.16);
+  --diff-add-bar: #16a34a;
+  --diff-add-word: rgba(22, 163, 74, 0.26);
+  --diff-add-sign: #15803d;
+
+  --diff-del-bg: rgba(220, 38, 38, 0.085);
+  --diff-del-gutter: rgba(220, 38, 38, 0.15);
+  --diff-del-bar: #dc2626;
+  --diff-del-word: rgba(220, 38, 38, 0.23);
+  --diff-del-sign: #dc2626;
+
+  --diff-empty-hatch: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgba(113, 113, 122, 0.06) 5px,
+    rgba(113, 113, 122, 0.06) 10px
+  );
+
+  font-family:
+    'Cascadia Code', var(--font-fira-code), SFMono-Regular, Menlo, Monaco,
+    Consolas, 'Liberation Mono', monospace;
+  font-size: 0.84375rem;
+  line-height: 1.62;
+  font-variant-ligatures: contextual;
+  background-color: var(--chakra-colors-bg-canvas);
+}
+
+:global(.dark) .diffSurface {
+  --diff-add-bg: rgba(34, 197, 94, 0.125);
+  --diff-add-gutter: rgba(34, 197, 94, 0.19);
+  --diff-add-bar: #22c55e;
+  --diff-add-word: rgba(34, 197, 94, 0.32);
+  --diff-add-sign: #4ade80;
+
+  --diff-del-bg: rgba(239, 68, 68, 0.13);
+  --diff-del-gutter: rgba(239, 68, 68, 0.2);
+  --diff-del-bar: #ef4444;
+  --diff-del-word: rgba(239, 68, 68, 0.34);
+  --diff-del-sign: #f87171;
+
+  --diff-empty-hatch: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    rgba(161, 161, 170, 0.06) 5px,
+    rgba(161, 161, 170, 0.06) 10px
+  );
+}
+
+.unifiedTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.splitTable {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.colLn {
+  width: 44px;
+}
+
+.colSign {
+  width: 22px;
+}
+
+.colCode {
+  width: calc(50% - 66px);
+}
+
+.row td {
+  padding: 0;
+  vertical-align: top;
+  border: 0;
+}
+
+.rowAdd {
+  background-color: var(--diff-add-bg);
+}
+
+.rowDel {
+  background-color: var(--diff-del-bg);
+}
+
+.lnCell {
+  width: 44px;
+  min-width: 44px;
+  padding: 0 9px;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--chakra-colors-fg-subtle);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  border-right: 1px solid var(--chakra-colors-border-subtle);
+}
+
+.lnNewCell {
+  border-right: 1px solid var(--chakra-colors-border);
+}
+
+.rowAdd .lnCell,
+.splitGutterAdd {
+  background-color: var(--diff-add-gutter);
+  color: var(--diff-add-sign);
+}
+
+.rowDel .lnCell,
+.splitGutterDel {
+  background-color: var(--diff-del-gutter);
+  color: var(--diff-del-sign);
+}
+
+.rowAdd .lnCell:first-child,
+.splitGutterAdd {
+  box-shadow: inset 3px 0 0 var(--diff-add-bar);
+}
+
+.rowDel .lnCell:first-child,
+.splitGutterDel {
+  box-shadow: inset 3px 0 0 var(--diff-del-bar);
+}
+
+.signCell {
+  width: 22px;
+  min-width: 22px;
+  text-align: center;
+  font-weight: 600;
+  user-select: none;
+}
+
+.signAdd {
+  color: var(--diff-add-sign);
+}
+
+.signDel {
+  color: var(--diff-del-sign);
+}
+
+.signCtx {
+  color: transparent;
+}
+
+.codeCell {
+  padding: 0 16px 0 4px;
+  white-space: pre;
+  color: var(--chakra-colors-fg);
+}
+
+.splitCodeCell {
+  padding: 0 12px 0 4px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--chakra-colors-fg);
+}
+
+.splitCellAdd {
+  background-color: var(--diff-add-bg);
+}
+
+.splitCellDel {
+  background-color: var(--diff-del-bg);
+}
+
+.splitDivider {
+  border-left: 1px solid var(--chakra-colors-border) !important;
+}
+
+.splitEmpty {
+  background: var(--diff-empty-hatch);
+}
+
+.token {
+  color: var(--shiki-light, inherit);
+}
+
+:global(.dark) .token {
+  color: var(--shiki-dark, inherit);
+}
+
+.wordAdd {
+  background-color: var(--diff-add-word);
+  color: inherit;
+  border-radius: 3px;
+  padding: 1px 0;
+}
+
+.wordDel {
+  background-color: var(--diff-del-word);
+  color: inherit;
+  border-radius: 3px;
+  padding: 1px 0;
+}

@@ -36,6 +36,7 @@ const {
   mockRevertPasteRevisionAction,
   mockUpgradePasteToGistAction,
   mockDeletePasteAction,
+  mockGetRevisionDiffTokensAction,
   mockRouterRefresh
 } = vi.hoisted(() => ({
   mockSubmitPasteNormalAction: vi.fn(),
@@ -45,6 +46,7 @@ const {
   mockRevertPasteRevisionAction: vi.fn(),
   mockUpgradePasteToGistAction: vi.fn(),
   mockDeletePasteAction: vi.fn(),
+  mockGetRevisionDiffTokensAction: vi.fn(),
   mockRouterRefresh: vi.fn()
 }))
 
@@ -58,7 +60,8 @@ vi.mock('@/actions/paste', () => ({
   commitPasteRevisionAction: mockCommitPasteRevisionAction,
   revertPasteRevisionAction: mockRevertPasteRevisionAction,
   upgradePasteToGistAction: mockUpgradePasteToGistAction,
-  deletePasteAction: mockDeletePasteAction
+  deletePasteAction: mockDeletePasteAction,
+  getRevisionDiffTokensAction: mockGetRevisionDiffTokensAction
 }))
 
 vi.mock('@/libs/navigation', () => ({
@@ -117,6 +120,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
     })
     mockDeletePasteAction.mockResolvedValue({
       data: { id: 'norm_1' }
+    })
+    mockGetRevisionDiffTokensAction.mockResolvedValue({
+      data: { version: 2, files: {} }
     })
   })
 
@@ -395,6 +401,97 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       ).toHaveValue('')
       expect(readDraft()).toBeNull()
     })
+
+    it('resets form fields and clears localStorage draft after Normal submit even past the 300ms debounce', async () => {
+      const onSuccess = vi.fn()
+      renderWithProviders(
+        <CreateNormalSnippet
+          defaultNickname="GuestUser"
+          isAuthenticated={false}
+          onSuccess={onSuccess}
+        />
+      )
+
+      // Allow mount hydration frame to complete
+      await new Promise((r) => setTimeout(r, 20))
+
+      fireEvent.click(screen.getByTestId('toggle-inline-metadata'))
+      fireEvent.change(screen.getByLabelText('Title'), {
+        target: { value: 'Temp Title' }
+      })
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: 'Temp Desc' }
+      })
+      const textarea = screen.getByPlaceholderText(
+        'Enter your code, snippet, or text here...'
+      )
+      fireEvent.change(textarea, { target: { value: 'const resetMe = true' } })
+
+      // Submit immediately while debounced draft timer is still pending
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+
+      await waitFor(() => {
+        expect(onSuccess).toHaveBeenCalledWith('paste_quick_1')
+      })
+
+      expect(textarea).toHaveValue('')
+      expect(screen.getByTestId('toggle-inline-metadata')).toHaveAttribute(
+        'aria-expanded',
+        'false'
+      )
+      expect(readDraft()).toBeNull()
+
+      // Wait beyond DRAFT_DEBOUNCE_MS (300ms) to confirm no stale draft is written back
+      await new Promise((r) => setTimeout(r, 360))
+      expect(readDraft()).toBeNull()
+      expect(textarea).toHaveValue('')
+    })
+
+    it('resets multi-file Gist fields and localStorage draft after Gist submit even past the 300ms debounce', async () => {
+      const onSuccess = vi.fn()
+      renderWithProviders(
+        <CreateNormalSnippet
+          defaultNickname="Alice"
+          isAuthenticated
+          initialMode="gist"
+          onSuccess={onSuccess}
+        />
+      )
+
+      await new Promise((r) => setTimeout(r, 20))
+
+      fireEvent.change(
+        screen.getByPlaceholderText('e.g. Prisma 7 cache guard helper'),
+        { target: { value: 'Multi File Gist' } }
+      )
+      fireEvent.change(screen.getByLabelText('Content of file 1'), {
+        target: { value: 'file one content' }
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add file' }))
+      fireEvent.change(screen.getByLabelText('Content of file 2'), {
+        target: { value: 'file two content' }
+      })
+      fireEvent.change(screen.getByPlaceholderText('Initial commit'), {
+        target: { value: 'feat: two files' }
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Create Gist (v1)' }))
+
+      await waitFor(() => {
+        expect(onSuccess).toHaveBeenCalledWith('paste_gist_1')
+      })
+
+      expect(
+        screen.getByPlaceholderText('e.g. Prisma 7 cache guard helper')
+      ).toHaveValue('')
+      expect(screen.getByPlaceholderText('Initial commit')).toHaveValue('')
+      expect(screen.getByLabelText('Content of file 1')).toHaveValue('')
+      expect(screen.queryByLabelText('Content of file 2')).toBeNull()
+      expect(readDraft()).toBeNull()
+
+      await new Promise((r) => setTimeout(r, 360))
+      expect(readDraft()).toBeNull()
+    })
   })
 
   describe('Detail Page PasteDetailWorkbench (Revisions, Diff, Edit & Commit)', () => {
@@ -530,6 +627,201 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       ).not.toBeVisible()
       fireEvent.click(screen.getByRole('button', { expanded: true }))
       expect(screen.queryByRole('table')).toBeNull()
+    })
+
+    it('renders Shiki dual-theme syntax tokens, old|new gutters, word-diff highlights, and Unified/Split toggle in FileDiffPanel', () => {
+      const { entries } = computeMultiFileDiff(
+        [
+          {
+            id: 'f1',
+            filename: 'server.ts',
+            syntax: 'typescript',
+            content: 'const mode = "plain"\nexport default mode'
+          }
+        ],
+        [
+          {
+            id: 'f1',
+            filename: 'server.ts',
+            syntax: 'typescript',
+            content: 'const mode = "shiki"\nexport default mode'
+          }
+        ]
+      )
+
+      const { container } = renderWithProviders(
+        <FileDiffPanel
+          entries={entries}
+          syntaxTokens={{
+            'id:f1': {
+              oldLines: [
+                [
+                  {
+                    content: 'const',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  },
+                  {
+                    content: ' mode = ',
+                    lightColor: '#24292E',
+                    darkColor: '#D8DEE9'
+                  },
+                  {
+                    content: '"plain"',
+                    lightColor: '#22863A',
+                    darkColor: '#A3BE8C'
+                  }
+                ],
+                [
+                  {
+                    content: 'export default mode',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  }
+                ]
+              ],
+              newLines: [
+                [
+                  {
+                    content: 'const',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  },
+                  {
+                    content: ' mode = ',
+                    lightColor: '#24292E',
+                    darkColor: '#D8DEE9'
+                  },
+                  {
+                    content: '"shiki"',
+                    lightColor: '#22863A',
+                    darkColor: '#A3BE8C'
+                  }
+                ],
+                [
+                  {
+                    content: 'export default mode',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  }
+                ]
+              ]
+            }
+          }}
+        />
+      )
+
+      // Default Unified table with dual-theme Shiki CSS variables and word-diff marks
+      expect(screen.getByRole('table')).toHaveAttribute(
+        'data-diff-view',
+        'unified'
+      )
+      expect(screen.getByText('TypeScript')).toBeInTheDocument()
+      const marks = container.querySelectorAll('mark')
+      expect(marks.length).toBeGreaterThanOrEqual(2)
+      expect(marks[0].textContent).toBe('plain')
+      expect(marks[1].textContent).toBe('shiki')
+
+      const styledSpan = container.querySelector('span[style*="--shiki-dark"]')
+      expect(styledSpan).not.toBeNull()
+
+      // Toggle Word Diff off -> <mark> disappears
+      fireEvent.click(screen.getByTestId('diff-word-toggle'))
+      expect(container.querySelectorAll('mark')).toHaveLength(0)
+
+      // Toggle Word Diff back on and switch to Split view
+      fireEvent.click(screen.getByTestId('diff-word-toggle'))
+      fireEvent.click(screen.getByTestId('diff-view-split'))
+      expect(screen.getByRole('table')).toHaveAttribute(
+        'data-diff-view',
+        'split'
+      )
+      expect(container.querySelectorAll('mark').length).toBeGreaterThanOrEqual(
+        2
+      )
+
+      // Switch back to Unified
+      fireEvent.click(screen.getByTestId('diff-view-unified'))
+      expect(screen.getByRole('table')).toHaveAttribute(
+        'data-diff-view',
+        'unified'
+      )
+    })
+
+    it('fetches Shiki diff tokens on demand and caches them per revision in PasteDetailWorkbench', async () => {
+      mockGetRevisionDiffTokensAction.mockResolvedValue({
+        data: {
+          version: 2,
+          files: {
+            'name:': {
+              oldLines: [
+                [
+                  {
+                    content: 'const v = 1',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  }
+                ]
+              ],
+              newLines: [
+                [
+                  {
+                    content: 'const v = 2',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  }
+                ],
+                [
+                  {
+                    content: 'export default v',
+                    lightColor: '#D32F2F',
+                    darkColor: '#81A1C1'
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      })
+
+      renderWithProviders(
+        <PasteDetailWorkbench
+          paste={samplePaste}
+          revisions={sampleRevisions}
+          isOwner={false}
+          locale="en"
+        >
+          <div>SSR Code</div>
+        </PasteDetailWorkbench>
+      )
+
+      // Not called while on Code tab
+      expect(mockGetRevisionDiffTokensAction).not.toHaveBeenCalled()
+
+      // Open Revisions tab -> fetches v2 once
+      fireEvent.click(screen.getByTestId('detail-tab-revisions'))
+      await waitFor(() => {
+        expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledTimes(1)
+        expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledWith({
+          pasteId: 'gist_1',
+          version: 2
+        })
+      })
+
+      // Switch to v1 -> fetches v1 once
+      fireEvent.click(screen.getByTestId('revision-item-v1'))
+      await waitFor(() => {
+        expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledTimes(2)
+        expect(mockGetRevisionDiffTokensAction).toHaveBeenLastCalledWith({
+          pasteId: 'gist_1',
+          version: 1
+        })
+      })
+
+      // Switch back to v2 -> cache hit, no extra fetch!
+      fireEvent.click(screen.getByTestId('revision-item-v2'))
+      await new Promise((r) => setTimeout(r, 30))
+      expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledTimes(2)
     })
     it('allows owner to inspect revisions diff, rollback older version, and commit new revision', async () => {
       renderWithProviders(

@@ -403,7 +403,8 @@ export default function BuiltinComposerEditor({
         transition="border-color 120ms ease, box-shadow 120ms ease"
         _focusWithin={{
           borderColor: 'teal.focusRing',
-          boxShadow: '0 0 0 1px var(--chakra-colors-teal-focus-ring)'
+          boxShadow:
+            '0 0 0 1px var(--chakra-colors-teal-focus-ring), 0 0 0 3px color-mix(in srgb, var(--chakra-colors-teal-focus-ring) 22%, transparent)'
         }}
       >
         <Flex
@@ -496,7 +497,7 @@ export default function BuiltinComposerEditor({
             aria-activedescendant={active}
             border="none"
             bg="transparent"
-            _focusVisible={{ outline: 'none' }}
+            _focusVisible={{ outline: 'none', boxShadow: 'none' }}
             minH="9rem"
             fontFamily="mono"
             fontSize="sm"

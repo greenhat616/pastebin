@@ -29,6 +29,9 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
         display={{ base: 'flex', md: 'none' }}
         gap="1.5"
         overflowX="auto"
+        pt="1"
+        px="1"
+        mx="-1"
         pb="3"
         borderBottomWidth="1px"
         borderColor="border"
