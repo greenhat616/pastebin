@@ -1,3 +1,4 @@
+import { getEnabledOAuthProviders } from '@/libs/auth/oauth'
 import { providers } from '@/libs/auth/providers'
 import { getCurrentSession } from '@/libs/dal/auth'
 import {
@@ -20,16 +21,22 @@ export default async function ProfileSection() {
     getUserLinkedAccounts(session.user.id)
   ])
   if (!user) return null
+  const enabledProviderSet = new Set(getEnabledOAuthProviders())
   const linkedByProvider = new Map(
     linkedAccounts.map((account) => [account.providerId, account.id])
   )
-  const ssos = providers.map((provider) => {
-    const linkedAccountId = linkedByProvider.get(provider.id)
-    return {
-      ...provider,
-      connected: Boolean(linkedAccountId),
-      linkedAccountId
-    }
-  })
+  const ssos = providers
+    .filter(
+      (provider) =>
+        enabledProviderSet.has(provider.id) || linkedByProvider.has(provider.id)
+    )
+    .map((provider) => {
+      const linkedAccountId = linkedByProvider.get(provider.id)
+      return {
+        ...provider,
+        connected: Boolean(linkedAccountId),
+        linkedAccountId
+      }
+    })
   return <Profiles user={user} ssos={ssos} passkeysPromise={passkeysPromise} />
 }

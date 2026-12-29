@@ -80,9 +80,16 @@ vi.mock('next-intl/middleware', async () => {
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import {
   assertCanDeletePasskey,
-  betterAuthInstance
+  betterAuthInstance,
+  createBetterAuth,
+  resolveAuthSecret
 } from '@/libs/auth/better-auth'
 import { sendPasswordResetEmail } from '@/libs/auth/email'
+import {
+  buildSocialProvidersConfig,
+  getEnabledOAuthProviderMap,
+  getEnabledOAuthProviders
+} from '@/libs/auth/oauth'
 import { hashPassword, verifyPassword } from '@/libs/services/users/user'
 import { proxy } from '@/proxy'
 
@@ -220,6 +227,172 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
         .mockResolvedValueOnce(0)
 
       await expect(assertCanDeletePasskey('user-1')).resolves.toBeUndefined()
+    })
+  })
+
+  describe('Optional OAuth providers & BETTER_AUTH_SECRET resolution', () => {
+    const baseAuthEnv = {
+      NODE_ENV: 'test' as const,
+      BETTER_AUTH_SECRET: 'better-auth-only-secret-0123456789abcdef',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      NEXTAUTH_SECRET: undefined as string | undefined,
+      NEXTAUTH_URL: undefined as string | undefined,
+      NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+      AUTH_GITHUB_ID: undefined as string | undefined,
+      AUTH_GITHUB_SECRET: undefined as string | undefined,
+      AUTH_GOOGLE_ID: undefined as string | undefined,
+      AUTH_GOOGLE_SECRET: undefined as string | undefined
+    }
+
+    it('registers both GitHub and Google when both credential pairs are configured', () => {
+      const bothEnv = {
+        ...baseAuthEnv,
+        AUTH_GITHUB_ID: 'gh-id',
+        AUTH_GITHUB_SECRET: 'gh-secret',
+        AUTH_GOOGLE_ID: 'gg-id',
+        AUTH_GOOGLE_SECRET: 'gg-secret'
+      }
+
+      expect(getEnabledOAuthProviderMap(bothEnv)).toEqual({
+        github: true,
+        google: true
+      })
+      expect(getEnabledOAuthProviders(bothEnv)).toEqual(['github', 'google'])
+      expect(buildSocialProvidersConfig(bothEnv)).toEqual({
+        github: { clientId: 'gh-id', clientSecret: 'gh-secret' },
+        google: { clientId: 'gg-id', clientSecret: 'gg-secret' }
+      })
+
+      const instance = createBetterAuth(bothEnv)
+      expect(instance.options.socialProviders?.github).toEqual({
+        clientId: 'gh-id',
+        clientSecret: 'gh-secret'
+      })
+      expect(instance.options.socialProviders?.google).toEqual({
+        clientId: 'gg-id',
+        clientSecret: 'gg-secret'
+      })
+      expect(
+        instance.options.account?.accountLinking?.trustedProviders
+      ).toEqual(['github', 'google'])
+    })
+
+    it('enables GitHub-only and omits Google when Google credentials are absent or partial', () => {
+      const githubOnlyEnv = {
+        ...baseAuthEnv,
+        AUTH_GITHUB_ID: 'gh-id',
+        AUTH_GITHUB_SECRET: 'gh-secret',
+        AUTH_GOOGLE_ID: 'gg-id-without-secret',
+        AUTH_GOOGLE_SECRET: undefined
+      }
+
+      expect(getEnabledOAuthProviderMap(githubOnlyEnv)).toEqual({
+        github: true,
+        google: false
+      })
+      expect(getEnabledOAuthProviders(githubOnlyEnv)).toEqual(['github'])
+
+      const instance = createBetterAuth(githubOnlyEnv)
+      expect(instance.options.socialProviders?.github).toEqual({
+        clientId: 'gh-id',
+        clientSecret: 'gh-secret'
+      })
+      expect(instance.options.socialProviders).not.toHaveProperty('google')
+      expect(
+        instance.options.account?.accountLinking?.trustedProviders
+      ).toEqual(['github'])
+    })
+
+    it('registers zero OAuth providers when neither GitHub nor Google is configured', () => {
+      expect(getEnabledOAuthProviderMap(baseAuthEnv)).toEqual({
+        github: false,
+        google: false
+      })
+      expect(getEnabledOAuthProviders(baseAuthEnv)).toEqual([])
+      expect(buildSocialProvidersConfig(baseAuthEnv)).toEqual({})
+
+      const instance = createBetterAuth(baseAuthEnv)
+      expect(instance.options.socialProviders).toEqual({})
+      expect(instance.options.socialProviders).not.toHaveProperty('github')
+      expect(instance.options.socialProviders).not.toHaveProperty('google')
+      expect(
+        instance.options.account?.accountLinking?.trustedProviders
+      ).toEqual([])
+    })
+
+    it('accepts BETTER_AUTH_SECRET without NEXTAUTH_SECRET, falls back to NEXTAUTH_SECRET, and throws in production when neither is set', () => {
+      expect(
+        resolveAuthSecret({
+          NODE_ENV: 'production',
+          BETTER_AUTH_SECRET: 'ba-secret',
+          NEXTAUTH_SECRET: undefined
+        })
+      ).toBe('ba-secret')
+
+      expect(
+        resolveAuthSecret({
+          NODE_ENV: 'production',
+          BETTER_AUTH_SECRET: undefined,
+          NEXTAUTH_SECRET: 'legacy-nextauth-secret'
+        })
+      ).toBe('legacy-nextauth-secret')
+
+      expect(() =>
+        resolveAuthSecret(
+          {
+            NODE_ENV: 'production',
+            BETTER_AUTH_SECRET: undefined,
+            NEXTAUTH_SECRET: undefined
+          },
+          { strict: true }
+        )
+      ).toThrow(/BETTER_AUTH_SECRET/)
+
+      expect(
+        resolveAuthSecret(
+          {
+            NODE_ENV: 'production',
+            BETTER_AUTH_SECRET: undefined,
+            NEXTAUTH_SECRET: undefined
+          },
+          { strict: false }
+        )
+      ).toBeUndefined()
+    })
+
+    it('validates real env.mjs with BETTER_AUTH_SECRET only and all OAuth vars omitted', async () => {
+      const originalEnv = { ...process.env }
+      const originalWindow = (globalThis as { window?: unknown }).window
+      try {
+        vi.resetModules()
+        vi.doUnmock('@/env.mjs')
+        delete (globalThis as { window?: unknown }).window
+
+        const mutableEnv = process.env as Record<string, string | undefined>
+        mutableEnv.NODE_ENV = 'test'
+        mutableEnv.SKIP_ENV_VALIDATION = ''
+        mutableEnv.NEXT_PUBLIC_APP_URL = 'https://pesto.example.com'
+        mutableEnv.BETTER_AUTH_SECRET = 'edgeone-better-auth-secret'
+        delete mutableEnv.NEXTAUTH_SECRET
+        delete mutableEnv.AUTH_GITHUB_ID
+        delete mutableEnv.AUTH_GITHUB_SECRET
+        delete mutableEnv.AUTH_GOOGLE_ID
+        delete mutableEnv.AUTH_GOOGLE_SECRET
+
+        const { env: parsedEnv } = await import('@/env.mjs')
+        expect(parsedEnv.BETTER_AUTH_SECRET).toBe('edgeone-better-auth-secret')
+        expect(parsedEnv.NEXTAUTH_SECRET).toBeUndefined()
+        expect(parsedEnv.AUTH_GITHUB_ID).toBeUndefined()
+        expect(parsedEnv.AUTH_GITHUB_SECRET).toBeUndefined()
+        expect(parsedEnv.AUTH_GOOGLE_ID).toBeUndefined()
+        expect(parsedEnv.AUTH_GOOGLE_SECRET).toBeUndefined()
+      } finally {
+        process.env = originalEnv
+        if (originalWindow !== undefined) {
+          ;(globalThis as { window?: unknown }).window = originalWindow
+        }
+        vi.resetModules()
+      }
     })
   })
 

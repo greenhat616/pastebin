@@ -5,7 +5,7 @@ import { toaster } from '@/components/ui/toaster'
 import { authClient } from '@/libs/auth/client'
 import type { SupportedOAuthProvider } from '@/libs/validation/user'
 import { sanitizeCallbackUrl } from '@/utils/url'
-import { Stack } from '@chakra-ui/react'
+import { AbsoluteCenter, Box, Stack } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
 import React, { useState } from 'react'
@@ -47,26 +47,38 @@ export default function OAuthProvider(props: OAuthProviderProps) {
     }
   }
 
+  if (props.providers.length === 0) {
+    return null
+  }
+
   return (
-    <Stack gap={4}>
-      {props.providers.map((provider) => {
-        return (
-          <Button
-            key={provider.id}
-            colorScheme="gray"
-            size="lg"
-            rounded="xl"
-            loading={loadingProvider === provider.id}
-            disabled={loadingProvider !== null}
-            onClick={() => void handleSocialSignIn(provider.id)}
-          >
-            {provider.icon}
-            {t('auth.signin.sso', {
-              provider: provider.name
-            })}
-          </Button>
-        )
-      })}
-    </Stack>
+    <>
+      {/* Social Login */}
+      <Box position="relative" paddingY="4">
+        <AbsoluteCenter className="bg-card text-muted-foreground px-4">
+          {t('auth.signin.divider')}
+        </AbsoluteCenter>
+      </Box>
+      <Stack gap={4}>
+        {props.providers.map((provider) => {
+          return (
+            <Button
+              key={provider.id}
+              colorScheme="gray"
+              size="lg"
+              rounded="xl"
+              loading={loadingProvider === provider.id}
+              disabled={loadingProvider !== null}
+              onClick={() => void handleSocialSignIn(provider.id)}
+            >
+              {provider.icon}
+              {t('auth.signin.sso', {
+                provider: provider.name
+              })}
+            </Button>
+          )
+        })}
+      </Stack>
+    </>
   )
 }
