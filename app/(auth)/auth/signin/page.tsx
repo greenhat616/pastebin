@@ -1,26 +1,18 @@
+import { pageMetadata } from '@/libs/metadata'
 import NavigationLink from '@/components/navigation-link'
 import { IntlClientProvider } from '@/components/server-provider'
 import { getEnabledOAuthProviders } from '@/libs/auth/oauth'
 import { providers } from '@/libs/auth/providers'
 import { Grid, GridItem, Link, Stack, Text } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
-import { Metadata } from 'next'
 import {
   useLocale,
   useMessages,
   useTranslations,
   type AbstractIntlMessages
 } from 'next-intl'
-import { getTranslations } from 'next-intl/server'
 import Credentials from './_components/Credentials'
 import OAuthProvider from './_components/OAuthProvider'
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations()
-
-  return {
-    title: `${t('auth.signin.title')} - ${t('app.name')}`
-  }
-}
 
 function SignInPageIntlProviders({ children }: { children: React.ReactNode }) {
   const messages = useMessages()
@@ -77,6 +69,10 @@ function PageInner({
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
+export function generateMetadata() {
+  return pageMetadata('signin')
 }
 
 export default async function SignInPage(props: Props) {

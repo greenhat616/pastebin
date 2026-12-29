@@ -1,4 +1,65 @@
 {
+  "metadata": {
+    "home": {
+      "title": "New Snippet",
+      "description": "Paste code, preview syntax highlighting, set an expiration time and share a link."
+    },
+    "gist": {
+      "title": "Gist Workspace",
+      "description": "Group files into a Gist, share your code and track revisions."
+    },
+    "about": {
+      "title": "About",
+      "description": "Learn about Pesto, a tool for sharing code snippets."
+    },
+    "signin": {
+      "title": "Sign In",
+      "description": "Sign in to Pesto to manage your snippets and Gists."
+    },
+    "signup": {
+      "title": "Sign Up",
+      "description": "Create a Pesto account to save and manage code snippets."
+    },
+    "forgot": {
+      "title": "Forgot Password",
+      "description": "Enter your account email to request a password reset link."
+    },
+    "reset": {
+      "title": "Reset Password",
+      "description": "Set a new password for your Pesto account."
+    },
+    "authError": {
+      "title": "Authentication Failed",
+      "description": "We could not verify your identity. Return to sign in and try again."
+    },
+    "overview": {
+      "title": "Overview",
+      "description": "View your account overview and access snippets, notifications and settings."
+    },
+    "snippets": {
+      "title": "My Snippets",
+      "description": "View and manage your unexpired snippets and Gists."
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Catch up on comments, replies and mentions."
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Manage your profile, sign-in security and site preferences."
+    },
+    "notFound": {
+      "title": "Page Not Found",
+      "description": "This page does not exist or is no longer available."
+    },
+    "paste": {
+      "fileCount": " ({count, plural, one {# file} other {# files}})",
+      "gist": "Gist with {count, plural, one {# file} other {# files}} shared on Pesto.",
+      "snippet": "{language} snippet shared on Pesto.",
+      "text": "Plain text shared on Pesto.",
+      "textLabel": "Text"
+    }
+  },
   "app": {
     "name": "Pesto",
     "description": "A simple pastebin application",

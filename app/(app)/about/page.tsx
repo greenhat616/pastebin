@@ -1,3 +1,8 @@
+import { pageMetadata } from '@/libs/metadata'
+export function generateMetadata() {
+  return pageMetadata('about')
+}
+
 export default function About() {
   return (
     <div>

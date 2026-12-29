@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { InboxList } from '@/components/notifications'
 import { getCurrentActiveUser } from '@/libs/dal/auth'
@@ -14,6 +15,10 @@ const filterSchema = z.enum([
   'REPLY_TO_COMMENT',
   'MENTION_IN_COMMENT'
 ])
+export function generateMetadata() {
+  return pageMetadata('notifications')
+}
+
 export default async function NotificationsPage({
   searchParams
 }: {

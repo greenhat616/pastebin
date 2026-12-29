@@ -1,3 +1,5 @@
+import en from '@/messages/en.json'
+import zh from '@/messages/zh-CN.json'
 import fs from 'node:fs'
 import path from 'node:path'
 import { NextRequest } from 'next/server'
@@ -85,6 +87,22 @@ describe('next-intl without-routing locale resolution & legacy prefix redirect',
       expect(resolveRequestLocale({})).toBe(DEFAULT_LOCALE)
     })
   })
+
+  it.each([
+    ['zh-CN', 'en', '新建片段', '找不到页面'],
+    ['en', 'zh', 'New Snippet', 'Page Not Found'],
+    ['invalid', 'zh-TW', '新建片段', '找不到页面'],
+    [undefined, 'de', 'New Snippet', 'Page Not Found']
+  ])(
+    'uses the negotiated dictionary for page titles (%s, %s)',
+    (cookieLocale, acceptLanguage, home, missing) => {
+      const locale = resolveRequestLocale({ cookieLocale, acceptLanguage })
+      const { metadata } = { 'zh-CN': zh, en }[locale]
+      expect(metadata.home.title).toBe(home)
+      expect(metadata.notFound.title).toBe(missing)
+      expect(Object.keys(zh.metadata)).toEqual(Object.keys(en.metadata))
+    }
+  )
 
   describe('Legacy locale prefix matching & proxy.ts redirects', () => {
     it('matches /en and /zh-CN prefixes without false positives', () => {

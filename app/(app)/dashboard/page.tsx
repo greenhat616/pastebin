@@ -1,8 +1,13 @@
+import { pageMetadata } from '@/libs/metadata'
 import { getCurrentSession } from '@/libs/dal/auth'
 import { formatFullDate } from '@/utils/formatter'
 import { getLocale, getTimeZone, getTranslations } from 'next-intl/server'
 import Header from './_components/header'
 import Shell from './_components/shell'
+
+export function generateMetadata() {
+  return pageMetadata('overview')
+}
 
 export default async function DashboardPage() {
   const [session, locale, t] = await Promise.all([

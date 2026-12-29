@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { getCurrentSession } from '@/libs/dal/auth'
 import { pick } from 'lodash-es'
@@ -37,6 +38,10 @@ function HomeFallback() {
       <div className="h-[540px] w-full animate-pulse rounded-xl border border-border bg-card" />
     </div>
   )
+}
+
+export function generateMetadata() {
+  return pageMetadata('home')
 }
 
 export default function Home() {
