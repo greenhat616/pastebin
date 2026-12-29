@@ -354,6 +354,16 @@
           "admin": "管理后台"
         }
       }
+    },
+    "footer": {
+      "hitokoto": {
+        "refresh": "换一条",
+        "loading": "加载一言"
+      },
+      "copyright": {
+        "prefix": "新鲜现拌",
+        "suffix": "与代码"
+      }
     }
   },
   "home": {

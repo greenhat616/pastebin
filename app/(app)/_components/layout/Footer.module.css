@@ -1,0 +1,312 @@
+.footer {
+  border-top: 1px solid hsl(var(--border) / 0.6);
+  background-color: hsl(var(--background));
+}
+
+.inner {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80rem;
+  padding: 1.25rem 1rem;
+  font-size: 0.78125rem;
+  color: hsl(var(--muted-foreground));
+}
+
+@media (min-width: 640px) {
+  .inner {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .inner {
+    padding-inline: 2rem;
+  }
+}
+
+.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.stackedSilent {
+  gap: 0;
+}
+
+.hitokotoSlot {
+  display: flex;
+  justify-content: center;
+  text-align: center;
+  min-height: 1.5rem;
+}
+
+@media (max-width: 480px) {
+  .hitokotoSlot {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+.hitokotoBtn {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  max-width: 42.5rem;
+  padding: 0.1875rem 0.5rem;
+  margin: -0.1875rem -0.5rem;
+  border-radius: 0.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.78125rem;
+  line-height: 1.6;
+  text-align: inherit;
+  background: transparent;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.hitokotoBtn:hover {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--muted));
+}
+
+.hitokotoBtn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.hitokotoFading {
+  opacity: 0.4;
+  transform: translateY(1px);
+}
+
+.hitokotoTextWrap {
+  min-width: 0;
+}
+
+.hitokotoFrom {
+  margin-left: 0.375rem;
+  font-size: 0.71875rem;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.refreshIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex-shrink: 0;
+  align-self: center;
+  opacity: 0.48;
+  transition:
+    opacity 160ms ease,
+    color 160ms ease,
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hitokotoBtn:hover .refreshIcon {
+  opacity: 1;
+  color: hsl(var(--primary));
+}
+
+.refreshSpinning {
+  opacity: 1;
+  color: hsl(var(--primary));
+  animation: hitokoto-spin 600ms linear infinite;
+}
+
+@keyframes hitokoto-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.skeleton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.375rem;
+  max-width: 100%;
+}
+
+.skelBar {
+  height: 0.6875rem;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 0%,
+    hsl(var(--border)) 50%,
+    hsl(var(--muted)) 100%
+  );
+  background-size: 200% 100%;
+  animation: hitokoto-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes hitokoto-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.bottomRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid hsl(var(--border) / 0.6);
+}
+
+.stackedSilent .bottomRow {
+  padding-top: 0;
+  border-top: none;
+}
+
+.copyBadge {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3125rem;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.5;
+  padding: 0.125rem 0.375rem;
+  margin: -0.125rem -0.375rem;
+  border-radius: 0.5rem;
+  background: transparent;
+  user-select: none;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+.copyBadge:hover {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--muted));
+}
+
+.copyBadge:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.copySep {
+  opacity: 0.65;
+}
+
+.copyBrand {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.basilWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  vertical-align: -0.1875rem;
+  flex-shrink: 0;
+}
+
+.basilSvg {
+  width: 1rem;
+  height: 1rem;
+  overflow: visible;
+  transform-origin: 35% 82%;
+  animation: basil-breeze 5.2s ease-in-out infinite;
+}
+
+.copyBadge:hover .basilSvg,
+.copyBadge:focus-visible .basilSvg,
+.basilBurst .basilSvg {
+  animation: basil-hover-sway 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  filter: drop-shadow(0 0 6px rgb(16 185 129 / 0.28));
+}
+
+@keyframes basil-breeze {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  30% {
+    transform: rotate(-5deg) scale(1.02);
+  }
+
+  65% {
+    transform: rotate(4deg) scale(1);
+  }
+}
+
+@keyframes basil-hover-sway {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  25% {
+    transform: rotate(-16deg) scale(1.18);
+  }
+
+  55% {
+    transform: rotate(13deg) scale(1.15);
+  }
+
+  80% {
+    transform: rotate(-6deg) scale(1.06);
+  }
+
+  100% {
+    transform: rotate(0deg) scale(1.04);
+  }
+}
+
+.footerLink {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  transition: color 150ms ease;
+}
+
+.footerLink:hover {
+  color: hsl(var(--foreground));
+}
+
+.footerLink:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .basilSvg,
+  .copyBadge:hover .basilSvg,
+  .copyBadge:focus-visible .basilSvg,
+  .basilBurst .basilSvg,
+  .refreshSpinning,
+  .skelBar {
+    animation: none;
+    filter: none;
+  }
+
+  .hitokotoBtn,
+  .refreshIcon,
+  .copyBadge,
+  .footerLink {
+    transition: none;
+  }
+}

@@ -7,6 +7,8 @@ import { AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { ReactNode, Suspense } from 'react'
 import { Header } from './_components/layout/Header'
+import { Footer } from './_components/layout/Footer'
+import { resolveHitokotoApiUrl } from '@/libs/hitokoto'
 import Announcement, {
   DeferredAnnouncement
 } from './_components/home/Announcement'
@@ -59,6 +61,22 @@ async function HeaderSection() {
   )
 }
 
+async function FooterSection() {
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()])
+  const hitokotoApiUrl = resolveHitokotoApiUrl()
+
+  return (
+    <IntlClientProvider
+      locale={locale}
+      messages={
+        pick(messages, 'app.name', 'app.footer') as AbstractIntlMessages
+      }
+    >
+      <Footer hitokotoApiUrl={hitokotoApiUrl} />
+    </IntlClientProvider>
+  )
+}
+
 export default function AppLayout({ children }: Props) {
   return (
     <StyleRegistry>
@@ -78,19 +96,25 @@ export default function AppLayout({ children }: Props) {
             <Suspense>{children}</Suspense>
           </div>
         </main>
-        <footer className="border-t border-border/60 py-5">
-          <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-            <span>Pesto</span>
-            <a
-              href="https://github.com/greenhat616/pesto"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:text-foreground"
-            >
-              GitHub
-            </a>
-          </div>
-        </footer>
+        <Suspense
+          fallback={
+            <footer className="border-t border-border/60 py-5">
+              <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+                <span>Pesto</span>
+                <a
+                  href="https://github.com/greenhat616/pesto"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-colors hover:text-foreground"
+                >
+                  GitHub
+                </a>
+              </div>
+            </footer>
+          }
+        >
+          <FooterSection />
+        </Suspense>
       </div>
     </StyleRegistry>
   )
