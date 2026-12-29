@@ -9,6 +9,8 @@ const { mockCookieSet } = vi.hoisted(() => ({
   mockCookieSet: vi.fn()
 }))
 
+vi.mock('@/libs/dal/installation', () => ({ needsSetup: async () => false }))
+
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({
     set: mockCookieSet
@@ -123,13 +125,13 @@ describe('next-intl without-routing locale resolution & legacy prefix redirect',
       expect(matchLegacyLocalePrefix('/')).toBeNull()
     })
 
-    it('redirects legacy /zh-CN/... and /en/... URLs with 307, preserves query string, and sets NEXT_LOCALE cookie', () => {
-      const zhRoot = proxy(new NextRequest('http://localhost:3000/zh-CN'))
+    it('redirects legacy /zh-CN/... and /en/... URLs with 307, preserves query string, and sets NEXT_LOCALE cookie', async () => {
+      const zhRoot = await proxy(new NextRequest('http://localhost:3000/zh-CN'))
       expect(zhRoot.status).toBe(307)
       expect(zhRoot.headers.get('location')).toBe('http://localhost:3000/')
       expect(zhRoot.cookies.get(LOCALE_COOKIE_NAME)?.value).toBe('zh-CN')
 
-      const zhPaste = proxy(
+      const zhPaste = await proxy(
         new NextRequest('http://localhost:3000/zh-CN/v/abc123?raw=1')
       )
       expect(zhPaste.status).toBe(307)
@@ -138,7 +140,9 @@ describe('next-intl without-routing locale resolution & legacy prefix redirect',
       )
       expect(zhPaste.cookies.get(LOCALE_COOKIE_NAME)?.value).toBe('zh-CN')
 
-      const enAbout = proxy(new NextRequest('http://localhost:3000/en/about'))
+      const enAbout = await proxy(
+        new NextRequest('http://localhost:3000/en/about')
+      )
       expect(enAbout.status).toBe(307)
       expect(enAbout.headers.get('location')).toBe(
         'http://localhost:3000/about'
@@ -146,9 +150,11 @@ describe('next-intl without-routing locale resolution & legacy prefix redirect',
       expect(enAbout.cookies.get(LOCALE_COOKIE_NAME)?.value).toBe('en')
     })
 
-    it('passes through normal public routes without redirects', () => {
+    it('passes through normal public routes without redirects', async () => {
       for (const route of ['/', '/about', '/v/abc123', '/auth/signin']) {
-        const res = proxy(new NextRequest(`http://localhost:3000${route}`))
+        const res = await proxy(
+          new NextRequest(`http://localhost:3000${route}`)
+        )
         expect(res.headers.get('location')).toBeNull()
       }
     })

@@ -8,7 +8,7 @@ A lightweight and modern paste bin.
 
 - `RSC` (React Server Components) with a `React.cache()` data access layer for deduplicated server-side fetching
 - `Cache Components` (`'use cache'` & `cacheTag`) for immutable paste rendering
-- Lightweight `proxy.ts` request boundary combining `next-intl` routing and optimistic session checks
+- `proxy.ts` combines first-run routing, locale negotiation and optimistic session checks
 
 :globe_with_meridians: I18n with `next-intl` 4 (`en` & `zh-CN`)
 
@@ -52,6 +52,26 @@ It is required by `prisma` to generate the database client and types.
 pnpm i # Install dependencies and generate Prisma client
 pnpm db:migrate:dev # Apply database migrations
 ```
+
+### First administrator
+
+Keep a new installation private until you finish setup. Anyone who registers
+first can become the administrator, including through the authentication API.
+With no non-deleted users, opening the site redirects to `/auth/signup`.
+Password, OAuth and Passkey registration share a PostgreSQL insert trigger
+that gives the first account role 100 and subsequent accounts role 1.
+Use the default PostgreSQL READ COMMITTED isolation for setup. Apply the
+migrations because schema push omits the trigger.
+
+On upgrade, the migration promotes the earliest non-deleted, non-suspended
+user (breaking ties by ID) only if there is no active administrator.
+Stop old scheduled handlers before changing roles. The new cleanup handler
+never assigns roles. Demotion or suspension does not restart setup.
+Soft-deleting every account reopens setup, so restrict access before doing so.
+
+To verify this flow locally, point `PG_URL` and `PG_DIRECT_URL` at an empty
+local database named `pesto_bootstrap_test`, run migrations and build, then
+run `node scripts/check-bootstrap.mjs` without other traffic.
 
 ## Development
 

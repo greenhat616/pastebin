@@ -303,10 +303,6 @@ describe('Security Regression Tests', () => {
 
     it('deletes comments before expired pastes in a transaction when authorized', async () => {
       mockEnv.CRON_TASK_TOKEN = 'super-secret-cron-token'
-      mockPrisma.user.findFirst.mockResolvedValue({
-        id: 'u1',
-        role: Role.Admin
-      })
       mockPrisma.paste.findMany.mockResolvedValue([
         { id: 'paste-1' },
         { id: 'paste-2' }
@@ -330,7 +326,7 @@ describe('Security Regression Tests', () => {
 
     it('returns 500 instead of swallowing errors on database failure', async () => {
       mockEnv.CRON_TASK_TOKEN = 'super-secret-cron-token'
-      mockPrisma.user.findFirst.mockRejectedValue(
+      mockPrisma.paste.findMany.mockRejectedValue(
         new Error('DB connection lost')
       )
 

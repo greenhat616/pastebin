@@ -671,6 +671,7 @@
     },
     "signup": {
       "title": "Sign Up",
+      "firstAdmin": "First setup: Create your administrator account",
       "form": {
         "placeholder": {
           "email": "Email",

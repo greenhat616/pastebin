@@ -1,5 +1,4 @@
 import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
-import { Role } from '@/enums/user'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -54,11 +53,12 @@ describe('/api/task route handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockEnv.CRON_TASK_TOKEN = 'super-secret-cron-token'
-    mockPrisma.user.findFirst.mockResolvedValue({
-      id: 'user-1',
-      role: Role.Admin
-    })
     mockPrisma.paste.findMany.mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
+    expect(mockPrisma.user.update).not.toHaveBeenCalled()
   })
 
   describe('GET /api/task', () => {
@@ -87,7 +87,7 @@ describe('/api/task route handlers', () => {
       const res = await GET(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
+      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
     })
 
     it('returns 401 when Authorization header is missing', async () => {
@@ -97,20 +97,12 @@ describe('/api/task route handlers', () => {
       const res = await GET(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
+      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
     })
   })
 
   describe('POST /api/task', () => {
     it('returns 200 when JSON body has valid cron_secret', async () => {
-      mockPrisma.user.findFirst.mockResolvedValue({
-        id: 'user-1',
-        role: Role.User
-      })
-      mockPrisma.user.update.mockResolvedValue({
-        id: 'user-1',
-        role: Role.Admin
-      })
       mockPrisma.paste.findMany.mockResolvedValue([{ id: 'expired-2' }])
       mockPrisma.comment.deleteMany.mockResolvedValue({ count: 0 })
       mockPrisma.paste.deleteMany.mockResolvedValue({ count: 1 })
@@ -123,10 +115,6 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(200)
-      expect(mockPrisma.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
-        data: { role: Role.Admin }
-      })
       expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
       expect(mockInvalidatePasteCache).toHaveBeenCalledWith('expired-2')
       expect(invalidatePasteCommentsCache).toHaveBeenCalledWith('expired-2')
@@ -140,7 +128,7 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(200)
-      expect(mockPrisma.user.findFirst).toHaveBeenCalledTimes(1)
+      expect(mockPrisma.paste.findMany).toHaveBeenCalledTimes(1)
     })
 
     it('returns 401 when JSON body has wrong cron_secret', async () => {
@@ -152,7 +140,7 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
+      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
     })
 
     it('returns 401 when JSON body is malformed', async () => {
@@ -164,7 +152,7 @@ describe('/api/task route handlers', () => {
       const res = await POST(req)
 
       expect(res.status).toBe(401)
-      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
+      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
     })
 
     it('returns 401 when cron_secret is not a string or body is empty', async () => {
@@ -181,7 +169,7 @@ describe('/api/task route handlers', () => {
       })
       const emptyRes = await POST(emptyReq)
       expect(emptyRes.status).toBe(401)
-      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled()
+      expect(mockPrisma.paste.findMany).not.toHaveBeenCalled()
     })
   })
 })

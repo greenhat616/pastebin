@@ -104,6 +104,11 @@ await db.connect()
 try {
   // Prisma stores DateTime as UTC in timestamp columns without a time zone.
   await db.query("SET TIME ZONE 'UTC'")
+  // The ordinary site is only available after first-run registration.
+  await db.query(
+    `INSERT INTO users (id, email, updated_at) VALUES ($1, $2, now())`,
+    [id, id + '@example.invalid']
+  )
   await app.prepare()
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -154,6 +159,10 @@ try {
   process.exitCode = 1
 } finally {
   await db.query('DELETE FROM pastes WHERE id=$1 AND title=$2', [id, marker])
+  await db.query('DELETE FROM users WHERE id=$1 AND email=$2', [
+    id,
+    id + '@example.invalid'
+  ])
   await db.end()
   server.close()
   await app.close()

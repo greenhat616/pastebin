@@ -186,7 +186,8 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
           before: async (user) => ({
             data: {
               ...user,
-              role: typeof user.role === 'number' ? user.role : Role.User,
+              // PostgreSQL alone decides whether this is the first account.
+              role: Role.User,
               isSuspend: false
             }
           })
