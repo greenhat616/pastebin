@@ -4,7 +4,7 @@ import {
   visibleNotifications,
   getUnreadNotificationCount
 } from '@/libs/dal/notifications'
-import client from '@/libs/prisma/client'
+import { withActiveWriter, type WriterSession } from '@/libs/dal/write-session'
 import { authActionClient } from '@/libs/safe-action'
 import { z } from 'zod'
 
@@ -26,16 +26,18 @@ function mark(read: boolean) {
     ctx
   }: {
     parsedInput: { id: string }
-    ctx: { user: { id: string } }
+    ctx: { user: { id: string }; session: WriterSession }
   }) => {
-    return client.notification.updateMany({
-      where: {
-        ...visibleNotifications(ctx.user.id),
-        id: parsedInput.id,
-        ...(read ? { readAt: null } : {})
-      },
-      data: { readAt: read ? new Date() : null }
-    })
+    return withActiveWriter(ctx.session, (tx) =>
+      tx.notification.updateMany({
+        where: {
+          ...visibleNotifications(ctx.user.id),
+          id: parsedInput.id,
+          ...(read ? { readAt: null } : {})
+        },
+        data: { readAt: read ? new Date() : null }
+      })
+    )
   }
 }
 export const markNotificationReadAction = authActionClient
@@ -49,8 +51,10 @@ export const markNotificationUnreadAction = authActionClient
 export const markAllNotificationsReadAction = authActionClient
   .metadata({ actionName: 'markAllNotificationsRead' })
   .action(async ({ ctx }) => {
-    return client.notification.updateMany({
-      where: { ...visibleNotifications(ctx.user.id), readAt: null },
-      data: { readAt: new Date() }
-    })
+    return withActiveWriter(ctx.session, (tx) =>
+      tx.notification.updateMany({
+        where: { ...visibleNotifications(ctx.user.id), readAt: null },
+        data: { readAt: new Date() }
+      })
+    )
   })

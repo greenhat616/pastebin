@@ -131,5 +131,5 @@ export function isSessionFresh(
       ? createdAt.getTime()
       : Date.parse(String(createdAt))
   if (!Number.isFinite(issuedMs)) return false
-  return nowMs - issuedMs <= SESSION_FRESH_AGE_MS
+  return issuedMs <= nowMs && nowMs - issuedMs <= SESSION_FRESH_AGE_MS
 }

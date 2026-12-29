@@ -259,6 +259,7 @@ describe('Site-wide Motion UX system', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         deletedAt: null,
+        adminRemovedAt: null,
         expiredAt: null
       }
 

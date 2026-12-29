@@ -26,8 +26,13 @@ function connectionConfig() {
 }
 
 // Raw queries must honor the same custom schema as the Prisma adapter.
-export const pasteTable = () =>
-  Prisma.raw(`"${connectionConfig().schema.replaceAll('"', '""')}"."pastes"`)
+export function appTable(name: 'pastes' | 'users' | 'sessions') {
+  return Prisma.raw(
+    `"${connectionConfig().schema.replaceAll('"', '""')}"."${name}"`
+  )
+}
+
+export const pasteTable = () => appTable('pastes')
 
 export function createPrismaClient() {
   const { poolConfig, schema } = connectionConfig()

@@ -73,6 +73,26 @@ To verify this flow locally, point `PG_URL` and `PG_DIRECT_URL` at an empty
 local database named `pesto_bootstrap_test`, run migrations and build, then
 run `node scripts/check-bootstrap.mjs` without other traffic.
 
+### Access controls and suspension
+
+Apply the admin migrations with Prisma before starting the new application.
+Each concurrent index is a separate migration and must run outside a transaction
+block. Drain old application instances before allowing access changes. Older
+versions may continue accepting cached sessions. Keep revoked sessions
+deleted and retain audit records when rolling back application code.
+
+The access-change service is server-only. Role and suspension changes require
+a fresh admin session. The service revokes all sessions for the affected user
+and appends the audit record in the same database transaction. The application
+database role should have INSERT and SELECT access to the audit table and
+sequence usage, with maintenance privileges reserved for the migration role.
+
+For the optional PostgreSQL integration test use an empty migrated local
+`pesto_guards_test` or `pesto_full_test` database with no other traffic. Set
+`PG_URL` to that database and `TEST_ADMIN_POSTGRES=1`, then run
+`pnpm exec vitest run tests/admin-guards.postgres.test.ts`. The isolated test
+role needs permission to remove its own fixtures, including audit rows.
+
 ## Development
 
 ```bash

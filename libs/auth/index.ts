@@ -12,6 +12,7 @@ export type AuthSession = BetterAuthSession
 
 export async function getServerSession(): Promise<AuthSession | null> {
   return auth.api.getSession({
-    headers: await headers()
+    headers: await headers(),
+    query: { disableCookieCache: true }
   })
 }

@@ -274,6 +274,8 @@
   },
   "errors": {
     "unauthorized": "请先登录",
+    "forbidden": "你没有执行此操作的权限。",
+    "admin_conflict": "账号状态已变更，或此操作会导致没有可用的管理员。",
     "account_suspended": "您的账户已被停用",
     "step_up_required": "需要重新验证身份后才能继续操作",
     "validation_failed": "请检查您的输入",

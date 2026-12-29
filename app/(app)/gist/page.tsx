@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
@@ -9,13 +9,13 @@ import { Suspense } from 'react'
 import { CreateSnippetForm } from '../_components/home/form'
 
 async function GistWorkbenchContent() {
-  const [session, locale, messages] = await Promise.all([
-    getCurrentSession(),
+  const [viewer, locale, messages] = await Promise.all([
+    getCurrentActiveUser(),
     getLocale(),
     getMessages()
   ])
 
-  if (!session?.user?.id) {
+  if (!viewer?.id) {
     redirect('/auth/signin?callbackUrl=/gist')
   }
 
@@ -26,7 +26,7 @@ async function GistWorkbenchContent() {
         messages={pick(messages, 'components', 'home') as AbstractIntlMessages}
       >
         <CreateSnippetForm
-          nickname={session.user.name || undefined}
+          nickname={viewer.name || undefined}
           isAuthenticated
           initialMode="gist"
         />

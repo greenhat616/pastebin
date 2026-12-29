@@ -22,6 +22,7 @@ const { db, env, tag, session } = vi.hoisted(() => {
       updateMany: vi.fn()
     },
     notification: { upsert: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([{ role: 1 }]),
     $transaction: vi.fn()
   }
   db.$transaction.mockImplementation((fn) => fn(db))
@@ -33,7 +34,10 @@ const { db, env, tag, session } = vi.hoisted(() => {
   }
 })
 vi.mock('server-only', () => ({}))
-vi.mock('@/libs/prisma/client', () => ({ default: db }))
+vi.mock('@/libs/prisma/client', () => ({
+  default: db,
+  appTable: (name: string) => name
+}))
 vi.mock('@/env.mjs', () => ({ env }))
 vi.mock('@/libs/dal/auth', () => ({
   getCurrentSession: session,
@@ -54,7 +58,7 @@ const change = { pasteId: 'p', commentId: '42', expectedVersion: 2 }
 beforeEach(() => {
   vi.clearAllMocks()
   env.COMMENTS_PROVIDER = 'builtin'
-  session.mockResolvedValue({ user: { id: 'me' } })
+  session.mockResolvedValue({ user: { id: 'me' }, session: { id: 'session' } })
   db.paste.findFirst.mockResolvedValue({ userId: 'owner', currentVersion: 4 })
   db.comment.findFirst.mockResolvedValue(null)
 })

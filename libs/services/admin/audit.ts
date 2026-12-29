@@ -1,0 +1,131 @@
+import 'server-only'
+import { Role } from '@/enums/user'
+import { Prisma } from '@/generated/prisma/client'
+import { ActionError } from '@/libs/action-error'
+import { requireAdmin } from '@/libs/dal/admin/auth'
+import { SESSION_FRESH_AGE_MS } from '@/libs/dal/auth'
+import { lockActiveWriter } from '@/libs/dal/write-session'
+import client, { appTable } from '@/libs/prisma/client'
+import { z } from 'zod'
+
+const base = {
+  targetId: z.string().min(1).max(128),
+  expectedUpdatedAt: z.iso.datetime(),
+  requestId: z.uuid(),
+  reason: z.string().trim().min(1).max(300)
+}
+const changeSchema = z.discriminatedUnion('action', [
+  z.strictObject({
+    ...base,
+    action: z.literal('user.role'),
+    role: z.union([z.literal(Role.User), z.literal(Role.Admin)])
+  }),
+  z.strictObject({
+    ...base,
+    action: z.literal('user.suspend'),
+    isSuspend: z.boolean()
+  })
+])
+type Change = z.infer<typeof changeSchema>
+type Access = { role: number; isSuspend: boolean }
+
+function conflict(): never {
+  throw new ActionError('CONFLICT', 'errors.admin_conflict')
+}
+
+// All paths removing an active administrator must acquire this same mutex
+// before reading the actor, target and remaining administrator count.
+async function lockAdminChanges(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(1346720596, 1)`
+}
+
+async function auditAccess(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  command: Change,
+  before: Access,
+  after: Access
+) {
+  // Project explicitly: Prisma rows may also contain personal data.
+  await tx.adminAuditLog.create({
+    data: {
+      actorKind: 'admin',
+      actorId,
+      requestId: command.requestId,
+      action: command.action,
+      targetType: 'user',
+      targetId: command.targetId,
+      reason: command.reason,
+      beforeState: { role: before.role, isSuspend: before.isSuspend },
+      afterState: { role: after.role, isSuspend: after.isSuspend }
+    },
+    select: { id: true }
+  })
+}
+
+/** Internal service only. No client-writable identity or generic update payload. */
+export async function changeUserAccess(input: Change) {
+  const { session, user } = await requireAdmin({ fresh: true })
+  const parsed = changeSchema.safeParse(input)
+  if (!parsed.success)
+    throw new ActionError('VALIDATION_FAILED', 'errors.validation_failed')
+  const command = parsed.data
+  if (user.id === command.targetId)
+    throw new ActionError('FORBIDDEN', 'errors.forbidden')
+
+  return client.$transaction(
+    async (tx) => {
+      await lockAdminChanges(tx)
+      await tx.$queryRaw`SELECT id FROM ${appTable('users')}
+      WHERE id IN (${user.id}, ${command.targetId}) ORDER BY id FOR UPDATE`
+      const actor = await lockActiveWriter(tx, session, true)
+      if (actor.role !== Role.Admin)
+        throw new ActionError('FORBIDDEN', 'errors.forbidden')
+      const age = Date.now() - actor.issued.getTime()
+      if (age < 0 || age > SESSION_FRESH_AGE_MS) {
+        throw new ActionError('STEP_UP_REQUIRED', 'errors.step_up_required')
+      }
+
+      const before = await tx.user.findUnique({
+        where: { id: command.targetId, deletedAt: null },
+        select: { role: true, isSuspend: true, updatedAt: true }
+      })
+      if (!before) throw new ActionError('NOT_FOUND', 'errors.not_found')
+      if (before.updatedAt.getTime() !== Date.parse(command.expectedUpdatedAt))
+        conflict()
+      const next =
+        command.action === 'user.role'
+          ? { role: command.role, isSuspend: before.isSuspend }
+          : { role: before.role, isSuspend: command.isSuspend }
+      if (next.role === before.role && next.isSuspend === before.isSuspend)
+        conflict()
+      if (
+        command.action === 'user.role' &&
+        next.role === Role.Admin &&
+        before.isSuspend
+      )
+        conflict()
+      if (before.role === Role.Admin && !before.isSuspend) {
+        const otherAdmin = await tx.user.findFirst({
+          where: {
+            id: { not: command.targetId },
+            role: Role.Admin,
+            isSuspend: false,
+            deletedAt: null
+          },
+          select: { id: true }
+        })
+        if (!otherAdmin) conflict()
+      }
+      const after = await tx.user.update({
+        where: { id: command.targetId },
+        data: next,
+        select: { id: true, role: true, isSuspend: true, updatedAt: true }
+      })
+      await tx.session.deleteMany({ where: { userId: command.targetId } })
+      await auditAccess(tx, user.id, command, before, after)
+      return after
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+  )
+}

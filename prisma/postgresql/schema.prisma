@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../../generated/prisma"
+  previewFeatures = ["partialIndexes"]
+  provider        = "prisma-client"
+  output          = "../../generated/prisma"
 }
 
 datasource db {
@@ -36,7 +37,29 @@ model User {
   userVerification      UserVerification[]
   sessions              Session[]
 
+  @@index([id], map: "users_active_admin_idx", where: raw("role = 100 AND NOT is_suspend AND deleted_at IS NULL"))
   @@map("users")
+}
+
+/// Append-only audit history, independent of the lifetime of users and content.
+model AdminAuditLog {
+  id          BigInt   @id @default(autoincrement())
+  requestId   String   @map("request_id")
+  actorKind   String   @map("actor_kind")
+  actorId     String   @map("actor_id")
+  action      String
+  targetType  String   @map("target_type")
+  targetId    String   @map("target_id")
+  reason      String   @db.VarChar(300)
+  beforeState Json?    @map("before_state")
+  afterState  Json?    @map("after_state")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([actorKind, actorId, requestId, action, targetType, targetId], map: "audit_command_key")
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "audit_recent_idx")
+  @@index([targetType, targetId, createdAt(sort: Desc), id(sort: Desc)], map: "audit_object_idx")
+  @@index([requestId, id], map: "audit_request_idx")
+  @@map("admin_audit_logs")
 }
 
 /// Legacy Auth.js / SimpleWebAuthn table retained read-only during Expand-Verify-Contract.
@@ -114,10 +137,13 @@ model Announcement {
   title     String
   content   String
   pinned    Boolean   @default(false)
+  startsAt  DateTime? @map("starts_at")
+  endsAt    DateTime? @map("ends_at")
   deletedAt DateTime? @map("deleted_at")
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
 
+  @@index([pinned(sort: Desc), startsAt(sort: Desc), id(sort: Desc)], map: "announcements_live_idx", where: raw("deleted_at IS NULL AND starts_at IS NOT NULL"))
   @@map("announcements")
 }
 
@@ -131,6 +157,7 @@ model Paste {
   type           Int       @default(1)
   syntax         String    @default("text")
   currentVersion Int       @default(1) @map("current_version")
+  adminRemovedAt DateTime? @map("admin_removed_at")
   userId         String?   @map("user_id")
   expiredAt      DateTime? @map("expired_at")
   deletedAt      DateTime? @map("deleted_at")
@@ -144,6 +171,7 @@ model Paste {
 
   @@index([userId, createdAt(sort: Desc)], map: "pastes_user_id_created_at_idx")
   @@index([expiredAt], map: "pastes_expired_at_idx")
+  @@index([adminRemovedAt(sort: Desc), id(sort: Desc)], map: "pastes_removed_idx", where: raw("admin_removed_at IS NOT NULL"))
   @@map("pastes")
 }
 
@@ -187,12 +215,13 @@ model Comment {
   lineStart        Int?      @map("line_start")
   lineEnd          Int?      @map("line_end")
   lineSide         String?   @map("line_side")
-  anchorSnippet    String?   @db.Text @map("anchor_snippet")
+  anchorSnippet    String?   @map("anchor_snippet") @db.Text
   resolvedAt       DateTime? @map("resolved_at")
   resolvedById     String?   @map("resolved_by_id")
   resolvedBy       User?     @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
   mentions         String[]  @default([])
   editedAt         DateTime? @map("edited_at")
+  hiddenAt         DateTime? @map("hidden_at")
   deletedAt        DateTime? @map("deleted_at")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
@@ -211,6 +240,7 @@ model Comment {
   @@index([pasteId, parentId, createdAt(sort: Asc)], map: "comments_paste_thread_idx")
   @@index([pasteId], map: "comments_paste_id_idx")
   @@index([userId], map: "comments_user_id_idx")
+  @@index([hiddenAt(sort: Desc), id(sort: Desc)], map: "comments_hidden_idx", where: raw("hidden_at IS NOT NULL"))
   @@map("comments")
 }
 

@@ -35,6 +35,7 @@ const {
     paste: {
       create: vi.fn()
     },
+    $queryRaw: vi.fn().mockResolvedValue([{ role: 1 }]),
     $transaction: vi.fn()
   }
 
@@ -117,6 +118,7 @@ vi.mock('@/libs/auth', () => ({
   getServerSession: mockGetServerSession
 }))
 vi.mock('@/libs/prisma/client', () => ({
+  appTable: (name: string) => name,
   default: mockPrisma
 }))
 vi.mock('@/libs/services/users/user', async (importOriginal) => {
@@ -139,6 +141,10 @@ import {
 } from '@/actions/auth'
 import { submitPasteNormalAction } from '@/actions/paste'
 import { modifyPasswordAction, modifyProfileAction } from '@/actions/user'
+import { requireAdmin } from '@/libs/dal/admin/auth'
+import { adminActionClient } from '@/libs/safe-action'
+import { isSessionFresh, SESSION_FRESH_AGE_MS } from '@/libs/dal/auth'
+import type { AuthSession } from '@/libs/auth'
 
 const ACTIVE_USER = {
   id: 'user-1',
@@ -164,6 +170,62 @@ describe('Phase 2 & 3: Safe Actions, Better Auth Integration, Field Errors & T3 
   })
 
   describe('Safe Action middleware layers (auth, suspension, freshAge, sanitization)', () => {
+    const adminOnly = adminActionClient
+      .metadata({ actionName: 'testAdmin' })
+      .action(async ({ ctx }) => ctx.user.id)
+
+    it('trusts the current DB role and accepts only exactly Role.Admin', async () => {
+      for (const role of [Role.User, 101, 0]) {
+        mockPrisma.user.findUnique.mockResolvedValue({ ...ACTIVE_USER, role })
+        expect((await adminOnly())?.serverError?.code).toBe('FORBIDDEN')
+      }
+      mockPrisma.user.findUnique.mockResolvedValue({
+        ...ACTIVE_USER,
+        role: Role.Admin
+      })
+      expect((await adminOnly())?.data).toBe(ACTIVE_USER.id)
+      mockPrisma.user.findUnique.mockResolvedValue({
+        ...ACTIVE_USER,
+        role: Role.Admin,
+        isSuspend: true
+      })
+      expect((await adminOnly())?.serverError?.code).toBe('ACCOUNT_SUSPENDED')
+      mockPrisma.user.findUnique.mockResolvedValue({
+        ...ACTIVE_USER,
+        role: Role.Admin,
+        deletedAt: new Date()
+      })
+      expect((await adminOnly())?.serverError?.code).toBe('UNAUTHORIZED')
+    })
+
+    it('allows ordinary admin reads but requires step-up for old sessions on writes', async () => {
+      const now = Date.now()
+      const session = (age: number) =>
+        ({
+          session: { id: 's', createdAt: new Date(now - age) },
+          user: { id: ACTIVE_USER.id }
+        }) as AuthSession
+      expect(isSessionFresh(session(SESSION_FRESH_AGE_MS), now)).toBe(true)
+      expect(isSessionFresh(session(SESSION_FRESH_AGE_MS + 1), now)).toBe(false)
+      expect(isSessionFresh(session(-1), now)).toBe(false)
+      mockGetServerSession.mockResolvedValue(
+        session(SESSION_FRESH_AGE_MS + 1000)
+      )
+      mockPrisma.user.findUnique.mockResolvedValue({
+        ...ACTIVE_USER,
+        role: Role.Admin
+      })
+      expect((await requireAdmin()).user.id).toBe(ACTIVE_USER.id)
+      expect((await adminOnly())?.serverError?.code).toBe('STEP_UP_REQUIRED')
+    })
+
+    it('does not run a write if the session disappeared after the initial check', async () => {
+      mockPrisma.$queryRaw.mockResolvedValueOnce([])
+      const result = await modifyProfileAction({ name: 'Bob' })
+      expect(result?.serverError?.code).toBe('UNAUTHORIZED')
+      expect(mockPrisma.user.update).not.toHaveBeenCalled()
+    })
+
     it('blocks unauthenticated callers with localized UNAUTHORIZED error', async () => {
       mockGetServerSession.mockResolvedValue(null)
       const res = await modifyProfileAction({ name: 'Bob' })

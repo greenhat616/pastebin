@@ -1,6 +1,6 @@
 import { getEnabledOAuthProviders } from '@/libs/auth/oauth'
 import { providers } from '@/libs/auth/providers'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import {
   getSafeUserProfileDTO,
   getUserLinkedAccounts,
@@ -9,16 +9,16 @@ import {
 import Profiles from './profiles'
 
 export default async function ProfileSection() {
-  const session = await getCurrentSession()
-  if (!session) return null
+  const viewer = await getCurrentActiveUser()
+  if (!viewer) return null
 
   // Intentionally NOT awaited so passkey listing streams on demand via
   // React 19 `use(passkeysPromise)` + `<Suspense>` without blocking Settings SSR.
-  const passkeysPromise = getUserPasskeys(session.user.id)
+  const passkeysPromise = getUserPasskeys(viewer.id)
 
   const [user, linkedAccounts] = await Promise.all([
-    getSafeUserProfileDTO(session.user.id),
-    getUserLinkedAccounts(session.user.id)
+    getSafeUserProfileDTO(viewer.id),
+    getUserLinkedAccounts(viewer.id)
   ])
   if (!user) return null
   const enabledProviderSet = new Set(getEnabledOAuthProviders())

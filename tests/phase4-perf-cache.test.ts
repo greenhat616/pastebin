@@ -21,6 +21,8 @@ const {
   mockRevalidatePath
 } = vi.hoisted(() => ({
   mockPrisma: {
+    $transaction: vi.fn((write) => write(mockPrisma)),
+    $queryRaw: vi.fn().mockResolvedValue([{ role: 1 }]),
     paste: {
       findFirst: vi.fn(),
       updateMany: vi.fn()
@@ -51,7 +53,10 @@ vi.mock('@/env.mjs', () => ({
     AUTH_GOOGLE_SECRET: 'google-secret'
   }
 }))
-vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
+vi.mock('@/libs/prisma/client', () => ({
+  default: mockPrisma,
+  appTable: (name: string) => name
+}))
 vi.mock('@/libs/dal/auth', () => ({
   getCurrentSession: mockGetCurrentSession,
   getCurrentUserAuthRecord: mockGetCurrentUserAuthRecord

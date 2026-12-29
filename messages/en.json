@@ -274,6 +274,8 @@
   },
   "errors": {
     "unauthorized": "Authentication required",
+    "forbidden": "You do not have permission to do this.",
+    "admin_conflict": "The account changed or this operation would leave no active administrator.",
     "account_suspended": "Your account has been suspended",
     "step_up_required": "Additional verification is required",
     "validation_failed": "Please check your input",

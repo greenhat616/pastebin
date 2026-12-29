@@ -54,18 +54,6 @@ export async function proxy(req: NextRequest) {
     return withLegacyLocaleCookie(response, legacyLocale)
   }
 
-  // Signup also serves first-run setup. Its server layout verifies the session.
-  if (hasSessionCookie && normalizedPath === '/auth/signin') {
-    const safeCallbackUrl = sanitizeCallbackUrl(
-      req.nextUrl.searchParams.get('callbackUrl'),
-      origin
-    )
-    return withLegacyLocaleCookie(
-      NextResponse.redirect(new URL(safeCallbackUrl, origin)),
-      legacyLocale
-    )
-  }
-
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) =>
       normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`)
@@ -86,6 +74,16 @@ export async function proxy(req: NextRequest) {
     )
   }
 
+  // A revoked cookie must not bounce the login page back to the dashboard.
+  // Only the server layout can decide whether to use this callback.
+  if (hasSessionCookie && normalizedPath === '/auth/signin') {
+    const headers = new Headers(req.headers)
+    headers.set(
+      'x-pesto-callback',
+      sanitizeCallbackUrl(req.nextUrl.searchParams.get('callbackUrl'), origin)
+    )
+    return NextResponse.next({ request: { headers } })
+  }
   return NextResponse.next()
 }
 
