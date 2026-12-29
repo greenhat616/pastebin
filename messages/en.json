@@ -475,7 +475,6 @@
       "more": "Show next {count, plural, one {line} other {# lines}}",
       "view_unified": "Unified",
       "view_split": "Split",
-      "word_diff": "Word diff",
       "diff_view_label": "Diff layout",
       "plain_fallback": "Large file · plain text",
       "highlighting": "Highlighting…"
