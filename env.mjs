@@ -16,6 +16,7 @@ export const env = createEnv({
    */
   server: {
     ADMIN_CONSOLE_ENABLED: z.enum(['true', 'false']).default('false'),
+    ADMIN_WRITES_ENABLED: z.enum(['true', 'false']).default('false'),
     COMMENTS_PROVIDER: z
       .enum(['builtin', 'artalk', 'giscus', 'custom', 'none'])
       .default('builtin'),
@@ -63,6 +64,7 @@ export const env = createEnv({
    */
   runtimeEnv: {
     ADMIN_CONSOLE_ENABLED: process.env.ADMIN_CONSOLE_ENABLED,
+    ADMIN_WRITES_ENABLED: process.env.ADMIN_WRITES_ENABLED,
     COMMENTS_PROVIDER: process.env.COMMENTS_PROVIDER,
     COMMENTS_GISCUS_REPO: process.env.COMMENTS_GISCUS_REPO,
     COMMENTS_GISCUS_REPO_ID: process.env.COMMENTS_GISCUS_REPO_ID,

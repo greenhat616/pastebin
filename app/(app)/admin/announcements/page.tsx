@@ -21,7 +21,9 @@ export default async function Announcements({ searchParams }: ListProps) {
             a.deletedAt
               ? 'deleted'
               : !a.startsAt
-                ? 'draft'
+                ? a.endsAt
+                  ? 'stopped'
+                  : 'draft'
                 : a.startsAt > page.asOf
                   ? 'scheduled'
                   : a.endsAt && a.endsAt <= page.asOf

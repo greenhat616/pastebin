@@ -577,18 +577,30 @@ export const upgradePasteToGistAction = authActionClient
 
 export const deletePasteAction = authActionClient
   .metadata({ actionName: 'deletePaste' })
-  .inputSchema(z.object({ id: z.string().min(1) }))
+  .inputSchema(
+    z.strictObject({
+      id: z.string().min(1),
+      removedAt: z.iso.datetime().optional()
+    })
+  )
   .outputSchema(z.object({ id: z.string() }))
   .action(async ({ parsedInput, ctx }) => {
+    // Separate intents so a concurrent restore cannot turn a waiver into a
+    // deletion of a newly visible paste (or vice versa).
+    const removedAt = parsedInput.removedAt
+      ? new Date(parsedInput.removedAt)
+      : null
     const res = await withActiveWriter(ctx.session, (tx) =>
       tx.paste.updateMany({
         where: {
           id: parsedInput.id,
           userId: ctx.user.id,
-          deletedAt: null
+          deletedAt: removedAt,
+          adminRemovedAt: removedAt
         },
         data: {
-          deletedAt: new Date()
+          deletedAt: removedAt ?? new Date(),
+          adminRemovedAt: null
         }
       })
     )
@@ -600,6 +612,9 @@ export const deletePasteAction = authActionClient
     invalidatePasteCache(parsedInput.id)
     invalidatePasteCommentsCache(parsedInput.id)
     revalidatePath('/dashboard/snippets')
+    revalidatePath('/admin/pastes')
+    revalidatePath('/dashboard/notifications')
+    revalidatePath('/v/' + parsedInput.id)
     return { id: parsedInput.id }
   })
 

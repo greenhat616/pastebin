@@ -274,6 +274,7 @@ export const deleteCommentAction = builtin
           data: {
             deletedAt: new Date(),
             content: '',
+            anchorSnippet: null,
             mentions: [],
             version: { increment: 1 }
           }

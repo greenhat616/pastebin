@@ -14,6 +14,10 @@ import {
 import { getLocale, getTranslations } from 'next-intl/server'
 import type { ReactNode } from 'react'
 import { LuEye, LuArrowRight } from 'react-icons/lu'
+import { IntlClientProvider } from '@/components/server-provider'
+import { writesEnabled } from '@/libs/dal/admin/console'
+import { getMessages } from 'next-intl/server'
+import { RecordEditor } from './editor'
 
 type Section = keyof typeof messages.metadata.admin
 export type ListProps = { searchParams: Promise<Search> }
@@ -87,10 +91,14 @@ export async function Page({
           >
             {meta(`${section}.title`)}
           </Heading>
-          <Badge colorPalette="teal" variant="subtle" rounded="full" px="2">
-            <LuEye />
-            {t('readonly')}
-          </Badge>
+          {(section === 'overview' ||
+            section === 'system' ||
+            !writesEnabled(section)) && (
+            <Badge colorPalette="teal" variant="subtle" rounded="full" px="2">
+              <LuEye />
+              {t('readonly')}
+            </Badge>
+          )}
         </Flex>
         <Text color="fg.muted" fontSize="sm">
           {section === 'overview'
@@ -122,11 +130,14 @@ export async function Records({
   rows
 }: {
   section: Exclude<Section, 'overview' | 'system'>
-  page: TablePage
+  page: TablePage & { items: { id: string | bigint; deletedAt: Date | null }[] }
   columns: (keyof typeof messages.admin.columns)[]
   rows: ReactNode[][]
 }) {
   const t = await getTranslations('admin')
+  const editable = writesEnabled(section)
+  const [locale, messages] = await Promise.all([getLocale(), getMessages()])
+  const headers = editable ? [...columns, 'actions' as const] : columns
   function link(filter: string, cursor?: string) {
     const query = new URLSearchParams({ filter })
     if (page.limit !== 25) query.set('limit', String(page.limit))
@@ -134,91 +145,118 @@ export async function Records({
     return '/admin/' + section + '?' + query
   }
   return (
-    <Page section={section} asOf={page.asOf}>
-      <Flex as="nav" aria-label={t('filters')} gap="1" wrap="wrap">
-        {page.filters.map((f) => (
-          <Button
-            asChild
-            size="sm"
-            rounded="full"
-            key={f}
-            variant={page.filter === f ? 'subtle' : 'ghost'}
-            colorPalette={page.filter === f ? 'teal' : 'gray'}
-          >
-            <Link
-              href={link(f)}
-              aria-current={page.filter === f ? 'page' : undefined}
+    <IntlClientProvider
+      locale={locale}
+      messages={{
+        admin: { edit: messages.admin.edit, status: messages.admin.status }
+      }}
+    >
+      <Page section={section} asOf={page.asOf}>
+        {editable && section === 'announcements' && (
+          <Box>
+            <RecordEditor area={section} />
+          </Box>
+        )}
+        <Flex as="nav" aria-label={t('filters')} gap="1" wrap="wrap">
+          {page.filters.map((f) => (
+            <Button
+              asChild
+              size="sm"
+              rounded="full"
+              key={f}
+              variant={page.filter === f ? 'subtle' : 'ghost'}
+              colorPalette={page.filter === f ? 'teal' : 'gray'}
             >
-              {t(`status.${f}`)}
-            </Link>
-          </Button>
-        ))}
-      </Flex>
-      <Box {...panel} overflow="hidden">
-        {rows.length === 0 ? (
-          <Text py="12" textAlign="center" color="fg.muted">
-            {t('empty')}
-          </Text>
-        ) : (
-          <Table.Root
-            native
-            unstyled
-            className="block w-full text-sm xl:table xl:table-fixed"
-          >
-            <thead className="hidden bg-muted/60 text-muted-foreground xl:table-header-group">
-              <tr>
-                {columns.map((col) => (
-                  <th
-                    className="px-4 py-3 text-start text-xs font-medium"
-                    scope="col"
-                    key={col}
-                  >
-                    {t(`columns.${col}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="block divide-y divide-border xl:table-row-group">
-              {rows.map((cells, i) => (
-                <tr
-                  key={i}
-                  className="block space-y-2 p-4 xl:table-row xl:space-y-0 xl:p-0"
-                >
-                  {cells.map((cell, j) => (
-                    <td
-                      key={columns[j]}
-                      className="flex items-center justify-between gap-4 break-all xl:table-cell xl:px-4 xl:py-4"
+              <Link
+                href={link(f)}
+                aria-current={page.filter === f ? 'page' : undefined}
+              >
+                {t(`status.${f}`)}
+              </Link>
+            </Button>
+          ))}
+        </Flex>
+        <Box {...panel} overflow="hidden">
+          {rows.length === 0 ? (
+            <Text py="12" textAlign="center" color="fg.muted">
+              {t('empty')}
+            </Text>
+          ) : (
+            <Table.Root
+              native
+              unstyled
+              className="block w-full text-sm xl:table xl:table-fixed"
+            >
+              <thead className="hidden bg-muted/60 text-muted-foreground xl:table-header-group">
+                <tr>
+                  {headers.map((col) => (
+                    <th
+                      className="px-4 py-3 text-start text-xs font-medium"
+                      scope="col"
+                      key={col}
                     >
-                      <span
-                        aria-hidden
-                        className="shrink-0 text-xs text-muted-foreground xl:hidden"
-                      >
-                        {t(`columns.${columns[j]}`)}
-                      </span>
-                      <div className="text-right xl:text-left">{cell}</div>
-                    </td>
+                      {t(`columns.${col}`)}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </Table.Root>
-        )}
-      </Box>
-      <Flex justify="space-between">
-        {page.hasCursor && (
-          <Button asChild size="sm" variant="outline">
-            <Link href={link(page.filter)}>{t('first')}</Link>
-          </Button>
-        )}
-        {page.nextCursor && (
-          <Button asChild ml="auto" size="sm" variant="subtle">
-            <Link href={link(page.filter, page.nextCursor)}>
-              {t('next')}
-              <LuArrowRight />
-            </Link>
-          </Button>
-        )}
-      </Flex>
-    </Page>
+              </thead>
+              <tbody className="block divide-y divide-border xl:table-row-group">
+                {rows.map((cells, i) => (
+                  <tr
+                    key={String(page.items[i].id)}
+                    className="block space-y-2 p-4 xl:table-row xl:space-y-0 xl:p-0"
+                  >
+                    {headers.map((column, j) => (
+                      <td
+                        key={column}
+                        className="flex items-center justify-between gap-4 break-all xl:table-cell xl:px-4 xl:py-4"
+                      >
+                        <span
+                          aria-hidden
+                          className="shrink-0 text-xs text-muted-foreground xl:hidden"
+                        >
+                          {t(`columns.${column}`)}
+                        </span>
+                        <div className="text-right xl:text-left">
+                          {column === 'actions' ? (
+                            (section === 'users' ||
+                              section === 'announcements') &&
+                            page.items[i].deletedAt ? (
+                              '—'
+                            ) : (
+                              <RecordEditor
+                                area={section}
+                                id={String(page.items[i].id)}
+                              />
+                            )
+                          ) : (
+                            cells[j]
+                          )}
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </Table.Root>
+          )}
+        </Box>
+        <Flex justify="space-between">
+          {page.hasCursor && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={link(page.filter)}>{t('first')}</Link>
+            </Button>
+          )}
+          {page.nextCursor && (
+            <Button asChild ml="auto" size="sm" variant="subtle">
+              <Link href={link(page.filter, page.nextCursor)}>
+                {t('next')}
+                <LuArrowRight />
+              </Link>
+            </Button>
+          )}
+        </Flex>
+      </Page>
+    </IntlClientProvider>
   )
 }

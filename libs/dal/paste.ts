@@ -6,7 +6,9 @@ import { env } from '@/env.mjs'
 import type { ShikiDiffToken } from '@/libs/diff'
 import { codeToHTMLWithTransformers, tokenizeCodeLines } from '@/libs/shiki'
 import type { Content } from '@/libs/validation/paste'
-import { cacheLife, cacheTag, io, revalidateTag } from 'next/cache'
+import { cacheLife, cacheTag, io } from 'next/cache'
+import { pasteCacheTag } from '@/libs/paste-cache'
+export { pasteCacheTag, invalidatePasteCache } from '@/libs/paste-cache'
 import { cache } from 'react'
 import 'server-only'
 
@@ -16,10 +18,6 @@ export const SAFE_PASTE_AUTHOR_SELECT = {
   name: true,
   avatar: true
 } as const
-
-export function pasteCacheTag(cuid: string): string {
-  return `paste-${cuid}`
-}
 
 export type RenderedPasteFile = Content & {
   renderedHtml?: string
@@ -164,13 +162,6 @@ export async function getVisibleRenderedPaste(
     deletedAt: paste.deletedAt ? paste.deletedAt.toISOString() : null,
     authorAvatarUrl: paste.authorAvatarUrl
   }
-}
-
-/**
- * Immediately purges the cached read-path entry for a paste upon mutation/deletion.
- */
-export function invalidatePasteCache(cuid: string): void {
-  revalidateTag(pasteCacheTag(cuid), { expire: 0 })
 }
 
 /**

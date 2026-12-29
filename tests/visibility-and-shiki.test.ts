@@ -378,7 +378,7 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
         session: { id: 'sess-1', createdAt: FIXED_NOW },
         user: { id: 'user-1', name: 'Alice' }
       })
-      mockPrisma.$queryRaw.mockResolvedValue([
+      mockPrisma.$queryRaw.mockResolvedValueOnce([
         {
           id: 'p1',
           title: 'Active snippet',
@@ -390,7 +390,8 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
         }
       ])
 
-      await SnippetsPage()
+      mockPrisma.$queryRaw.mockResolvedValueOnce([])
+      await SnippetsPage({ searchParams: Promise.resolve({}) })
       expect(mockPrisma.$queryRaw).toHaveBeenCalledWith(
         expect.any(Array),
         'pastes',
