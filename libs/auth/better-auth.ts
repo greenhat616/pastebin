@@ -1,6 +1,13 @@
 import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
-import { sendPasswordResetEmail } from '@/libs/auth/email'
+import {
+  sendPasswordResetEmail,
+  allowReset,
+  neutralReset,
+  resetDeadline,
+  waitForReset,
+  markPasswordSet
+} from '@/libs/auth/email'
 import {
   buildSocialProvidersConfig,
   getEnabledOAuthProviders
@@ -158,13 +165,10 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
         hash: async (password) => hashPassword(password),
         verify: async ({ hash, password }) => verifyPassword(password, hash)
       },
-      sendResetPassword: async ({ user, url, token }) => {
-        await sendPasswordResetEmail({
-          to: user.email,
-          url,
-          token
-        })
-      }
+      sendResetPassword: sendPasswordResetEmail,
+      resetPasswordTokenExpiresIn: 900,
+      revokeSessionsOnPasswordReset: true,
+      onPasswordReset: markPasswordSet
     },
     socialProviders,
     account: {
@@ -241,12 +245,37 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
             })
           }
         }
+        if (ctx.path === '/request-password-reset') {
+          const resetFinish = resetDeadline()
+          if (!(await allowReset(ctx.body?.email))) {
+            await waitForReset(resetFinish)
+            return ctx.json(neutralReset)
+          }
+          return {
+            context: {
+              context: { resetFinish },
+              body: {
+                redirectTo: new URL(
+                  '/auth/password/reset',
+                  authEnv.NEXT_PUBLIC_APP_URL
+                ).href
+              }
+            }
+          }
+        }
         if (ctx.path === '/passkey/delete-passkey') {
           const userId = ctx.context.session?.user?.id
           if (userId) {
             await assertCanDeletePasskey(userId)
           }
         }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/request-password-reset') return
+        const { resetFinish } = ctx.context as typeof ctx.context & {
+          resetFinish?: number
+        }
+        if (resetFinish) await waitForReset(resetFinish)
       })
     },
     plugins: [

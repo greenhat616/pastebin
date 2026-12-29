@@ -476,45 +476,25 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
   })
 
   describe('Password reset email dispatch & server-side Gravatar generation', () => {
-    it('dispatches via Resend when configured and logs safely in non-production when omitted', async () => {
-      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {})
-      const devResult = await sendPasswordResetEmail({
-        to: 'alice@example.com',
-        url: 'http://localhost:3000/auth/password/reset?token=abc',
-        token: 'abc'
-      })
-      expect(devResult).toEqual({ delivered: true, transport: 'console' })
-      infoSpy.mockRestore()
-
-      const originalFetch = globalThis.fetch
+    it('suppresses reset dispatch when disabled without printing the link or address', async () => {
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        mockEnv.RESEND_API_KEY = 're_test_123'
-        mockEnv.EMAIL_FROM = 'noreply@pastebin.example.com'
-        mockFetch.mockResolvedValueOnce({ ok: true, status: 200 })
-        globalThis.fetch = mockFetch as unknown as typeof fetch
-
-        const prodResult = await sendPasswordResetEmail({
-          to: 'alice@example.com',
-          url: 'https://pastebin.example.com/auth/password/reset?token=xyz',
-          token: 'xyz'
+        await sendPasswordResetEmail({
+          user: { id: 'alice', email: 'alice@example.com' },
+          url: 'http://localhost:3000/api/auth/reset-password/example'
         })
-        expect(prodResult).toEqual({ delivered: true, transport: 'resend' })
-        expect(mockFetch).toHaveBeenCalledWith(
-          'https://api.resend.com/emails',
-          expect.objectContaining({ method: 'POST' })
+        expect(info).not.toHaveBeenCalled()
+        expect(mockFetch).not.toHaveBeenCalled()
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(
+          'alice@example.com'
         )
-        const [, fetchInit] = mockFetch.mock.calls[0] as [
-          string,
-          { body: string }
-        ]
-        const sentPayload = JSON.parse(fetchInit.body) as {
-          subject: string
-          html: string
-        }
-        expect(sentPayload.subject).toBe('Reset your Pesto password')
-        expect(sentPayload.html).toContain('your Pesto account')
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(
+          '/reset-password/'
+        )
       } finally {
-        globalThis.fetch = originalFetch
+        info.mockRestore()
+        warn.mockRestore()
       }
     })
 

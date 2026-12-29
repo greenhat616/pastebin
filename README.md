@@ -98,6 +98,30 @@ Display reads fall back to the environment if settings cannot be loaded.
 Admin edits invalidate the settings tag and local snapshot. Other instances
 can retain a snapshot for up to 60 seconds.
 
+### Transactional email
+
+Choose one server-side `MAIL_PROVIDER` and a verified `EMAIL_FROM` mailbox
+(`Name <mailbox>` or a single address). See `.env.example` for the variable
+names. Never put credentials in public variables. Set `MAIL_FORCE_OFF=true`
+to block all outgoing mail on a deployment, including tests.
+
+| Provider  | Configuration                                                                                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resend`  | Resend API key. Selected automatically when the provider is unset and both legacy settings are present.                                                                           |
+| `aliyun`  | DirectMail key pair and region. Supports cn-hangzhou (default), ap-southeast-1, ap-southeast-2, us-east-1 and eu-central-1. Include the security token for temporary credentials. |
+| `ses`     | SES region and key pair. Include the session token for temporary credentials. Verify the sender in the selected region.                                                           |
+| `mailgun` | API key, sending domain and region (`us` or `eu`).                                                                                                                                |
+| `none`    | Disable delivery. This is the default without existing Resend settings.                                                                                                           |
+| `log`     | Local simulation only. No message content, address or link is logged. Production refuses this driver.                                                                             |
+
+Use HTTPS for the production authentication and app origins. Disable link
+rewriting and tracking on the sender account. In `/admin/system`, enable
+sending, save, then send a test to your own verified address. An accepted
+request still needs an inbox check. Password reset has a separate switch and
+a per-address hourly limit. Requests use a common response delay that covers
+the synchronous 2.5-second delivery budget. Reset links expire after 15 minutes.
+Disabling mail blocks new sends but does not revoke links already issued.
+
 ### EdgeOne deployment
 
 Run `node scripts/check-standalone.mjs` after building with

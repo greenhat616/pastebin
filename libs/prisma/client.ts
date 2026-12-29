@@ -36,6 +36,7 @@ export function appTable(
     | 'comments'
     | 'announcements'
     | 'admin_audit_logs'
+    | 'action_rate_buckets'
 ) {
   return Prisma.raw(
     `"${connectionConfig().schema.replaceAll('"', '""')}"."${name}"`

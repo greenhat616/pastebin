@@ -1,56 +1,101 @@
-import { env } from '@/env.mjs'
 import 'server-only'
+import { randomInt } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { getLocale } from 'next-intl/server'
+import { resolveLocaleFromAcceptLanguage } from '@/libs/locale'
+import { env } from '@/env.mjs'
+import { getSiteSettings } from '@/libs/dal/settings'
+import { healthCheck, providerId } from '@/libs/mail/config'
+import { dispatchMail } from '@/libs/mail/dispatch'
+import { takeQuota } from '@/libs/mail/limits'
+import client, { appTable } from '@/libs/prisma/client'
 
-export type PasswordResetEmailPayload = {
-  to: string
-  url: string
-  token: string
+export const neutralReset = {
+  status: true,
+  message:
+    'If this email exists in our system, check your email for the reset link'
 }
 
-export type PasswordResetDeliveryResult =
-  | { delivered: true; transport: 'resend' | 'console' }
-  | { delivered: false; transport: 'noop' }
+// Cover the full synchronous mail timeout on both real and dummy lookups.
+// A 500ms floor alone would reveal accounts whenever the provider is slow.
+export const resetDeadline = () => Date.now() + 2500 + randomInt(500, 601)
 
-/**
- * Sends a password reset email via Resend when `RESEND_API_KEY` + `EMAIL_FROM`
- * are configured. Otherwise falls back to a safe development log so local/preview
- * environments work without blocking required email secrets.
- */
-export async function sendPasswordResetEmail(
-  payload: PasswordResetEmailPayload
-): Promise<PasswordResetDeliveryResult> {
-  if (env.RESEND_API_KEY && env.EMAIL_FROM) {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM,
-        to: [payload.to],
-        subject: 'Reset your Pesto password',
-        html: `<p>You requested a password reset for your Pesto account.</p><p><a href="${payload.url}">Reset Password</a></p><p>If you did not request this, you can safely ignore this email.</p>`
-      })
-    })
-    if (!response.ok) {
-      throw new Error(
-        `Password reset email delivery failed (${response.status})`
-      )
-    }
-    return { delivered: true, transport: 'resend' }
-  }
+export async function waitForReset(deadline: number) {
+  const remaining = deadline - Date.now()
+  if (remaining > 0) await delay(remaining)
+}
 
-  if (env.NODE_ENV !== 'production') {
-    console.info('[auth][password-reset] dev email dispatch', {
-      to: payload.to,
-      url: payload.url
-    })
-    return { delivered: true, transport: 'console' }
-  }
-
-  console.warn(
-    '[auth][password-reset] RESEND_API_KEY / EMAIL_FROM not configured; skipping email dispatch'
+export async function allowReset(email: unknown) {
+  if (
+    typeof email !== 'string' ||
+    !email.trim() ||
+    email.length > 254 ||
+    env.MAIL_FORCE_OFF === 'true'
   )
-  return { delivered: false, transport: 'noop' }
+    return false
+  if (
+    !healthCheck().ready &&
+    !(providerId() === 'log' && env.NODE_ENV !== 'production')
+  )
+    return false
+  try {
+    const {
+      mail: { value }
+    } = await getSiteSettings()
+    if (!value.enabled || !value.passwordReset) return false
+    return await takeQuota(
+      client,
+      'reset.address',
+      email.trim().toLowerCase(),
+      value.limits.resetPerAddressHour
+    )
+  } catch {
+    return false
+  }
+}
+
+export async function sendPasswordResetEmail(
+  input: { user: { id: string; email: string }; url: string },
+  request?: Request
+) {
+  try {
+    const url = new URL(input.url)
+    const base = new URL(
+      env.BETTER_AUTH_URL ?? env.NEXTAUTH_URL ?? env.NEXT_PUBLIC_APP_URL
+    )
+    const callback = new URL('/auth/password/reset', env.NEXT_PUBLIC_APP_URL)
+    if (
+      url.origin !== base.origin ||
+      (env.NODE_ENV === 'production' &&
+        (url.protocol !== 'https:' || callback.protocol !== 'https:'))
+    ) {
+      console.warn('[mail] invalid reset origin')
+      return
+    }
+    url.searchParams.set('callbackURL', callback.href)
+    const locale = await getLocale().catch(() =>
+      resolveLocaleFromAcceptLanguage(request?.headers.get('accept-language'))
+    )
+    const result = await dispatchMail({
+      kind: 'reset',
+      to: input.user.email,
+      userId: input.user.id,
+      url: url.href,
+      locale: locale === 'zh-CN' ? 'zh-CN' : 'en'
+    })
+    if (result.code !== 'ACCEPTED' && result.code !== 'SIMULATED')
+      console.warn('[mail] reset', result)
+  } catch {
+    console.warn('[mail] reset unavailable')
+  }
+}
+
+export async function markPasswordSet({ user }: { user: { id: string } }) {
+  // Merge in PostgreSQL so a concurrent profile edit cannot be overwritten.
+  await client.$executeRaw`
+    UPDATE ${appTable('users')}
+    SET extra_fields = (CASE WHEN jsonb_typeof(extra_fields) = 'object' THEN extra_fields ELSE '{}'::jsonb END)
+        || '{"hasPassword":true,"passwordGenerated":false}'::jsonb,
+        updated_at = clock_timestamp() AT TIME ZONE 'UTC'
+    WHERE id = ${user.id}`
 }

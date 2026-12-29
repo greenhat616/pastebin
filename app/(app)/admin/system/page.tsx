@@ -14,13 +14,14 @@ import {
 import { getMessages } from 'next-intl/server'
 import { guardAdminPage } from '../_components/guard'
 import { Page, panel, presentation } from '../_components/ui'
+import { MailPanel } from './mail'
 import { resolveHitokotoApiUrl } from '@/libs/hitokoto'
 import { CleanupButton, RetryPanel, DisplayPanel } from './operations'
 
 export const generateMetadata = () => adminMetadata('system')
 export default async function System() {
   await guardAdminPage()
-  const { healthy, oauth, comments, cleanup, requests, display } =
+  const { healthy, oauth, comments, cleanup, requests, display, mail } =
     await getSystemStatus()
   const { t, date, status, locale } = await presentation()
   const { admin } = await getMessages()
@@ -111,6 +112,15 @@ export default async function System() {
             </Flex>
           ))}
         </Box>
+        {mail ? (
+          <MailPanel
+            key={'mail-' + mail.version}
+            {...mail}
+            editable={editable}
+          />
+        ) : (
+          <Text color="fg.warning">{t('ops.mailUnavailable')}</Text>
+        )}
         {display ? (
           <DisplayPanel
             key={display.version}
