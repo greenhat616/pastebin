@@ -1202,5 +1202,38 @@
     "table": "Insert table",
     "emoji": "Emoji",
     "mention": "Mention a participant"
+  },
+  "about": {
+    "hero": {
+      "description": "Code snippets and multi-file Gists — freshly blended, served fast.",
+      "visitBlog": "Visit Blog",
+      "github": "GitHub"
+    },
+    "features": {
+      "heading": "Capabilities",
+      "gist": {
+        "title": "Snippets & Multi-file Gists",
+        "description": "Single snippets or multi-file Gists with custom expiration and revisions."
+      },
+      "highlight": {
+        "title": "Syntax Highlighting & Diff",
+        "description": "Crisp highlighting across languages and themes, with split and inline diffs."
+      },
+      "comments": {
+        "title": "Line Comments & Folding",
+        "description": "Start Markdown discussions right on code lines, with on-demand folding."
+      },
+      "auth": {
+        "title": "Passkey & Multi-Auth",
+        "description": "Sign in with passwordless Passkeys, email credentials, or OAuth providers."
+      }
+    },
+    "openSource": {
+      "heading": "Open Source & Stack",
+      "note": "Open source and self-hostable. Issues and pull requests are welcome.",
+      "credits": "Credits: Heroicons, Fluent Emoji & Hitokoto",
+      "issues": "Issues",
+      "source": "Source"
+    }
   }
 }
