@@ -1162,5 +1162,38 @@
     "table": "插入表格",
     "emoji": "表情",
     "mention": "提及参与者"
+  },
+  "about": {
+    "hero": {
+      "description": "片纸留青，代码随手寄远。",
+      "visitBlog": "访问博客",
+      "github": "GitHub 仓库"
+    },
+    "features": {
+      "heading": "核心能力",
+      "gist": {
+        "title": "极简剪贴与多文件 Gist",
+        "description": "单段代码或多文件组合，支持有效期与修订历史。"
+      },
+      "highlight": {
+        "title": "语法高亮与双栏 Diff",
+        "description": "覆盖主流语言与明暗主题，支持双栏与行内版本对比。"
+      },
+      "comments": {
+        "title": "按行评论与三层折叠",
+        "description": "在代码行直接发起 Markdown 讨论，长文件按需折叠。"
+      },
+      "auth": {
+        "title": "Passkey 与多方式登录",
+        "description": "支持 Passkey 无密码、邮箱密码及 OAuth 登录。"
+      }
+    },
+    "openSource": {
+      "heading": "开源与技术栈",
+      "note": "开源且支持自托管，欢迎提交反馈或参与贡献。",
+      "credits": "致谢 Heroicons、Fluent Emoji 与 Hitokoto",
+      "issues": "反馈问题",
+      "source": "源码"
+    }
   }
 }

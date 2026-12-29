@@ -43,7 +43,8 @@ export const env = createEnv({
     AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().min(1).optional(),
-    HITOKOTO_API_URL: z.string().optional()
+    HITOKOTO_API_URL: z.string().optional(),
+    BLOG_URL: z.string().optional()
   },
   /*
    * Environment variables available on the client (and server).
@@ -56,7 +57,8 @@ export const env = createEnv({
       .url()
       .optional()
       .default('https://cravatar.cn/avatar/{hash}?d=mm&s=500'),
-    NEXT_PUBLIC_HITOKOTO_API_URL: z.string().optional()
+    NEXT_PUBLIC_HITOKOTO_API_URL: z.string().optional(),
+    NEXT_PUBLIC_BLOG_URL: z.string().optional()
   },
   /*
    * Due to how Next.js bundles environment variables on Edge and Client,
@@ -89,10 +91,12 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     HITOKOTO_API_URL: process.env.HITOKOTO_API_URL,
+    BLOG_URL: process.env.BLOG_URL,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR:
       process.env.NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR,
     NEXT_PUBLIC_HITOKOTO_API_URL: process.env.NEXT_PUBLIC_HITOKOTO_API_URL,
+    NEXT_PUBLIC_BLOG_URL: process.env.NEXT_PUBLIC_BLOG_URL,
     CRON_TASK_TOKEN:
       process.env.CRON_SECRET || // This is provided by Vercel
       process.env.CRON_TASK_TOKEN // This is provided by us, to customize the token
