@@ -154,9 +154,6 @@ function FileCard({
               section?.dispatchEvent(
                 new CustomEvent('comment-file', { detail: file.filename })
               )
-              document
-                .getElementById('composer')
-                ?.scrollIntoView({ block: 'center' })
             }}
           >
             {t('comment_file')}

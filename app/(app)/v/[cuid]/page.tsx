@@ -1,5 +1,4 @@
 import { commentId } from '@/libs/comments/validation'
-import { Suspense } from 'react'
 import { CommentsSlot, builtinEnabled } from '@/libs/comments/providers'
 import { Avatar } from '@/components/ui/avatar'
 import { Tag } from '@/components/ui/tag'
@@ -15,6 +14,8 @@ import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
 import { Box, Flex, Heading, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { getLocale, getTimeZone, getTranslations } from 'next-intl/server'
+import { io } from 'next/cache'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import CodePreview from './_components/CodePreview'
 import CodePreviewIntlProvider from './_components/CodePreviewIntlProvider'
@@ -136,6 +137,8 @@ export default async function View(props: Props) {
     getLocale(),
     getCurrentSession()
   ])
+  // Expiration is checked against the request clock, including anonymous prefetches.
+  await io()
   const [timeZone, data] = await Promise.all([
     getTimeZone({ locale }),
     getVisibleRenderedPaste(cuid)
