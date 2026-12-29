@@ -4,7 +4,22 @@ import { ActionError } from '@/libs/action-error'
 import { requireAdmin } from './auth'
 
 export async function requireConsoleAdmin() {
-  await requireAdmin()
+  const actor = await requireAdmin()
   if (env.ADMIN_CONSOLE_ENABLED !== 'true')
+    throw new ActionError('FORBIDDEN', 'errors.forbidden')
+  return actor
+}
+
+export type Area = 'users' | 'pastes' | 'comments' | 'announcements'
+export function writesEnabled(area: Area) {
+  return (
+    env.ADMIN_CONSOLE_ENABLED === 'true' &&
+    env.ADMIN_WRITES_ENABLED === 'true' &&
+    (area !== 'comments' || (env.COMMENTS_PROVIDER ?? 'builtin') === 'builtin')
+  )
+}
+
+export function requireWrites(area: Area) {
+  if (!writesEnabled(area))
     throw new ActionError('FORBIDDEN', 'errors.forbidden')
 }

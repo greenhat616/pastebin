@@ -22,18 +22,24 @@ export type AnnouncementProps = {
   description?: string
   status?: 'info' | 'warning' | 'success' | 'error'
   closable?: boolean
+  preview?: boolean
 }
 
 export default function Announcement({
   title,
   description,
   status = 'info',
-  closable = true
+  closable = true,
+  preview = false
 }: AnnouncementProps) {
   const { open: isVisible, onClose } = useDisclosure({ defaultOpen: true })
 
   const segment = useSelectedLayoutSegment()
-  if (segment === 'admin' || !isVisible || (!title && !description)) {
+  if (
+    (!preview && segment === 'admin') ||
+    !isVisible ||
+    (!title && !description)
+  ) {
     return null
   }
 

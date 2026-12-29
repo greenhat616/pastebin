@@ -8,6 +8,8 @@ import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { getSafeUserProfileDTO, getUserPasskeys } from '@/libs/dal/user'
 import { withActiveWriter } from '@/libs/dal/write-session'
 import { changeUserAccess } from '@/libs/services/admin/audit'
+import * as governance from '@/actions/admin/governance'
+import { checkGovernance } from './admin-governance'
 import {
   submitPasteNormalAction,
   createGistAction,
@@ -35,6 +37,8 @@ vi.mock('next/headers', () => ({
 }))
 vi.mock('next/cache', () => ({
   io: vi.fn(),
+  cacheTag: vi.fn(),
+  cacheLife: vi.fn(),
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn()
 }))
@@ -45,6 +49,8 @@ vi.mock('@/env.mjs', () => ({
   env: {
     NODE_ENV: 'test',
     ADMIN_CONSOLE_ENABLED: 'true',
+    ADMIN_WRITES_ENABLED: 'true',
+    COMMENTS_PROVIDER: 'builtin',
     PG_URL: process.env.PG_URL,
     NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
     BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
@@ -152,14 +158,17 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         expect(next.items[0].id).toBeLessThan(page.items[1].id)
         expect(next.nextCursor).toBeNull()
       })
-      const command = async (targetId: string) => ({
-        expectedUpdatedAt: (
-          await db.user.findUniqueOrThrow({ where: { id: targetId } })
-        ).updatedAt.toISOString(),
-        targetId,
-        reason: marker,
-        requestId: randomUUID()
-      })
+      const command = async (targetId: string) => {
+        const row = await db.user.findUniqueOrThrow({ where: { id: targetId } })
+        return {
+          expectedUpdatedAt: row.updatedAt.toISOString(),
+          expectedRole: row.role,
+          expectedSuspended: row.isSuspend,
+          targetId,
+          reason: marker,
+          requestId: randomUUID()
+        }
+      }
       const self = await command(alice)
       await expect(
         run(admin, () =>
@@ -172,8 +181,9 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         )
       ).rejects.toMatchObject({ code: 'FORBIDDEN' })
 
+      const suspensionInput = await command(userId)
       const suspension = {
-        ...(await command(userId)),
+        ...suspensionInput,
         action: 'user.suspend' as const,
         isSuspend: true
       }
@@ -199,6 +209,23 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         commitPasteRevisionAction({ ...write, pasteId, content: 'revision' })
       )
       expect(revision?.data?.version).toBe(2)
+      await checkGovernance({
+        admin: (fn) => run(admin, fn),
+        owner: (fn) => run(member, fn),
+        pasteId,
+        userId,
+        recipientId: alice,
+        rootId: comment.data!.id
+      })
+      const stale = {
+        ...(await command(userId)),
+        expectedRole: 100,
+        role: 100 as const
+      }
+      expect(
+        (await run(admin, () => governance.setUserRole(stale))).serverError
+          ?.code
+      ).toBe('CONFLICT')
 
       // A duplicate audit key forces the final INSERT to fail. The status and
       // both session rows must survive the aborted transaction.
@@ -219,7 +246,13 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       expect(await sessions()).toBe(2)
       await current(member)
       await db.adminAuditLog.delete({ where: { id: duplicate.id } })
-      await run(admin, () => changeUserAccess(suspension))
+      expect(
+        (
+          await run(admin, () =>
+            governance.setSuspended({ ...suspensionInput, isSuspend: true })
+          )
+        ).data
+      ).toBeTruthy()
       expect(await sessions()).toBe(0)
       // An in-flight adapter insert that passed its initial login check must
       // also be rejected at the database boundary.
@@ -316,9 +349,13 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       expect(await sessions()).toBe(0)
 
       const elevate = await command(bob)
-      await run(admin, () =>
-        changeUserAccess({ ...elevate, action: 'user.role', role: 100 })
-      )
+      expect(
+        (
+          await run(admin, () =>
+            governance.setUserRole({ ...elevate, role: 100 })
+          )
+        ).data
+      ).toBeTruthy()
       await expect(current(other)).rejects.toMatchObject({
         code: 'UNAUTHORIZED'
       })

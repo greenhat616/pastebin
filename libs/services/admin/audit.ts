@@ -3,25 +3,33 @@ import { Role } from '@/enums/user'
 import { Prisma } from '@/generated/prisma/client'
 import { ActionError } from '@/libs/action-error'
 import { requireAdmin } from '@/libs/dal/admin/auth'
+import { requireWrites } from '@/libs/dal/admin/console'
 import { SESSION_FRESH_AGE_MS } from '@/libs/dal/auth'
 import { lockActiveWriter } from '@/libs/dal/write-session'
 import client, { appTable } from '@/libs/prisma/client'
 import { z } from 'zod'
 
-const base = {
+export const accessFields = {
   targetId: z.string().min(1).max(128),
+  expectedRole: z.int(),
+  expectedSuspended: z.boolean(),
   expectedUpdatedAt: z.iso.datetime(),
   requestId: z.uuid(),
-  reason: z.string().trim().min(1).max(300)
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .regex(/^[^@\p{Cc}]+$/u)
 }
 const changeSchema = z.discriminatedUnion('action', [
   z.strictObject({
-    ...base,
+    ...accessFields,
     action: z.literal('user.role'),
     role: z.union([z.literal(Role.User), z.literal(Role.Admin)])
   }),
   z.strictObject({
-    ...base,
+    ...accessFields,
     action: z.literal('user.suspend'),
     isSuspend: z.boolean()
   })
@@ -66,6 +74,7 @@ async function auditAccess(
 /** Internal service only. No client-writable identity or generic update payload. */
 export async function changeUserAccess(input: Change) {
   const { session, user } = await requireAdmin({ fresh: true })
+  requireWrites('users')
   const parsed = changeSchema.safeParse(input)
   if (!parsed.success)
     throw new ActionError('VALIDATION_FAILED', 'errors.validation_failed')
@@ -91,7 +100,11 @@ export async function changeUserAccess(input: Change) {
         select: { role: true, isSuspend: true, updatedAt: true }
       })
       if (!before) throw new ActionError('NOT_FOUND', 'errors.not_found')
-      if (before.updatedAt.getTime() !== Date.parse(command.expectedUpdatedAt))
+      if (
+        before.updatedAt.getTime() !== Date.parse(command.expectedUpdatedAt) ||
+        before.role !== command.expectedRole ||
+        before.isSuspend !== command.expectedSuspended
+      )
         conflict()
       const next =
         command.action === 'user.role'
@@ -119,7 +132,10 @@ export async function changeUserAccess(input: Change) {
       }
       const after = await tx.user.update({
         where: { id: command.targetId },
-        data: next,
+        data: {
+          ...next,
+          updatedAt: new Date(Math.max(Date.now(), +before.updatedAt + 1))
+        },
         select: { id: true, role: true, isSuspend: true, updatedAt: true }
       })
       await tx.session.deleteMany({ where: { userId: command.targetId } })

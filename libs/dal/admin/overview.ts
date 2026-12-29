@@ -26,8 +26,14 @@ const actions = [
   'user.role',
   'user.suspend',
   'paste.remove',
+  'paste.restore',
   'comment.hide',
+  'comment.unhide',
+  'comment.delete',
+  'announcement.save',
   'announcement.publish',
+  'announcement.stop',
+  'announcement.delete',
   'cleanup.success',
   'cleanup.failed'
 ] as const

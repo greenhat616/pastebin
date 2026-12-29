@@ -8,13 +8,14 @@ export async function listAdminAnnouncements(params: Search) {
   await requireConsoleAdmin()
   const req = listRequest(
     'announcements',
-    ['all', 'live', 'draft', 'scheduled', 'ended', 'deleted'],
+    ['all', 'live', 'draft', 'scheduled', 'stopped', 'ended', 'deleted'],
     params
   )
   const where = {
     all: {},
     live: liveAnnouncementWhere(req.asOf),
-    draft: { deletedAt: null, startsAt: null },
+    draft: { deletedAt: null, startsAt: null, endsAt: null },
+    stopped: { deletedAt: null, startsAt: null, endsAt: { not: null } },
     scheduled: { deletedAt: null, startsAt: { gt: req.asOf } },
     ended: {
       deletedAt: null,
