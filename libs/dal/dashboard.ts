@@ -1,4 +1,7 @@
 import 'server-only'
+import { weatherConfig } from '@/libs/weather/config'
+import { weatherAccount } from '@/libs/weather/preferences'
+
 import { cache } from 'react'
 import { env } from '@/env.mjs'
 import { PasteType } from '@/enums/paste'
@@ -89,6 +92,9 @@ async function getCredentials(id: string) {
     providers.includes('credential') && hasUserSetPassword(user.extraFields)
   const passkeys = user._count.passkeys
   return {
+    ...(weatherConfig()
+      ? { weather: weatherAccount(id, user.extraFields) }
+      : {}),
     passkeys,
     oauth,
     password,

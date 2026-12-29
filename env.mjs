@@ -15,6 +15,11 @@ export const env = createEnv({
    * Will throw if you access these variables on the client.
    */
   server: {
+    // Server-only opt-in. Rotate the epoch to invalidate daily forecasts.
+    WEATHER_ENABLED: z.enum(['true', 'false']).default('false'),
+    QWEATHER_API_HOST: z.string().optional(),
+    QWEATHER_API_KEY: z.string().optional(),
+    WEATHER_CACHE_EPOCH: z.string().default('1'),
     ADMIN_CONSOLE_ENABLED: z.enum(['true', 'false']).default('false'),
     ADMIN_WRITES_ENABLED: z.enum(['true', 'false']).default('false'),
     COMMENTS_PROVIDER: z
@@ -67,6 +72,10 @@ export const env = createEnv({
    * 💡 You'll get type errors if not all variables from `server` & `client` are included here.
    */
   runtimeEnv: {
+    WEATHER_ENABLED: process.env.WEATHER_ENABLED,
+    QWEATHER_API_HOST: process.env.QWEATHER_API_HOST,
+    QWEATHER_API_KEY: process.env.QWEATHER_API_KEY,
+    WEATHER_CACHE_EPOCH: process.env.WEATHER_CACHE_EPOCH,
     ADMIN_CONSOLE_ENABLED: process.env.ADMIN_CONSOLE_ENABLED,
     ADMIN_WRITES_ENABLED: process.env.ADMIN_WRITES_ENABLED,
     COMMENTS_PROVIDER: process.env.COMMENTS_PROVIDER,

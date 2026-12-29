@@ -5,12 +5,21 @@ import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
+import { getSafeUserProfileDTO } from '@/libs/dal/user'
+import { weatherConfig } from '@/libs/weather/config'
 import AppSettings from './_components/app-settings'
 import ProfilesLoading from './_components/profile-loading'
 import ProfileSection from './_components/profile-section'
 
 export function generateMetadata() {
   return pageMetadata('settings')
+}
+
+async function Preferences() {
+  const user = await getCurrentActiveUser()
+  const profile = user && (await getSafeUserProfileDTO(user.id))
+  return <AppSettings weather={profile?.weather} />
 }
 
 export default async function SettingsPage() {
@@ -27,6 +36,7 @@ export default async function SettingsPage() {
           messages,
           'validation',
           'dashboard.settings',
+          ...(weatherConfig() ? ['dashboard.weather'] : []),
           'components.profile_form',
           'components.change_password_form',
           'components.twice_confirmation',
@@ -50,7 +60,13 @@ export default async function SettingsPage() {
             <Heading size="md">{t('apps.title')}</Heading>
           </Card.Header>
           <CardBody pt="0">
-            <AppSettings />
+            {weatherConfig() ? (
+              <Suspense>
+                <Preferences />
+              </Suspense>
+            ) : (
+              <AppSettings />
+            )}
           </CardBody>
         </Card.Root>
       </Grid>

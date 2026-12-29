@@ -8,9 +8,16 @@ import { useRouter } from '@/libs/navigation'
 import { NativeSelect, SimpleGrid } from '@chakra-ui/react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
-import { useState } from 'react'
+import type { WeatherAccount } from '@/libs/weather/preferences'
+import dynamic from 'next/dynamic'
+import { useState, useRef } from 'react'
 
-export default function AppSettings() {
+const WeatherFields = dynamic(() => import('./weather-fields'))
+
+export default function AppSettings({ weather }: { weather?: WeatherAccount }) {
+  const weatherSave = useRef<(() => Promise<void>) | null>(null)
+  const [saving, setSaving] = useState(false)
+  const error = useTranslations('errors')
   const t = useTranslations('dashboard.settings.apps')
   const locale = useLocale()
   const router = useRouter()
@@ -21,6 +28,18 @@ export default function AppSettings() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (weather) {
+      if (!weatherSave.current || saving) return
+      setSaving(true)
+      try {
+        await weatherSave.current()
+      } catch {
+        toaster.create({ title: error('internal_error'), type: 'error' })
+        return
+      } finally {
+        setSaving(false)
+      }
+    }
     setTheme(selectedTheme)
     if (selectedLocale !== locale) {
       await setLocaleAction(selectedLocale)
@@ -72,7 +91,15 @@ export default function AppSettings() {
         </Field>
       </SimpleGrid>
 
+      {weather && (
+        <WeatherFields
+          account={weather}
+          saveRef={weatherSave}
+          disabled={saving}
+        />
+      )}
       <Button
+        loading={saving}
         type="submit"
         colorPalette="teal"
         variant="solid"

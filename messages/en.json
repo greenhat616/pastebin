@@ -380,6 +380,22 @@
     "subtitle": "Syntax highlighting, live preview, and custom expiration."
   },
   "dashboard": {
+    "weather": {
+      "label": "Overview weather",
+      "region": "Region",
+      "auto": "Automatic",
+      "manual": "Choose manually",
+      "scope": "Save to",
+      "account": "Account",
+      "device": "This device only",
+      "choose": "Choose a city",
+      "search": "Search cities",
+      "empty": "No cities found",
+      "hide": "Hide weather",
+      "change": "Change",
+      "source": "QWeather",
+      "failed": "Could not save"
+    },
     "waive": {
       "first": "First page",
       "next": "Next page",
