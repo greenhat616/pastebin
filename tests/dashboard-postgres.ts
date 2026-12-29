@@ -91,6 +91,10 @@ export async function checkDashboard(userId: string, owner: Run, other: Run) {
       expiresAt: Date.now() + 60000
     }
     await postgresStore.publish(slot, forecast)
+    const [stored] = await db.$queryRaw<{ ms: bigint }[]>`
+      SELECT (extract(epoch FROM expires_at) * 1000)::bigint AS ms
+      FROM weather_daily_cache WHERE city_id=${slot.cityId}`
+    expect(Number(stored.ms)).toBe(forecast.expiresAt)
     expect(await postgresStore.read(slot)).toEqual(forecast)
     expect(await postgresStore.read({ ...slot, key: 'next' })).toBeNull()
     await db.$executeRaw`INSERT INTO weather_monthly_usage(month,requests)

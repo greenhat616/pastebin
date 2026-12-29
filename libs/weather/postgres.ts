@@ -4,15 +4,12 @@ import { forecastSchema, type WeatherCacheStore } from './cache'
 
 export const postgresStore: WeatherCacheStore = {
   async read({ cityId, key }) {
-    const row = await db.weatherDailyCache.findUnique({ where: { cityId } })
-    if (
-      !row ||
-      row.cacheKey !== key ||
-      +row.expiresAt <= Date.now() ||
-      !row.forecast
-    )
-      return null
-    return forecastSchema.parse(row.forecast)
+    const [row] = await db.$queryRaw<{ forecast: unknown }[]>`
+      SELECT forecast FROM ${appTable('weather_daily_cache')}
+      WHERE city_id=${cityId} AND cache_key=${key}
+        AND expires_at > now() AND forecast IS NOT NULL
+    `
+    return row ? forecastSchema.parse(row.forecast) : null
   },
   async claim({ cityId, key }) {
     // Bounded storage, one replaceable slot per city. A failed fetch backs off for 5s.
@@ -37,9 +34,12 @@ export const postgresStore: WeatherCacheStore = {
     )
   },
   async publish({ cityId, key }, forecast) {
-    await db.weatherDailyCache.updateMany({
-      where: { cityId, cacheKey: key },
-      data: { forecast, expiresAt: new Date(forecast.expiresAt) }
-    })
+    // Explicit UTC offset: an implicit timestamp cast would use the DB session zone.
+    await db.$executeRaw`
+      UPDATE ${appTable('weather_daily_cache')}
+      SET forecast=${JSON.stringify(forecast)}::jsonb,
+          expires_at=${new Date(forecast.expiresAt).toISOString()}::timestamptz
+      WHERE city_id=${cityId} AND cache_key=${key}
+    `
   }
 }
