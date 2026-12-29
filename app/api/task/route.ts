@@ -1,6 +1,7 @@
 import { ResponseCode } from '@/enums/response'
 import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
+import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache } from '@/libs/dal/paste'
 import client from '@/libs/prisma/client'
 import { fail, success } from '@/utils/response'
@@ -107,6 +108,7 @@ async function executeScheduledTask() {
       ])
       for (const id of expiredIds) {
         invalidatePasteCache(id)
+        invalidatePasteCommentsCache(id)
       }
     }
 

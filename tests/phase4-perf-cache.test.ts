@@ -237,6 +237,10 @@ describe('Phase 4: React Compiler, Native Intl, Tailwind v4 & Next 16 Cache Comp
 
       const res = await deletePasteAction({ id: 'paste-owned' })
       expect(res?.data).toEqual({ id: 'paste-owned' })
+      expect(mockRevalidateTag).toHaveBeenCalledWith(
+        'paste-comments-paste-owned',
+        { expire: 0 }
+      )
       expect(mockRevalidateTag).toHaveBeenCalledWith('paste-paste-owned', {
         expire: 0
       })

@@ -1,3 +1,5 @@
+import { StyleRegistry } from '@/components/ui/style-registry'
+import { getUnreadNotificationCount } from '@/libs/dal/notifications'
 import { IntlClientProvider } from '@/components/server-provider'
 import { getHeaderSessionDTO } from '@/libs/dal/auth'
 import { pick } from 'lodash-es'
@@ -19,41 +21,53 @@ async function HeaderSection() {
   return (
     <IntlClientProvider
       locale={locale}
-      messages={pick(messages, 'app.name', 'app.nav') as AbstractIntlMessages}
+      messages={
+        pick(
+          messages,
+          'app.name',
+          'app.nav',
+          'dashboard.notifications'
+        ) as AbstractIntlMessages
+      }
     >
-      <Header session={session} />
+      <Header
+        session={session}
+        unread={session ? await getUnreadNotificationCount(session.user.id) : 0}
+      />
     </IntlClientProvider>
   )
 }
 
 export default function AppLayout({ children }: Props) {
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <Suspense
-        fallback={
-          <nav className="sticky top-0 z-40 h-16 border-b border-border bg-card/85 backdrop-blur-md" />
-        }
-      >
-        <HeaderSection />
-      </Suspense>
-      <main className="flex-1">
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <Suspense>{children}</Suspense>
-        </div>
-      </main>
-      <footer className="border-t border-border/60 py-5">
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <span>Pesto</span>
-          <a
-            href="https://github.com/greenhat616/pesto"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="transition-colors hover:text-foreground"
-          >
-            GitHub
-          </a>
-        </div>
-      </footer>
-    </div>
+    <StyleRegistry>
+      <div className="min-h-screen flex flex-col bg-background text-foreground">
+        <Suspense
+          fallback={
+            <nav className="sticky top-0 z-40 h-16 border-b border-border bg-card/85 backdrop-blur-md" />
+          }
+        >
+          <HeaderSection />
+        </Suspense>
+        <main className="flex-1">
+          <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <Suspense>{children}</Suspense>
+          </div>
+        </main>
+        <footer className="border-t border-border/60 py-5">
+          <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-4 text-xs text-muted-foreground sm:px-6 lg:px-8">
+            <span>Pesto</span>
+            <a
+              href="https://github.com/greenhat616/pesto"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-foreground"
+            >
+              GitHub
+            </a>
+          </div>
+        </footer>
+      </div>
+    </StyleRegistry>
   )
 }

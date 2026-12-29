@@ -15,6 +15,15 @@ export const env = createEnv({
    * Will throw if you access these variables on the client.
    */
   server: {
+    COMMENTS_PROVIDER: z
+      .enum(['builtin', 'artalk', 'giscus', 'custom', 'none'])
+      .default('builtin'),
+    // 预留外部 Provider 服务端白名单配置（本期仅实装 builtin + none）
+    COMMENTS_GISCUS_REPO: z.string().optional(),
+    COMMENTS_GISCUS_REPO_ID: z.string().optional(),
+    COMMENTS_GISCUS_CATEGORY_ID: z.string().optional(),
+    COMMENTS_ARTALK_SERVER: z.url().optional(),
+    COMMENTS_ARTALK_SITE: z.string().optional(),
     DB_ADAPTER: z
       .enum(['postgresql', 'mongodb', 'mysql'])
       .default('postgresql'),
@@ -52,6 +61,12 @@ export const env = createEnv({
    * 💡 You'll get type errors if not all variables from `server` & `client` are included here.
    */
   runtimeEnv: {
+    COMMENTS_PROVIDER: process.env.COMMENTS_PROVIDER,
+    COMMENTS_GISCUS_REPO: process.env.COMMENTS_GISCUS_REPO,
+    COMMENTS_GISCUS_REPO_ID: process.env.COMMENTS_GISCUS_REPO_ID,
+    COMMENTS_GISCUS_CATEGORY_ID: process.env.COMMENTS_GISCUS_CATEGORY_ID,
+    COMMENTS_ARTALK_SERVER: process.env.COMMENTS_ARTALK_SERVER,
+    COMMENTS_ARTALK_SITE: process.env.COMMENTS_ARTALK_SITE,
     NODE_ENV: process.env.NODE_ENV,
     DB_ADAPTER: process.env.DB_ADAPTER,
     PG_URL: process.env.PG_URL,

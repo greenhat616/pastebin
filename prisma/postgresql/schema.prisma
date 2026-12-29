@@ -24,13 +24,16 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  accounts         Account[]
-  authenticators   Authenticator[]
-  passkeys         Passkey[]
-  comments         Comment[]
-  pastes           Paste[]
-  userVerification UserVerification[]
-  sessions         Session[]
+  accounts              Account[]
+  authenticators        Authenticator[]
+  passkeys              Passkey[]
+  comments              Comment[]          @relation("CommentAuthor")
+  repliedByComments     Comment[]          @relation("CommentReplyToUser")
+  receivedNotifications Notification[]     @relation("NotificationRecipient")
+  actedNotifications    Notification[]     @relation("NotificationActor")
+  pastes                Paste[]
+  userVerification      UserVerification[]
+  sessions              Session[]
 
   @@map("users")
 }
@@ -91,7 +94,8 @@ model UserVerification {
   @@map("user_verification")
 }
 
-model Notification {
+/// Preserve the legacy broadcast table during migration.
+model LegacyBroadcastNotification {
   id        BigInt    @id @default(autoincrement())
   userIds   String[]  @map("user_ids")
   title     String
@@ -132,9 +136,10 @@ model Paste {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  comment   Comment[]
-  revisions PasteRevision[]
-  user      User?           @relation(fields: [userId], references: [id])
+  comment       Comment[]
+  notifications Notification[]
+  revisions     PasteRevision[]
+  user          User?           @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt(sort: Desc)], map: "pastes_user_id_created_at_idx")
   @@index([expiredAt], map: "pastes_expired_at_idx")
@@ -161,21 +166,68 @@ model PasteRevision {
   @@map("paste_revisions")
 }
 
+enum NotificationType {
+  COMMENT_ON_PASTE
+  MENTION_IN_COMMENT
+  REPLY_TO_COMMENT
+}
+
 model Comment {
-  id        BigInt    @id @default(autoincrement())
-  content   String
-  deletedAt DateTime? @map("deleted_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  userId    String    @map("user_id")
-  pasteId   String    @map("paste_id")
+  id               BigInt    @id @default(autoincrement())
+  content          String    @db.Text
+  version          Int       @default(1)
+  clientMutationId String?   @unique @map("client_mutation_id")
+  parentId         BigInt?   @map("parent_id")
+  replyToUserId    String?   @map("reply_to_user_id")
+  /// 多文件 Gist 稳定锚点：优先匹配 Phase 2 file.id，回退 targetRevision + targetFilename
+  targetFileId     String?   @map("target_file_id")
+  targetRevision   Int?      @map("target_revision")
+  targetFilename   String?   @map("target_filename")
+  mentions         String[]  @default([])
+  editedAt         DateTime? @map("edited_at")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  userId           String    @map("user_id")
+  pasteId          String    @map("paste_id")
 
-  paste Paste @relation(fields: [pasteId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paste         Paste          @relation(fields: [pasteId], references: [id], onDelete: Cascade)
+  user          User           @relation("CommentAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  parent        Comment?       @relation("CommentThread", fields: [parentId, pasteId], references: [id, pasteId], onDelete: Cascade)
+  replies       Comment[]      @relation("CommentThread")
+  replyToUser   User?          @relation("CommentReplyToUser", fields: [replyToUserId], references: [id], onDelete: SetNull)
+  notifications Notification[]
 
+  @@unique([id, pasteId], map: "comments_id_paste_id_key")
+  @@index([pasteId, parentId, createdAt(sort: Asc)], map: "comments_paste_thread_idx")
   @@index([pasteId], map: "comments_paste_id_idx")
   @@index([userId], map: "comments_user_id_idx")
   @@map("comments")
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  recipientId    String           @map("recipient_id")
+  actorId        String           @map("actor_id")
+  type           NotificationType
+  pasteId        String           @map("paste_id")
+  commentId      BigInt           @map("comment_id")
+  targetFileId   String?          @map("target_file_id")
+  targetFilename String?          @map("target_filename")
+  excerpt        String           @default("")
+  readAt         DateTime?        @map("read_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  recipient User    @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  paste     Paste   @relation(fields: [pasteId], references: [id], onDelete: Cascade)
+  comment   Comment @relation(fields: [commentId, pasteId], references: [id, pasteId], onDelete: Cascade)
+
+  @@unique([commentId, recipientId], map: "user_notifications_comment_recipient_key")
+  @@index([recipientId, readAt, createdAt(sort: Desc)], map: "user_notifications_inbox_idx")
+  @@index([recipientId, createdAt(sort: Desc)], map: "user_notifications_timeline_idx")
+  @@map("user_notifications")
 }
 
 model Account {

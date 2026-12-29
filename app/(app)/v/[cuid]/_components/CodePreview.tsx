@@ -36,10 +36,12 @@ function useCopy() {
 
 export default function CodePreview({
   files,
-  pasteId
+  pasteId,
+  commentable
 }: {
   files: (Content | RenderedPasteFile)[]
   pasteId?: string
+  commentable?: boolean
 }) {
   const prefix = useId()
   const copy = useCopy()
@@ -71,6 +73,7 @@ export default function CodePreview({
           key={file.id || file.filename || i}
           id={prefix + i}
           file={file}
+          commentable={commentable}
           rawHref={
             pasteId
               ? `/v/${pasteId}/raw${file.filename ? '?filename=' + encodeURIComponent(file.filename) : ''}`
@@ -85,12 +88,15 @@ export default function CodePreview({
 function FileCard({
   file,
   id,
-  rawHref
+  rawHref,
+  commentable
 }: {
   file: Content | RenderedPasteFile
   id: string
   rawHref?: string
+  commentable?: boolean
 }) {
+  const t = useTranslations('code-preview')
   const [hover, setHover] = useState(false)
   const [focus, setFocus] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -137,6 +143,26 @@ function FileCard({
           )}
         </Box>
       </Box>
+      {commentable && file.filename && (
+        <Box borderTopWidth="1px" p="1" textAlign="end">
+          <Button
+            size="xs"
+            colorPalette="teal"
+            variant="ghost"
+            onClick={() => {
+              const section = document.getElementById('discussion')
+              section?.dispatchEvent(
+                new CustomEvent('comment-file', { detail: file.filename })
+              )
+              document
+                .getElementById('composer')
+                ?.scrollIntoView({ block: 'center' })
+            }}
+          >
+            {t('comment_file')}
+          </Button>
+        </Box>
+      )}
     </Card.Root>
   )
 }

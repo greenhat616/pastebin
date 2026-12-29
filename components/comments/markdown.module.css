@@ -1,0 +1,83 @@
+.body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+.body :global(.tiptap) {
+  padding: 0.75rem;
+  min-height: 9rem;
+  outline: none;
+}
+.body :global(.tiptap) p:first-child:global(.is-editor-empty)::before {
+  content: attr(data-placeholder);
+  color: var(--chakra-colors-fg-muted);
+  height: 0;
+  float: left;
+  pointer-events: none;
+}
+.body :is(p, pre, ul, ol, blockquote, hr, table) + * {
+  margin-top: 0.6rem;
+}
+.body :is(pre, code) {
+  background: var(--chakra-colors-bg-muted);
+  border-radius: 0.375rem;
+  font-size: 0.875em;
+  padding: 0.125rem 0.3rem;
+}
+.body pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  white-space: pre;
+}
+.body pre code {
+  padding: 0;
+  font-size: inherit;
+}
+.body :is(table, .tableWrapper) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.body :is(th, td) {
+  min-width: 5rem;
+  border: 1px solid var(--chakra-colors-border);
+  padding: 0.25rem 0.5rem;
+}
+.body th {
+  background: var(--chakra-colors-bg-subtle);
+}
+.body ul {
+  list-style: disc;
+  padding-inline-start: 1.3rem;
+}
+.body ol {
+  list-style: decimal;
+  padding-inline-start: 1.3rem;
+}
+.body li:has(input) {
+  list-style: none;
+}
+.body li[data-type='taskItem'] {
+  display: flex;
+  gap: 0.5rem;
+}
+.body input {
+  accent-color: var(--chakra-colors-teal-500);
+}
+.body blockquote {
+  border-inline-start: 3px solid var(--chakra-colors-teal-muted);
+  padding-inline-start: 0.75rem;
+  color: var(--chakra-colors-fg-muted);
+}
+.body a {
+  text-decoration: underline;
+  color: var(--chakra-colors-teal-fg);
+}
+.body :global(.mention-chip) {
+  background: var(--chakra-colors-teal-subtle);
+  color: var(--chakra-colors-teal-fg);
+  border-radius: 4px;
+  padding-inline: 0.2em;
+}

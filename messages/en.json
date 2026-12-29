@@ -83,8 +83,28 @@
     },
     "notifications": {
       "heading": "Notifications",
-      "subtitle": "View notifications from your account.",
-      "empty": "No notifications found."
+      "subtitle": "Comments, replies and mentions on your snippets and discussions.",
+      "empty": "No notifications found.",
+      "bell": "Notifications ({count} unread)",
+      "all": "All",
+      "unread": "Unread",
+      "view_all": "View all notifications",
+      "mark_all": "Mark all as read",
+      "marked_read": "Marked as read",
+      "marked_unread": "Marked as unread",
+      "mark_read": "Mark as read",
+      "mark_unread": "Mark as unread",
+      "failed": "Could not complete the action. Try again.",
+      "previous": "Previous",
+      "next": "Next",
+      "COMMENT_ON_PASTE": "Comments",
+      "REPLY_TO_COMMENT": "Replies",
+      "MENTION_IN_COMMENT": "Mentions",
+      "event": {
+        "COMMENT_ON_PASTE": "commented on your snippet",
+        "REPLY_TO_COMMENT": "replied to your comment",
+        "MENTION_IN_COMMENT": "mentioned you"
+      }
     },
     "settings": {
       "heading": "Settings",
@@ -512,7 +532,8 @@
       }
     },
     "lines": "{count, plural, one {# line} other {# lines}}",
-    "file_count": "{count, plural, one {# file} other {# files}}"
+    "file_count": "{count, plural, one {# file} other {# files}}",
+    "comment_file": "Comment on this file"
   },
   "auth": {
     "type": {
@@ -698,5 +719,54 @@
         "loading": "Signing Up..."
       }
     }
+  },
+  "comments": {
+    "heading": "Discussion",
+    "all": "All files",
+    "filter": "Filter by file",
+    "target": "Comment on",
+    "global": "Entire snippet",
+    "author": "Author",
+    "participant": "Participant",
+    "edited": "edited",
+    "copy": "Copy comment link",
+    "copied": "Link copied",
+    "reply": "Reply",
+    "reply_to": "Reply to {name}",
+    "quote": "Quote",
+    "edit": "Edit comment",
+    "delete": "Delete",
+    "confirm": "Confirm deletion",
+    "cancel": "Cancel",
+    "removed": "Comment deleted",
+    "deleted": "This comment was deleted.",
+    "empty": "No comments yet. Start the conversation.",
+    "signin": "Sign in to comment",
+    "write": "Write a comment",
+    "post": "Comment",
+    "save": "Save changes",
+    "posted": "Comment posted",
+    "saved": "Changes saved",
+    "placeholder": "Share feedback or mention a participant…",
+    "rich": "Rich text",
+    "source": "Markdown source",
+    "fallback": "Rich text could change the formatting. Your original Markdown has been preserved.",
+    "failed": "Could not complete the action. Try again.",
+    "historical": "{name} (historical file, v{revision})",
+    "renamed": "(originally {name}, v{revision})",
+    "disabled": "Built-in comments are disabled. Cannot locate comment #comment-{id}.",
+    "rate_limit": "Too many searches. Try again in a minute.",
+    "edit_conflict": "This comment changed. Refresh before editing again.",
+    "unavailable": "This snippet, file or comment is no longer available.",
+    "too_many": "Mention up to ten people.",
+    "bold": "Bold",
+    "italic": "Italic",
+    "strike": "Strikethrough",
+    "list": "Bulleted list",
+    "tasks": "Task list",
+    "code": "Code block",
+    "table": "Insert table",
+    "emoji": "Emoji",
+    "mention": "Mention a participant"
   }
 }
