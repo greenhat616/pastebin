@@ -1,5 +1,10 @@
 'use client'
-import { retryCacheAction, runCleanupAction } from '@/actions/admin/operations'
+import { displaySchema, type DisplaySettings } from '@/libs/settings/schema'
+import {
+  retryCacheAction,
+  runCleanupAction,
+  saveDisplaySettingsAction
+} from '@/actions/admin/operations'
 import { toaster } from '@/components/ui/toaster'
 import {
   Box,
@@ -156,6 +161,99 @@ export function RetryPanel({
           {t('retry')}
         </Button>
       </Flex>
+    </Stack>
+  )
+}
+
+export function DisplayPanel({
+  value,
+  version,
+  editable,
+  quotesAvailable
+}: {
+  value: DisplaySettings
+  version: number
+  editable: boolean
+  quotesAvailable: boolean
+}) {
+  const t = useTranslations('admin.ops')
+  const edit = useTranslations('admin.edit')
+  const [url, setUrl] = useState(value.blogUrl ?? '')
+  const [enabled, setEnabled] = useState(value.hitokotoEnabled)
+  const [open, setOpen] = useState(false)
+  const blogUrl = url.trim() || null
+  const valid = displaySchema.shape.blogUrl.safeParse(blogUrl).success
+  async function execute(reason: string, requestId: string): Promise<Outcome> {
+    const result = await saveDisplaySettingsAction({
+      reason,
+      requestId,
+      expectedVersion: version,
+      display: { blogUrl, hitokotoEnabled: enabled }
+    })
+    if (result?.serverError)
+      return {
+        error: result.serverError.message,
+        verify: ['STEP_UP_REQUIRED', 'UNAUTHORIZED'].includes(
+          result.serverError.code
+        )
+      }
+    if (!result?.data) return { error: edit('invalid') }
+    return result.data.pending
+      ? { message: edit('pending'), warning: true }
+      : {}
+  }
+  return (
+    <Stack gap="4" p="5" bg="bg.panel" borderWidth="1px" rounded="xl">
+      <Heading as="h2" size="md">
+        {t('display')}
+      </Heading>
+      <Stack as="label" fontSize="sm">
+        {t('blogUrl')}
+        <Input
+          type="url"
+          placeholder={t('defaultBlog')}
+          maxLength={512}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          readOnly={!editable}
+          aria-invalid={!valid}
+        />
+      </Stack>
+      {!valid && (
+        <Text color="fg.error" fontSize="sm" role="alert">
+          {t('httpsOnly')}
+        </Text>
+      )}
+      <Flex as="label" align="center" gap="2" fontSize="sm">
+        <input
+          type="checkbox"
+          checked={enabled && quotesAvailable}
+          disabled={!editable || !quotesAvailable}
+          onChange={(e) => setEnabled(e.target.checked)}
+        />
+        {t('hitokoto')}
+      </Flex>
+      {editable && (
+        <Button
+          size="sm"
+          colorPalette="teal"
+          alignSelf="start"
+          disabled={
+            !valid ||
+            (blogUrl === value.blogUrl && enabled === value.hitokotoEnabled)
+          }
+          onClick={() => setOpen(true)}
+        >
+          {t('saveDisplay')}
+        </Button>
+      )}
+      {open && (
+        <OperationDialog
+          operation="saveDisplay"
+          close={() => setOpen(false)}
+          execute={execute}
+        />
+      )}
     </Stack>
   )
 }

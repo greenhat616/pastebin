@@ -77,6 +77,11 @@ async function batch(
     { acquired: boolean }[]
   >`SELECT pg_try_advisory_xact_lock(1346720596,2) AS acquired`
   if (!lock.acquired) return null
+  // Bound cleanup even if the only expired rows are rate-limit buckets.
+  const buckets = await tx.actionRateBucket.deleteMany({
+    where: { expiresAt: { lte: cutoff } },
+    limit: 1000
+  })
   // The FK cascades remove revisions, comments and notifications atomically.
   // Recheck expiration in DELETE, even though candidate rows are locked.
   const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -87,11 +92,13 @@ async function batch(
  DELETE FROM ${pasteTable()} p USING candidates c
  WHERE p.id=c.id AND p.expired_at<=${cutoff} RETURNING p.id`
   const ids = rows.map((r) => r.id)
-  const more = !!(await tx.paste.findFirst({
-    where: { expiredAt: { lte: cutoff } },
-    select: { id: true }
-  }))
-  if (!ids.length) return { count: 0, more, job: null }
+  const more =
+    buckets.count === 1000 ||
+    !!(await tx.paste.findFirst({
+      where: { expiredAt: { lte: cutoff } },
+      select: { id: true }
+    }))
+  if (!ids.length) return { count: 0, more, job: null, buckets: buckets.count }
   await tx.adminAuditLog.createMany({
     data: ids.map((targetId) => ({
       ...identity,
@@ -108,7 +115,7 @@ async function batch(
     { area: 'cleanup', pasteIds: ids },
     index
   )
-  return { count: ids.length, more, job }
+  return { count: ids.length, more, job, buckets: buckets.count }
 }
 
 // Only the authenticated task route and admin action construct these inputs.
@@ -152,7 +159,7 @@ export async function cleanupExpired(manual?: Manual, budgetMs = 8000) {
         result.code = null
         break
       }
-      if (!part.count) {
+      if (!part.count && !part.buckets) {
         result.code = 'LOCKED'
         break
       }

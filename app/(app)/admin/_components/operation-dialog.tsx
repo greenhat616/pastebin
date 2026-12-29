@@ -29,7 +29,7 @@ export function OperationDialog({
   close,
   execute
 }: {
-  operation: 'remove' | 'restore' | 'cleanup'
+  operation: 'remove' | 'restore' | 'cleanup' | 'saveDisplay'
   ids?: string[]
   close: () => void
   execute: (reason: string, requestId: string) => Promise<Outcome>
@@ -155,7 +155,11 @@ export function OperationDialog({
           <Button
             loading={pending}
             colorPalette={
-              issue.verify || operation === 'restore' ? 'teal' : 'red'
+              issue.verify ||
+              operation === 'restore' ||
+              operation === 'saveDisplay'
+                ? 'teal'
+                : 'red'
             }
             onClick={submit}
             disabled={

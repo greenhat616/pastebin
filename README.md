@@ -81,6 +81,23 @@ To verify this flow locally, point `PG_URL` and `PG_DIRECT_URL` at an empty
 local database named `pesto_bootstrap_test`, run migrations and build, then
 run `node scripts/check-bootstrap.mjs` without other traffic.
 
+### Site settings
+
+Apply migrations before deploying the app. The migration seeds three versioned
+settings rows. To preserve password recovery on an existing site with users,
+make `RESEND_API_KEY` and `EMAIL_FROM` available to `pnpm db:migrate:deploy`.
+Prisma passes only a capability flag to the direct PostgreSQL connection.
+Fresh installations start with both mail and CAPTCHA disabled. Running the SQL
+directly without the flag also leaves mail disabled. Later migrations do not
+resynchronize these settings from the environment.
+
+With admin writes enabled, edit the HTTPS blog link and footer quote visibility
+in `/admin/system`. Clear the link to use the existing environment fallback.
+An empty `HITOKOTO_API_URL` disables quotes even when visibility is enabled.
+Display reads fall back to the environment if settings cannot be loaded.
+Admin edits invalidate the settings tag and local snapshot. Other instances
+can retain a snapshot for up to 60 seconds.
+
 ### EdgeOne deployment
 
 Run `node scripts/check-standalone.mjs` after building with

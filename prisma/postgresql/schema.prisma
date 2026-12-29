@@ -358,3 +358,26 @@ model WeatherMonthlyUsage {
 
   @@map("weather_monthly_usage")
 }
+
+model SiteSetting {
+  key           String   @id
+  value         Json
+  schemaVersion Int      @default(1) @map("schema_version")
+  version       Int      @default(1)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedBy     String   @map("updated_by")
+
+  @@map("site_settings")
+}
+
+model ActionRateBucket {
+  scope         String
+  subjectDigest String   @map("subject_digest")
+  windowStart   DateTime @map("window_start")
+  count         Int      @default(1)
+  expiresAt     DateTime @map("expires_at")
+
+  @@id([scope, subjectDigest, windowStart])
+  @@index([expiresAt], map: "action_rate_buckets_expiry_idx")
+  @@map("action_rate_buckets")
+}

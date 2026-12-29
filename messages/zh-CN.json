@@ -1,6 +1,13 @@
 {
   "admin": {
     "ops": {
+      "display": "站点展示",
+      "displayUnavailable": "展示设置暂不可用",
+      "blogUrl": "博客链接",
+      "defaultBlog": "使用默认链接",
+      "httpsOnly": "请输入有效的 HTTPS 链接",
+      "hitokoto": "显示页脚一言",
+      "saveDisplay": "保存修改",
       "select": "选择 {id}",
       "limit": "仅可选本页同状态片段，单次上限 50 条",
       "chosen": "已选 {count} 条",
@@ -9,6 +16,7 @@
       "restore": "批量恢复",
       "cleanup": "清理过期片段",
       "impact": {
+        "saveDisplay": "修改将对所有访客生效。",
         "remove": "选中片段的链接、原文和讨论将不可见。任一记录有冲突，整批取消。",
         "restore": "恢复后沿用原到期时间。任一记录有冲突，整批取消。",
         "cleanup": "最多分 3 批永久删除 300 条已过期片段及其版本、讨论和通知，未过期片段不受影响。"
