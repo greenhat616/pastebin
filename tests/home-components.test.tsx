@@ -24,6 +24,9 @@ const {
   mockSignOut: vi.fn(async () => ({}))
 }))
 
+vi.mock('@/actions/content-captcha', () => ({
+  contentChallengeAction: async () => ({ data: { required: false } })
+}))
 vi.mock('@/actions/paste', () => ({
   submitPasteNormalAction: mockSubmitPasteNormalAction,
   createGistAction: vi.fn(),
@@ -241,6 +244,7 @@ describe('Homepage & layout React components', () => {
       })
 
       const submitBtn = screen.getByRole('button', { name: 'Submit' })
+      await waitFor(() => expect(submitBtn).toBeEnabled())
       fireEvent.click(submitBtn)
 
       await waitFor(() => {

@@ -1,4 +1,5 @@
 'use client'
+import { useContentCaptcha } from '@/components/captcha/content'
 
 import {
   createCommentAction,
@@ -106,6 +107,11 @@ export default function BuiltinComposerEditor({
 }: Props) {
   'use no memo'
   const t = useTranslations('comments')
+  const captcha = useContentCaptcha(
+    edit
+      ? { kind: 'edit', pasteId, commentId: edit.id }
+      : { kind: 'comment', pasteId, replyId }
+  )
   const [source, setSource] = useState(Boolean(initial))
   const [content, setContent] = useState(initial)
   const [fallback, setFallback] = useState(false)
@@ -267,7 +273,8 @@ export default function BuiltinComposerEditor({
     setSource(next)
   }
   function submit() {
-    if (pending || composing.current || !content.trim()) return
+    if (!captcha.ready || pending || composing.current || !content.trim())
+      return
     const ids = [...mentions.current]
       .filter(([token]) => content.includes(token))
       .map(([, id]) => id)
@@ -289,11 +296,13 @@ export default function BuiltinComposerEditor({
       try {
         const result = edit
           ? await updateCommentAction({
+              captcha: captcha.proof,
               ...body,
               commentId: edit.id,
               expectedVersion: edit.version
             })
           : await createCommentAction({
+              captcha: captcha.proof,
               ...body,
               ...lines,
               replyToCommentId: replyId,
@@ -303,6 +312,7 @@ export default function BuiltinComposerEditor({
               targetFilename: file?.filename
             })
         if (!result?.data) {
+          captcha.refresh()
           toaster.create({
             title: result?.serverError?.message ?? t('failed'),
             type: 'error'
@@ -312,6 +322,7 @@ export default function BuiltinComposerEditor({
         toaster.create({ title: t(edit ? 'saved' : 'posted'), type: 'success' })
         onDone()
       } catch {
+        captcha.refresh()
         toaster.create({ title: t('failed'), type: 'error' })
       }
     })
@@ -564,6 +575,7 @@ export default function BuiltinComposerEditor({
           </Stack>
         )}
       </Box>
+      {captcha.widget}
       <Flex justify="space-between" align="center" wrap="wrap" gap="2">
         <Text
           color={content.length > MAX_COMMENT_LENGTH ? 'fg.error' : 'fg.muted'}
@@ -577,7 +589,11 @@ export default function BuiltinComposerEditor({
           variant="solid"
           onClick={submit}
           loading={pending}
-          disabled={!content.trim() || content.length > MAX_COMMENT_LENGTH}
+          disabled={
+            !captcha.ready ||
+            !content.trim() ||
+            content.length > MAX_COMMENT_LENGTH
+          }
         >
           {t(edit ? 'save' : 'post')}
         </Button>

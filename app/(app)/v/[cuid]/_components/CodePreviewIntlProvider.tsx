@@ -17,6 +17,7 @@ export default function CodePreviewIntlProvider(props: Props) {
         pick(
           messages,
           'code-preview',
+          'errors',
           'components',
           'comments'
         ) as AbstractIntlMessages

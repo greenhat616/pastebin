@@ -144,8 +144,18 @@ Allow up to 60 seconds for a policy change to reach other instances.
 
 Use **Admin → System** to enable checks for password sign-up, password
 sign-in (including reauthentication), password reset requests and completion,
-verification mail, and anonymous passkey registration. Publishing settings
-are staged for the next release. Upgrade all instances before enabling checks.
+verification mail, anonymous passkey registration, snippets, Gists and
+comments. Upgrade all instances before enabling checks. **Apply recommended
+settings** selects password and passkey sign-up, password reset requests
+and anonymous snippets. It preserves other selections. Review and save
+the result to activate it. No migration enables checks automatically.
+
+Verified users and administrators can be exempted from individual signed-in
+publishing checks. This does not override email verification requirements or
+deployment-level checks. Revisions include upgrades and rollbacks. Comment
+proofs are bound to the paste and the selected reply or edit target. Retries
+of a successful comment with the same mutation ID return the visible original
+without another challenge.
 
 The browser submits proofs to the same Better Auth hooks as direct HTTP
 requests. Anonymous passkey sign-up first exchanges a successful check for

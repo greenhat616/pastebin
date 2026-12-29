@@ -7,7 +7,7 @@ import Editor, {
 } from '@/components/comments/BuiltinComposerEditor'
 import { NextIntlClientProvider } from 'next-intl'
 import messages from '@/messages/en.json'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
@@ -16,6 +16,12 @@ const { create, read, refresh, push } = vi.hoisted(() => ({
   read: vi.fn().mockResolvedValue({ data: { count: 1 } }),
   push: vi.fn(),
   refresh: vi.fn()
+}))
+const issue = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ data: { required: false } })
+)
+vi.mock('@/actions/content-captcha', () => ({
+  contentChallengeAction: issue
 }))
 vi.mock('@/actions/comments', () => ({
   createCommentAction: create,
@@ -188,4 +194,64 @@ it('switches in both directions, retaining the exact source until a rich edit', 
   expect((field() as HTMLTextAreaElement).value).toContain('@')
   rich()
   expect(editor()).toHaveTextContent('@')
+})
+
+it('preserves draft text but replaces the challenge on reply changes and server errors', async () => {
+  const make = () => ({
+    data: {
+      required: true,
+      id: crypto.randomUUID(),
+      action: 'comment_reply',
+      siteKey: crypto.randomUUID(),
+      expiresAt: Date.now() + 120000
+    }
+  })
+  issue
+    .mockResolvedValueOnce(make())
+    .mockResolvedValueOnce(make())
+    .mockResolvedValueOnce(make())
+  const widget = vi
+    .fn<
+      (node: HTMLElement, opts: { callback: (value: string) => void }) => string
+    >()
+    .mockReturnValue('widget')
+  const remove = vi.fn()
+  vi.stubGlobal('turnstile', { render: widget, remove })
+  const done = vi.fn()
+  const page = (replyId: string) => (
+    <Provider defaultTheme="light" enableSystem={false}>
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <Editor
+          pasteId="p"
+          initial="start"
+          revision={2}
+          replyId={replyId}
+          onDone={done}
+        />
+      </NextIntlClientProvider>
+    </Provider>
+  )
+  const view = render(page('1'))
+  try {
+    const input = screen.getByRole('textbox', { name: 'Markdown source' })
+    fireEvent.change(input, { target: { value: 'my draft' } })
+    await waitFor(() => expect(widget).toHaveBeenCalledOnce())
+    act(() => widget.mock.calls[0][1].callback(crypto.randomUUID()))
+    view.rerender(page('2'))
+    await waitFor(() => expect(widget).toHaveBeenCalledTimes(2))
+    expect(remove).toHaveBeenCalled()
+    expect(input).toHaveValue('my draft')
+    const submit = screen.getByRole('button', { name: 'Comment' })
+    expect(submit).toBeDisabled()
+    act(() => widget.mock.calls[1][1].callback(crypto.randomUUID()))
+    create.mockResolvedValueOnce({ serverError: { message: 'Try again' } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(widget).toHaveBeenCalledTimes(3))
+    expect(input).toHaveValue('my draft')
+    expect(done).not.toHaveBeenCalled()
+    expect(submit).toBeDisabled()
+  } finally {
+    view.unmount()
+    vi.unstubAllGlobals()
+  }
 })

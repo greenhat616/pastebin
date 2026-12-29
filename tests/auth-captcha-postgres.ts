@@ -21,7 +21,7 @@ import {
   resetPasswordAction
 } from '@/actions/auth'
 import { proofHeaders, authAction, type AuthAction } from '@/libs/captcha/proof'
-import { guestCookie } from '@/libs/captcha/auth'
+import { guestCookie } from '@/libs/captcha/subject'
 import { ticketName } from '@/libs/captcha/passkey'
 import type { Proof } from '@/libs/captcha/types'
 

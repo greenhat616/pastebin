@@ -1,4 +1,13 @@
 import 'server-only'
+import {
+  checkTarget,
+  protectedWrite,
+  publication,
+  type Publisher
+} from '@/libs/captcha/content'
+import type { ContentTarget } from '@/libs/captcha/targets'
+import type { Proof } from '@/libs/captcha/types'
+import { verifyChallenge } from '@/libs/captcha/challenges'
 import { getSiteSettings } from '@/libs/dal/settings'
 import { canPublish } from '@/libs/settings/publishing'
 import { ActionError } from '@/libs/action-error'
@@ -45,21 +54,48 @@ export function withActiveWriter<T>(
 // Only public content mutations opt in. Removal, account recovery, and
 // notification management continue to use withActiveWriter.
 export async function withPublisher<T>(
-  session: WriterSession | null,
-  write: (tx: Prisma.TransactionClient) => Promise<T>
+  writer: Publisher,
+  target: ContentTarget,
+  proof: Proof | undefined,
+  write: (tx: Prisma.TransactionClient) => Promise<T>,
+  replay?: (tx: Prisma.TransactionClient) => Promise<T | undefined>
 ) {
-  const {
-    mail: { value }
-  } = await getSiteSettings()
-  if (!session) {
-    if (!canPublish(value, null))
-      throw new ActionError('UNAUTHORIZED', 'errors.sign_in_to_publish')
-    return write(client)
+  const { mail, captcha } = await getSiteSettings()
+  if (!canPublish(mail.value, writer?.user ?? null))
+    throw new ActionError(
+      writer ? 'FORBIDDEN' : 'UNAUTHORIZED',
+      writer ? 'errors.verify_to_publish' : 'errors.sign_in_to_publish'
+    )
+  // Never hold user/session locks during provider I/O. A spent proof cannot
+  // become valid again if the subsequent content transaction rolls back.
+  const required = protectedWrite(captcha.value, target, writer?.user)
+  if (required) {
+    if (replay) {
+      const existing = await replay(client)
+      if (existing !== undefined) return existing
+    }
+    if (target.kind === 'comment' && target.replyId) await checkTarget(target)
+    if (
+      !proof ||
+      (await verifyChallenge(await publication(writer, target), proof)) !==
+        'PASSED'
+    )
+      throw new ActionError('VALIDATION_FAILED', 'errors.captcha_required')
   }
-  return client.$transaction(async (tx) => {
-    const actor = await lockActiveWriter(tx, session)
-    if (!canPublish(value, actor))
-      throw new ActionError('FORBIDDEN', 'errors.verify_to_publish')
+  const apply = async (tx: Prisma.TransactionClient) => {
+    const actor = writer ? await lockActiveWriter(tx, writer.session) : null
+    const current = await getSiteSettings()
+    if (!canPublish(current.mail.value, actor))
+      throw new ActionError(
+        actor ? 'FORBIDDEN' : 'UNAUTHORIZED',
+        actor ? 'errors.verify_to_publish' : 'errors.sign_in_to_publish'
+      )
+    if (
+      protectedWrite(current.captcha.value, target, actor ?? undefined) &&
+      (!required || current.captcha.version !== captcha.version)
+    )
+      throw new ActionError('VALIDATION_FAILED', 'errors.captcha_required')
     return write(tx)
-  })
+  }
+  return writer || required ? client.$transaction(apply) : apply(client)
 }

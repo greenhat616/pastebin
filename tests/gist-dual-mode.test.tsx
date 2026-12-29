@@ -51,6 +51,9 @@ const {
   mockRouterRefresh: vi.fn()
 }))
 
+vi.mock('@/actions/content-captcha', () => ({
+  contentChallengeAction: async () => ({ data: { required: false } })
+}))
 vi.mock('@/actions/comments', () => ({ resolveCommentThreadAction: vi.fn() }))
 
 vi.mock('@/actions/paste', () => ({
@@ -303,6 +306,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       )
       fireEvent.change(textarea, { target: { value: 'server { listen 80; }' } })
 
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
+      )
       fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
       await waitFor(() => {
@@ -351,6 +357,11 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
         target: { value: 'feat: initial helper' }
       })
 
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Create Gist (v1)' })
+        ).toBeEnabled()
+      )
       fireEvent.click(screen.getByRole('button', { name: 'Create Gist (v1)' }))
 
       await waitFor(() => {
@@ -395,6 +406,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
         target: { value: 'two' }
       })
       fireEvent.click(screen.getByTestId('mode-tab-quick'))
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
+      )
       fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
       await waitFor(() =>
         expect(mockSubmitPasteNormalAction).toHaveBeenCalledWith(
@@ -466,6 +480,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       fireEvent.change(textarea, { target: { value: 'const resetMe = true' } })
 
       // Submit immediately while debounced draft timer is still pending
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
+      )
       fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
 
       await waitFor(() => {
@@ -513,6 +530,11 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
         target: { value: 'feat: two files' }
       })
 
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Create Gist (v1)' })
+        ).toBeEnabled()
+      )
       fireEvent.click(screen.getByRole('button', { name: 'Create Gist (v1)' }))
 
       await waitFor(() => {

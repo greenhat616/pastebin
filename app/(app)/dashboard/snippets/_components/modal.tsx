@@ -8,6 +8,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import 'client-only'
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 
 type ModalProps = {
@@ -26,10 +27,16 @@ export function CreateSnippetModal({
   nickname,
   onSuccess
 }: CreateSnippetModalProps) {
+  const [challengeActive, setChallengeActive] = useState(false)
   const t = useTranslations('dashboard.snippets')
 
   return (
     <DialogRoot
+      trapFocus={!challengeActive}
+      modal={!challengeActive}
+      closeOnInteractOutside={!challengeActive}
+      lazyMount
+      unmountOnExit
       onOpenChange={(e) => {
         if (!e.open) onClose()
       }}
@@ -55,6 +62,7 @@ export function CreateSnippetModal({
         <DialogCloseTrigger />
         <DialogBody>
           <CreateNormalSnippet
+            onChallengeActive={setChallengeActive}
             variant="plain"
             defaultNickname={nickname}
             isAuthenticated

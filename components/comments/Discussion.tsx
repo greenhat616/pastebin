@@ -110,7 +110,8 @@ export default function Discussion({
   function compose(kind: Context['kind'], item: CommentItem) {
     setContext({ kind, item })
     setFile('')
-    setSequence((n) => n + 1)
+    // A reply target changes the challenge but keeps the draft and mentions.
+    if (kind !== 'reply' || context?.kind === 'edit') setSequence((n) => n + 1)
     document.getElementById('composer')?.scrollIntoView({ block: 'center' })
   }
   function remove(item: CommentItem) {

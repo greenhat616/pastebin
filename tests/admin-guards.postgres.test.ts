@@ -11,6 +11,7 @@ import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkDashboard } from './dashboard-postgres'
 import { checkGovernance } from './admin-governance'
+import { checkContentCaptcha } from './content-captcha-postgres'
 import { checkAuthCaptcha } from './auth-captcha-postgres'
 import { checkCaptcha } from './admin-captcha'
 import { checkVerification } from './admin-verification'
@@ -185,6 +186,7 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         c.email,
         expire
       )
+      await checkContentCaptcha(run, admin, member, userId)
       await checkVisibility(alice, userId, marker)
       await run(admin, async () => {
         const users = await listAdminUsers({})

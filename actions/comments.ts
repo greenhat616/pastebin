@@ -99,123 +99,132 @@ export const createCommentAction = builtin
       targetRevision
     } = input
     const userId = ctx.user.id
-    const id = await withPublisher(ctx.session, async (tx) => {
-      const paste = await visible(tx, pasteId)
-      const replay = async () => {
-        const existing = await tx.comment.findFirst({
-          where: {
-            clientMutationId,
-            pasteId,
-            userId,
-            ...visibleCommentWhere(),
-            paste: visiblePasteWhere()
-          },
-          select: { id: true }
-        })
-        return existing?.id.toString()
-      }
-      const existing = await replay()
-      if (existing) return existing
-
-      let anchor: CommentAnchor = {
-        lineStart: null,
-        lineEnd: null,
-        lineSide: null,
-        anchorSnippet: null,
-        targetFileId: null,
-        targetRevision: null,
-        targetFilename: null
-      }
-      let parentId: bigint | null = null
-      let replyToUserId: string | null = null
-      if (replyToCommentId) {
-        const target = await tx.comment.findFirst({
-          where: {
-            id: BigInt(replyToCommentId),
-            pasteId,
-            ...visibleCommentWhere(),
-            paste: visiblePasteWhere()
-          }
-        })
-        if (!target) missing()
-        parentId = target.parentId ?? target.id
-        replyToUserId = target.userId
-        // Replies always use the root's immutable anchor, even when replying to a reply.
-        const root = target.parentId
-          ? await tx.comment.findFirst({
-              where: { id: parentId, pasteId, parentId: null, hiddenAt: null }
-            })
-          : target
-        if (!root) missing()
-        anchor = {
-          targetFileId: root.targetFileId,
-          targetRevision: root.targetRevision,
-          targetFilename: root.targetFilename,
-          lineStart: root.lineStart,
-          lineEnd: root.lineEnd,
-          lineSide: root.lineSide,
-          anchorSnippet: root.anchorSnippet
-        }
-      } else if (targetFileId || targetFilename) {
-        const row = await tx.paste.findFirst({
-          where: {
-            id: pasteId,
-            ...visiblePasteWhere(),
-            currentVersion: paste.currentVersion
-          },
-          select: { content: true }
-        })
-        const file = (row?.content as Content[] | undefined)?.find((f) =>
-          targetFileId
-            ? f.id === targetFileId
-            : !f.id &&
-              targetRevision === paste.currentVersion &&
-              f.filename === targetFilename
-        )
-        if (!file?.filename) missing()
-        const { lineStart, lineEnd } = input
-        if (lineStart && lineEnd) {
-          const lines = file.content.split(/\r?\n/)
-          if (targetRevision !== paste.currentVersion || lineEnd > lines.length)
-            throw new ActionError('CONFLICT', 'comments.stale_lines')
-          anchor.lineStart = lineStart
-          anchor.lineEnd = lineEnd
-          anchor.anchorSnippet = lines
-            .slice(lineStart - 1, Math.min(lineEnd, lineStart + 7))
-            .join('\n')
-        }
-        anchor = {
-          ...anchor,
-          targetFileId: file.id ?? null,
-          targetRevision: paste.currentVersion,
-          targetFilename: file.filename
-        }
-      }
-      const { mentions, excerpt } = await analyzeForWrite(
-        tx,
-        input,
-        paste.userId
-      )
-      // ON CONFLICT DO NOTHING also handles two concurrent retries of the same request.
-      const [created] = await tx.comment.createManyAndReturn({
-        data: [
-          {
-            ...anchor,
-            userId,
-            pasteId,
-            content,
-            mentions,
-            clientMutationId,
-            parentId,
-            replyToUserId
-          }
-        ],
-        skipDuplicates: true
+    const replay = async (tx: Prisma.TransactionClient) => {
+      const existing = await tx.comment.findFirst({
+        where: {
+          clientMutationId,
+          pasteId,
+          userId,
+          ...visibleCommentWhere(),
+          paste: visiblePasteWhere()
+        },
+        select: { id: true }
       })
-      if (!created) return (await replay()) ?? missing()
-      await reconcile(tx, created, paste.userId, excerpt)
-      return created.id.toString()
-    })
+      return existing?.id.toString()
+    }
+    const id = await withPublisher(
+      ctx,
+      { kind: 'comment', pasteId, replyId: replyToCommentId },
+      input.captcha,
+      async (tx) => {
+        const paste = await visible(tx, pasteId)
+        const existing = await replay(tx)
+        if (existing) return existing
+
+        let anchor: CommentAnchor = {
+          lineStart: null,
+          lineEnd: null,
+          lineSide: null,
+          anchorSnippet: null,
+          targetFileId: null,
+          targetRevision: null,
+          targetFilename: null
+        }
+        let parentId: bigint | null = null
+        let replyToUserId: string | null = null
+        if (replyToCommentId) {
+          const target = await tx.comment.findFirst({
+            where: {
+              id: BigInt(replyToCommentId),
+              pasteId,
+              ...visibleCommentWhere(),
+              paste: visiblePasteWhere()
+            }
+          })
+          if (!target) missing()
+          parentId = target.parentId ?? target.id
+          replyToUserId = target.userId
+          // Replies always use the root's immutable anchor, even when replying to a reply.
+          const root = target.parentId
+            ? await tx.comment.findFirst({
+                where: { id: parentId, pasteId, parentId: null, hiddenAt: null }
+              })
+            : target
+          if (!root) missing()
+          anchor = {
+            targetFileId: root.targetFileId,
+            targetRevision: root.targetRevision,
+            targetFilename: root.targetFilename,
+            lineStart: root.lineStart,
+            lineEnd: root.lineEnd,
+            lineSide: root.lineSide,
+            anchorSnippet: root.anchorSnippet
+          }
+        } else if (targetFileId || targetFilename) {
+          const row = await tx.paste.findFirst({
+            where: {
+              id: pasteId,
+              ...visiblePasteWhere(),
+              currentVersion: paste.currentVersion
+            },
+            select: { content: true }
+          })
+          const file = (row?.content as Content[] | undefined)?.find((f) =>
+            targetFileId
+              ? f.id === targetFileId
+              : !f.id &&
+                targetRevision === paste.currentVersion &&
+                f.filename === targetFilename
+          )
+          if (!file?.filename) missing()
+          const { lineStart, lineEnd } = input
+          if (lineStart && lineEnd) {
+            const lines = file.content.split(/\r?\n/)
+            if (
+              targetRevision !== paste.currentVersion ||
+              lineEnd > lines.length
+            )
+              throw new ActionError('CONFLICT', 'comments.stale_lines')
+            anchor.lineStart = lineStart
+            anchor.lineEnd = lineEnd
+            anchor.anchorSnippet = lines
+              .slice(lineStart - 1, Math.min(lineEnd, lineStart + 7))
+              .join('\n')
+          }
+          anchor = {
+            ...anchor,
+            targetFileId: file.id ?? null,
+            targetRevision: paste.currentVersion,
+            targetFilename: file.filename
+          }
+        }
+        const { mentions, excerpt } = await analyzeForWrite(
+          tx,
+          input,
+          paste.userId
+        )
+        // ON CONFLICT DO NOTHING also handles two concurrent retries of the same request.
+        const [created] = await tx.comment.createManyAndReturn({
+          data: [
+            {
+              ...anchor,
+              userId,
+              pasteId,
+              content,
+              mentions,
+              clientMutationId,
+              parentId,
+              replyToUserId
+            }
+          ],
+          skipDuplicates: true
+        })
+        if (!created) return (await replay(tx)) ?? missing()
+        await reconcile(tx, created, paste.userId, excerpt)
+        return created.id.toString()
+      },
+      replay
+    )
     invalidatePasteCommentsCache(pasteId)
     return { id }
   })
@@ -225,32 +234,38 @@ export const updateCommentAction = builtin
   .inputSchema(updateInput)
   .action(async ({ parsedInput: input, ctx }) => {
     const { pasteId, commentId, expectedVersion, content } = input
-    await withPublisher(ctx.session, async (tx) => {
-      const paste = await visible(tx, pasteId)
-      const { mentions, excerpt } = await analyzeForWrite(
-        tx,
-        input,
-        paste.userId
-      )
-      const [comment] = await tx.comment.updateManyAndReturn({
-        where: {
-          id: BigInt(commentId),
-          pasteId,
-          userId: ctx.user.id,
-          ...visibleCommentWhere(),
-          paste: visiblePasteWhere(),
-          version: expectedVersion
-        },
-        data: {
-          content,
-          mentions,
-          editedAt: new Date(),
-          version: { increment: 1 }
-        }
-      })
-      if (!comment) throw new ActionError('CONFLICT', 'comments.edit_conflict')
-      await reconcile(tx, comment, paste.userId, excerpt)
-    })
+    await withPublisher(
+      ctx,
+      { kind: 'edit', pasteId, commentId },
+      input.captcha,
+      async (tx) => {
+        const paste = await visible(tx, pasteId)
+        const { mentions, excerpt } = await analyzeForWrite(
+          tx,
+          input,
+          paste.userId
+        )
+        const [comment] = await tx.comment.updateManyAndReturn({
+          where: {
+            id: BigInt(commentId),
+            pasteId,
+            userId: ctx.user.id,
+            ...visibleCommentWhere(),
+            paste: visiblePasteWhere(),
+            version: expectedVersion
+          },
+          data: {
+            content,
+            mentions,
+            editedAt: new Date(),
+            version: { increment: 1 }
+          }
+        })
+        if (!comment)
+          throw new ActionError('CONFLICT', 'comments.edit_conflict')
+        await reconcile(tx, comment, paste.userId, excerpt)
+      }
+    )
     invalidatePasteCommentsCache(pasteId)
     return { id: commentId }
   })

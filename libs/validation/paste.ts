@@ -1,3 +1,4 @@
+import { proofSchema } from '@/libs/captcha/proof'
 import { PasteType } from '@/enums/paste'
 import { isSupportedShikiLanguage } from '@/libs/shiki/languages'
 import { z } from 'zod'
@@ -102,6 +103,7 @@ export const CreateNormalSnippetClientFormSchema = z.object({
 })
 
 export const CreateNormalSnippetFormSchema = z.object({
+  captcha: proofSchema.optional(),
   poster: z
     .string()
     .trim()
@@ -197,6 +199,7 @@ const GistBodySchema = z.object({ files: GistFilesSchema }).or(
 export type GistBody = z.output<typeof GistBodySchema>
 export const CreateGistFormSchema = z
   .object({
+    captcha: proofSchema.optional(),
     poster: z
       .string()
       .trim()
@@ -214,6 +217,7 @@ export const CreateGistFormSchema = z
 
 export const CommitPasteRevisionSchema = z
   .object({
+    captcha: proofSchema.optional(),
     pasteId: z.string().min(1),
     title: TitleFieldSchema.optional(),
     description: DescriptionFieldSchema.optional(),
@@ -222,11 +226,13 @@ export const CommitPasteRevisionSchema = z
   .and(GistBodySchema)
 
 export const RevertPasteRevisionSchema = z.object({
+  captcha: proofSchema.optional(),
   pasteId: z.string().min(1),
   targetVersion: z.number().int().min(1)
 })
 
 export const UpgradePasteToGistSchema = z.object({
+  captcha: proofSchema.optional(),
   pasteId: z.string().min(1),
   title: TitleFieldSchema.optional(),
   description: DescriptionFieldSchema.optional()

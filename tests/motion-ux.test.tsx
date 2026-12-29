@@ -30,6 +30,9 @@ const { mockPathname } = vi.hoisted(() => ({
   mockPathname: { value: '/' }
 }))
 
+vi.mock('@/actions/content-captcha', () => ({
+  contentChallengeAction: async () => ({ data: { required: false } })
+}))
 vi.mock('@/libs/navigation', () => ({
   Link: ({
     href,
