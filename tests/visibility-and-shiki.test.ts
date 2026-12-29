@@ -60,6 +60,7 @@ vi.mock('next/navigation', () => ({
   notFound: mockNotFound
 }))
 vi.mock('next/cache', () => ({
+  io: vi.fn().mockResolvedValue(undefined),
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
   revalidatePath: vi.fn(),
