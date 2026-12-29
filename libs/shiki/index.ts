@@ -137,6 +137,19 @@ export async function codeToHTMLWithTransformers(
 }
 
 /**
+ * Normalize ultra-low-contrast light-mode token colors from `min-light`
+ * (e.g. `#C2C3C5` comments) so they remain crisp over subtle diff tints.
+ */
+function normalizeLightTokenColor(color?: string): string | undefined {
+  if (!color) return undefined
+  const lower = color.toLowerCase()
+  if (lower === '#c2c3c5' || lower === '#c2c3c5ff') {
+    return '#6E7781'
+  }
+  return color
+}
+
+/**
  * Tokenize a full file into dual-theme (`min-light` + `nord`) per-line tokens.
  * Preserves multi-line syntax context (comments, heredocs, template literals, YAML blocks)
  * and falls back to `null` when line count exceeds `MAX_HIGHLIGHT_LINES`.
@@ -166,7 +179,7 @@ export async function tokenizeCodeLines(
     line.map((tok) => {
       const style = tok.htmlStyle
       const token: ShikiDiffToken = { content: tok.content }
-      const lightColor = style?.color ?? tok.color
+      const lightColor = normalizeLightTokenColor(style?.color ?? tok.color)
       const darkColor = style?.['--shiki-dark']
       if (lightColor) token.lightColor = lightColor
       if (darkColor) token.darkColor = darkColor

@@ -724,13 +724,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
 
       const styledSpan = container.querySelector('span[style*="--shiki-dark"]')
       expect(styledSpan).not.toBeNull()
+      expect(screen.queryByTestId('diff-word-toggle')).toBeNull()
 
-      // Toggle Word Diff off -> <mark> disappears
-      fireEvent.click(screen.getByTestId('diff-word-toggle'))
-      expect(container.querySelectorAll('mark')).toHaveLength(0)
-
-      // Toggle Word Diff back on and switch to Split view
-      fireEvent.click(screen.getByTestId('diff-word-toggle'))
+      // Switch to Split view — word-diff marks remain active automatically
       fireEvent.click(screen.getByTestId('diff-view-split'))
       expect(screen.getByRole('table')).toHaveAttribute(
         'data-diff-view',

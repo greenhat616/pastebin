@@ -77,16 +77,13 @@ function tokenStyle(
 function DiffLineContent({
   row,
   tokens,
-  segments,
-  wordDiff
+  segments
 }: {
   row: DiffRow
   tokens: ShikiDiffToken[] | null
   segments?: InlineDiffSegment[]
-  wordDiff: boolean
 }) {
-  const activeSegments = wordDiff ? segments : undefined
-  const slices = mergeTokensWithWordDiff(tokens, row.text, activeSegments)
+  const slices = mergeTokensWithWordDiff(tokens, row.text, segments)
 
   if (slices.length === 0) {
     return <> </>
@@ -137,16 +134,17 @@ function DiffLineContent({
 export function FileDiffPanel({
   entries,
   syntaxTokens,
-  isHighlighting = false
+  isHighlighting = false,
+  defaultViewMode = 'unified'
 }: {
   entries: FileDiffEntry[]
   syntaxTokens?: RevisionDiffTokensMap
   isHighlighting?: boolean
+  defaultViewMode?: DiffViewMode
 }) {
   const t = useTranslations('code-preview.revisions')
   const [filter, setFilter] = useState<string | null>(null)
-  const [viewMode, setViewMode] = useState<DiffViewMode>('unified')
-  const [wordDiff, setWordDiff] = useState(true)
+  const [viewMode, setViewMode] = useState<DiffViewMode>(defaultViewMode)
 
   const changes = entries.filter((entry) => entry.status !== 'unchanged')
   if (!changes.length) {
@@ -182,7 +180,8 @@ export function FileDiffPanel({
             type="button"
             size="xs"
             variant={!filter ? 'subtle' : 'ghost'}
-            colorPalette="teal"
+            colorPalette={!filter ? 'teal' : 'gray'}
+            color={!filter ? 'teal.fg' : 'fg.muted'}
             rounded="full"
             flexShrink={0}
             onClick={() => setFilter(null)}
@@ -190,27 +189,39 @@ export function FileDiffPanel({
           >
             {t('all', { count: changes.length })}
           </Button>
-          {changes.map((entry) => (
-            <Button
-              key={entry.key}
-              type="button"
-              size="xs"
-              colorPalette={statuses[entry.status][1]}
-              rounded="full"
-              flexShrink={0}
-              variant={filter === entry.key ? 'subtle' : 'outline'}
-              aria-pressed={filter === entry.key}
-              onClick={() => setFilter(entry.key)}
-              fontFamily="mono"
-              maxW="52"
-              title={filename(entry)}
-            >
-              {statuses[entry.status][0]}{' '}
-              <Text as="span" truncate>
-                {filename(entry)}
-              </Text>
-            </Button>
-          ))}
+          {changes.map((entry) => {
+            const selected = filter === entry.key
+            const [statusLetter, statusColor] = statuses[entry.status]
+            return (
+              <Button
+                key={entry.key}
+                type="button"
+                size="xs"
+                colorPalette={selected ? 'teal' : 'gray'}
+                color={selected ? 'teal.fg' : 'fg.muted'}
+                borderColor={selected ? 'teal.muted' : 'border'}
+                rounded="full"
+                flexShrink={0}
+                variant={selected ? 'subtle' : 'outline'}
+                aria-pressed={selected}
+                onClick={() => setFilter(entry.key)}
+                fontFamily="mono"
+                maxW="52"
+                title={filename(entry)}
+              >
+                <Text
+                  as="span"
+                  fontWeight="semibold"
+                  color={statusColor + '.fg'}
+                >
+                  {statusLetter}
+                </Text>{' '}
+                <Text as="span" truncate>
+                  {filename(entry)}
+                </Text>
+              </Button>
+            )
+          })}
         </Flex>
 
         <Flex align="center" gap="2" flexShrink={0} wrap="wrap">
@@ -234,9 +245,12 @@ export function FileDiffPanel({
               type="button"
               size="xs"
               rounded="md"
-              variant={viewMode === 'unified' ? 'subtle' : 'ghost'}
+              variant="ghost"
               colorPalette={viewMode === 'unified' ? 'teal' : 'gray'}
+              bg={viewMode === 'unified' ? 'bg.panel' : 'transparent'}
+              shadow={viewMode === 'unified' ? 'xs' : 'none'}
               color={viewMode === 'unified' ? 'teal.fg' : 'fg.muted'}
+              fontWeight={viewMode === 'unified' ? 'semibold' : 'medium'}
               aria-pressed={viewMode === 'unified'}
               data-testid="diff-view-unified"
               onClick={() => setViewMode('unified')}
@@ -247,9 +261,12 @@ export function FileDiffPanel({
               type="button"
               size="xs"
               rounded="md"
-              variant={viewMode === 'split' ? 'subtle' : 'ghost'}
+              variant="ghost"
               colorPalette={viewMode === 'split' ? 'teal' : 'gray'}
+              bg={viewMode === 'split' ? 'bg.panel' : 'transparent'}
+              shadow={viewMode === 'split' ? 'xs' : 'none'}
               color={viewMode === 'split' ? 'teal.fg' : 'fg.muted'}
+              fontWeight={viewMode === 'split' ? 'semibold' : 'medium'}
               aria-pressed={viewMode === 'split'}
               data-testid="diff-view-split"
               onClick={() => setViewMode('split')}
@@ -257,19 +274,6 @@ export function FileDiffPanel({
               {t('view_split')}
             </Button>
           </Flex>
-
-          <Button
-            type="button"
-            size="xs"
-            rounded="lg"
-            variant={wordDiff ? 'subtle' : 'outline'}
-            colorPalette={wordDiff ? 'teal' : 'gray'}
-            aria-pressed={wordDiff}
-            data-testid="diff-word-toggle"
-            onClick={() => setWordDiff((prev) => !prev)}
-          >
-            {t('word_diff')}
-          </Button>
         </Flex>
       </Flex>
 
@@ -279,7 +283,6 @@ export function FileDiffPanel({
             entry={entry}
             fileTokens={syntaxTokens?.[entry.key]}
             viewMode={viewMode}
-            wordDiff={wordDiff}
           />
         </Box>
       ))}
@@ -292,13 +295,11 @@ const ROW_BATCH = 300
 function FileDiff({
   entry,
   fileTokens,
-  viewMode,
-  wordDiff
+  viewMode
 }: {
   entry: FileDiffEntry
   fileTokens?: FileDiffSyntaxTokens
   viewMode: DiffViewMode
-  wordDiff: boolean
 }) {
   const t = useTranslations('code-preview.revisions')
   const [rowLimit, setRowLimit] = useState(ROW_BATCH)
@@ -336,6 +337,8 @@ function FileDiff({
         fontFamily="mono"
         fontSize="xs"
         bg="bg.subtle"
+        borderBottomWidth={open ? '1px' : 0}
+        borderColor="border"
         focusVisibleRing="inside"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -395,6 +398,12 @@ function FileDiff({
               aria-label={label}
               data-diff-view="unified"
             >
+              <colgroup>
+                <col className={styles.colLn} />
+                <col className={styles.colLn} />
+                <col className={styles.colSign} />
+                <col />
+              </colgroup>
               <tbody>
                 {rows.slice(0, rowLimit).map((row, i) => {
                   const rowTokens = resolveLineTokens(row, fileTokens)
@@ -435,7 +444,6 @@ function FileDiff({
                           row={row}
                           tokens={rowTokens}
                           segments={segments}
-                          wordDiff={wordDiff}
                         />
                       </td>
                     </tr>
@@ -502,7 +510,6 @@ function FileDiff({
                             row={pair.left}
                             tokens={leftTokens}
                             segments={pair.leftSegments}
-                            wordDiff={wordDiff}
                           />
                         ) : null}
                       </td>
@@ -540,7 +547,6 @@ function FileDiff({
                             row={pair.right}
                             tokens={rightTokens}
                             segments={pair.rightSegments}
-                            wordDiff={wordDiff}
                           />
                         ) : null}
                       </td>

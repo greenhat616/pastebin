@@ -1,23 +1,22 @@
 .diffSurface {
-  --diff-add-bg: rgba(22, 163, 74, 0.095);
-  --diff-add-gutter: rgba(22, 163, 74, 0.16);
+  --diff-add-bg: rgba(22, 163, 74, 0.07);
+  --diff-add-gutter: rgba(22, 163, 74, 0.12);
   --diff-add-bar: #16a34a;
-  --diff-add-word: rgba(22, 163, 74, 0.26);
+  --diff-add-word: rgba(22, 163, 74, 0.22);
   --diff-add-sign: #15803d;
+  --diff-add-border: rgba(22, 163, 74, 0.18);
 
-  --diff-del-bg: rgba(220, 38, 38, 0.085);
-  --diff-del-gutter: rgba(220, 38, 38, 0.15);
+  --diff-del-bg: rgba(220, 38, 38, 0.065);
+  --diff-del-gutter: rgba(220, 38, 38, 0.11);
   --diff-del-bar: #dc2626;
-  --diff-del-word: rgba(220, 38, 38, 0.23);
+  --diff-del-word: rgba(220, 38, 38, 0.2);
   --diff-del-sign: #dc2626;
+  --diff-del-border: rgba(220, 38, 38, 0.18);
 
-  --diff-empty-hatch: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 5px,
-    rgba(113, 113, 122, 0.06) 5px,
-    rgba(113, 113, 122, 0.06) 10px
-  );
+  --diff-gutter-inner: var(--chakra-colors-border-subtle);
+  --diff-gutter-outer: var(--chakra-colors-border);
+
+  --diff-empty-bg: rgba(113, 113, 122, 0.045);
 
   font-family:
     'Cascadia Code', var(--font-fira-code), SFMono-Regular, Menlo, Monaco,
@@ -29,25 +28,21 @@
 }
 
 :global(.dark) .diffSurface {
-  --diff-add-bg: rgba(34, 197, 94, 0.125);
-  --diff-add-gutter: rgba(34, 197, 94, 0.19);
+  --diff-add-bg: rgba(34, 197, 94, 0.12);
+  --diff-add-gutter: rgba(34, 197, 94, 0.18);
   --diff-add-bar: #22c55e;
-  --diff-add-word: rgba(34, 197, 94, 0.32);
+  --diff-add-word: rgba(34, 197, 94, 0.3);
   --diff-add-sign: #4ade80;
+  --diff-add-border: rgba(34, 197, 94, 0.22);
 
-  --diff-del-bg: rgba(239, 68, 68, 0.13);
-  --diff-del-gutter: rgba(239, 68, 68, 0.2);
+  --diff-del-bg: rgba(239, 68, 68, 0.125);
+  --diff-del-gutter: rgba(239, 68, 68, 0.19);
   --diff-del-bar: #ef4444;
-  --diff-del-word: rgba(239, 68, 68, 0.34);
+  --diff-del-word: rgba(239, 68, 68, 0.32);
   --diff-del-sign: #f87171;
+  --diff-del-border: rgba(239, 68, 68, 0.22);
 
-  --diff-empty-hatch: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 5px,
-    rgba(161, 161, 170, 0.06) 5px,
-    rgba(161, 161, 170, 0.06) 10px
-  );
+  --diff-empty-bg: rgba(161, 161, 170, 0.04);
 }
 
 .unifiedTable {
@@ -64,18 +59,18 @@
 }
 
 .colLn {
-  width: 44px;
+  width: 40px;
 }
 
 .colSign {
-  width: 22px;
+  width: 24px;
 }
 
 .colCode {
-  width: calc(50% - 66px);
+  width: calc(50% - 64px);
 }
 
-.row td {
+:where(.row td) {
   padding: 0;
   vertical-align: top;
   border: 0;
@@ -90,46 +85,59 @@
 }
 
 .lnCell {
-  width: 44px;
-  min-width: 44px;
-  padding: 0 9px;
+  width: 40px;
+  min-width: 40px;
+  padding: 0 8px;
   text-align: right;
   font-size: 0.75rem;
   color: var(--chakra-colors-fg-subtle);
   user-select: none;
   font-variant-numeric: tabular-nums;
-  border-right: 1px solid var(--chakra-colors-border-subtle);
+  border-right: 1px solid var(--diff-gutter-inner);
 }
 
 .lnNewCell {
-  border-right: 1px solid var(--chakra-colors-border);
+  border-right: 1px solid var(--diff-gutter-outer);
 }
 
-.rowAdd .lnCell,
+.rowAdd .lnCell {
+  background-color: var(--diff-add-gutter);
+  color: var(--diff-add-sign);
+  border-right-color: var(--diff-add-border);
+}
+
+.rowDel .lnCell {
+  background-color: var(--diff-del-gutter);
+  color: var(--diff-del-sign);
+  border-right-color: var(--diff-del-border);
+}
+
 .splitGutterAdd {
   background-color: var(--diff-add-gutter);
   color: var(--diff-add-sign);
+  border-right-color: var(--diff-add-border);
 }
 
-.rowDel .lnCell,
 .splitGutterDel {
   background-color: var(--diff-del-gutter);
   color: var(--diff-del-sign);
+  border-right-color: var(--diff-del-border);
 }
 
 .rowAdd .lnCell:first-child,
 .splitGutterAdd {
-  box-shadow: inset 3px 0 0 var(--diff-add-bar);
+  box-shadow: inset 2px 0 0 var(--diff-add-bar);
 }
 
 .rowDel .lnCell:first-child,
 .splitGutterDel {
-  box-shadow: inset 3px 0 0 var(--diff-del-bar);
+  box-shadow: inset 2px 0 0 var(--diff-del-bar);
 }
 
 .signCell {
-  width: 22px;
-  min-width: 22px;
+  width: 24px;
+  min-width: 24px;
+  padding: 0 4px;
   text-align: center;
   font-weight: 600;
   user-select: none;
@@ -148,16 +156,16 @@
 }
 
 .codeCell {
-  padding: 0 16px 0 4px;
+  padding: 0 16px 0 6px;
   white-space: pre;
   color: var(--chakra-colors-fg);
 }
 
 .splitCodeCell {
-  padding: 0 12px 0 4px;
-  white-space: pre;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 0 12px 0 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   color: var(--chakra-colors-fg);
 }
 
@@ -170,11 +178,11 @@
 }
 
 .splitDivider {
-  border-left: 1px solid var(--chakra-colors-border) !important;
+  border-left: 1px solid var(--chakra-colors-border);
 }
 
 .splitEmpty {
-  background: var(--diff-empty-hatch);
+  background-color: var(--diff-empty-bg);
 }
 
 .token {
