@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import client from '@/libs/prisma/client'
 import {
   visibleCommentWhere,
@@ -15,11 +16,11 @@ export function visibleNotifications(recipientId: string) {
   }
 }
 
-export function getUnreadNotificationCount(recipientId: string) {
+export const getUnreadNotificationCount = cache((recipientId: string) => {
   return client.notification.count({
     where: { ...visibleNotifications(recipientId), readAt: null }
   })
-}
+})
 
 export async function listUserNotifications(
   recipientId: string,
@@ -45,7 +46,13 @@ export async function listUserNotifications(
       createdAt: true,
       targetFilename: true,
       comment: {
-        select: { lineStart: true, lineEnd: true, targetRevision: true }
+        select: {
+          lineStart: true,
+          lineEnd: true,
+          targetRevision: true,
+          parentId: true,
+          resolvedAt: true
+        }
       },
       excerpt: true,
       actor: { select: { name: true, id: true, avatar: true } },
@@ -59,15 +66,26 @@ export async function listUserNotifications(
     more: rows.length > size,
     items: rows
       .slice(0, size)
-      .map(({ actor, paste, commentId, readAt, createdAt, ...row }) => ({
-        ...row,
-        name: publicName(actor),
-        avatar: actor.avatar,
-        title: paste.title,
-        commentId: commentId.toString(),
-        read: !!readAt,
-        createdAt: createdAt.toISOString()
-      }))
+      .map(
+        ({ actor, paste, commentId, comment, readAt, createdAt, ...row }) => ({
+          comment: {
+            lineStart: comment.lineStart,
+            lineEnd: comment.lineEnd,
+            targetRevision: comment.targetRevision
+          },
+          unresolved:
+            comment.parentId === null &&
+            !!comment.lineStart &&
+            !comment.resolvedAt,
+          ...row,
+          name: publicName(actor),
+          avatar: actor.avatar,
+          title: paste.title,
+          commentId: commentId.toString(),
+          read: !!readAt,
+          createdAt: createdAt.toISOString()
+        })
+      )
   }
 }
 export type Inbox = Awaited<ReturnType<typeof listUserNotifications>>
