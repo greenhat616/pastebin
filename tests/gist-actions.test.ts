@@ -76,7 +76,17 @@ vi.mock('@/libs/shiki', () => ({
   codeToHTML: vi.fn(async (code: string) => `<pre>${code}</pre>`),
   codeToHTMLWithTransformers: vi.fn(
     async (code: string) => `<pre><code>${code}</code></pre>`
-  )
+  ),
+  tokenizeCodeLines: vi.fn(async (code: string) => {
+    if (!code) return []
+    return code.split('\n').map((line) => [
+      {
+        content: line,
+        lightColor: '#24292E',
+        darkColor: '#D8DEE9'
+      }
+    ])
+  })
 }))
 vi.mock('next/navigation', () => ({
   redirect: mockRedirect
@@ -99,6 +109,7 @@ import {
   searchExtraFilenamesAction,
   commitPasteRevisionAction,
   createGistAction,
+  getRevisionDiffTokensAction,
   revertPasteRevisionAction,
   submitPasteNormalAction,
   upgradePasteToGistAction
@@ -443,5 +454,105 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
     expect(
       mockPrisma.pasteRevision.create.mock.calls.map(([x]) => x.data.content)
     ).toEqual([files, changed, files])
+  })
+
+  it('getRevisionDiffTokensAction enforces visiblePasteWhere() and returns dual-theme per-side tokens', async () => {
+    // Deleted or expired paste -> NOT_FOUND
+    mockPrisma.paste.findFirst.mockResolvedValueOnce(null)
+    const missing = await getRevisionDiffTokensAction({
+      pasteId: 'expired_paste',
+      version: 2
+    })
+    expect(missing?.serverError?.code).toBe('NOT_FOUND')
+    expect(mockPrisma.paste.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'expired_paste',
+          deletedAt: null,
+          OR: [{ expiredAt: null }, { expiredAt: { gt: expect.any(Date) } }]
+        })
+      })
+    )
+
+    // Visible paste, missing revision -> NOT_FOUND
+    mockPrisma.paste.findFirst.mockResolvedValueOnce({ id: 'gist_1' })
+    mockPrisma.pasteRevision.findMany.mockResolvedValueOnce([
+      { version: 1, content: [] }
+    ])
+    const badVer = await getRevisionDiffTokensAction({
+      pasteId: 'gist_1',
+      version: 2
+    })
+    expect(badVer?.serverError?.code).toBe('NOT_FOUND')
+
+    // Visible paste, valid revision v2 vs v1 -> tokenizes modified/added files only
+    mockPrisma.paste.findFirst.mockResolvedValueOnce({ id: 'gist_1' })
+    mockPrisma.pasteRevision.findMany.mockResolvedValueOnce([
+      {
+        version: 2,
+        content: [
+          {
+            id: 'f1',
+            type: PasteType.Gist,
+            filename: 'app.ts',
+            syntax: 'typescript',
+            content: 'const x = 2'
+          },
+          {
+            id: 'f2',
+            type: PasteType.Gist,
+            filename: 'unchanged.ts',
+            syntax: 'typescript',
+            content: 'same'
+          }
+        ]
+      },
+      {
+        version: 1,
+        content: [
+          {
+            id: 'f1',
+            type: PasteType.Gist,
+            filename: 'app.ts',
+            syntax: 'typescript',
+            content: 'const x = 1'
+          },
+          {
+            id: 'f2',
+            type: PasteType.Gist,
+            filename: 'unchanged.ts',
+            syntax: 'typescript',
+            content: 'same'
+          }
+        ]
+      }
+    ])
+
+    const ok = await getRevisionDiffTokensAction({
+      pasteId: 'gist_1',
+      version: 2
+    })
+    expect(ok?.data?.version).toBe(2)
+    expect(Object.keys(ok?.data?.files ?? {})).toEqual(['id:f1'])
+    expect(ok?.data?.files['id:f1']).toEqual({
+      oldLines: [
+        [
+          {
+            content: 'const x = 1',
+            lightColor: '#24292E',
+            darkColor: '#D8DEE9'
+          }
+        ]
+      ],
+      newLines: [
+        [
+          {
+            content: 'const x = 2',
+            lightColor: '#24292E',
+            darkColor: '#D8DEE9'
+          }
+        ]
+      ]
+    })
   })
 })

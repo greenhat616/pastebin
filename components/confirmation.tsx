@@ -178,6 +178,10 @@ export function TwiceConfirmation({
         <Field w="full">
           <Input
             type="password"
+            h="10"
+            bg="bg.canvas"
+            borderColor="border"
+            rounded="lg"
             placeholder={t('components.twice_confirmation.current_password')}
             value={state.password}
             onChange={(e) =>

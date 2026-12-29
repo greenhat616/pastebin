@@ -103,15 +103,15 @@ function buildSelectStyles<T>(): ChakraStylesConfig<SelectOption<T>, false> {
       minHeight: '40px',
       borderRadius: 'var(--chakra-radii-lg)',
       borderColor: state.isFocused
-        ? 'var(--chakra-colors-teal-solid)'
+        ? 'var(--chakra-colors-teal-focus-ring)'
         : 'var(--chakra-colors-border)',
       backgroundColor: 'var(--chakra-colors-bg-canvas)',
       boxShadow: state.isFocused
-        ? '0 0 0 1px var(--chakra-colors-teal-solid)'
+        ? '0 0 0 1px var(--chakra-colors-teal-focus-ring), 0 0 0 3px color-mix(in srgb, var(--chakra-colors-teal-focus-ring) 22%, transparent)'
         : 'none',
       _hover: {
         borderColor: state.isFocused
-          ? 'var(--chakra-colors-teal-solid)'
+          ? 'var(--chakra-colors-teal-focus-ring)'
           : 'var(--chakra-colors-border-emphasized)'
       }
     }),
@@ -159,6 +159,8 @@ export function CreateNormalSnippet(props: Props) {
 
   const [mode, setMode] = useState<WorkbenchMode>(resolvedInitialMode)
   const [inlineMetaOpen, setInlineMetaOpen] = useState(false)
+  const [inlineMetaOverflowVisible, setInlineMetaOverflowVisible] =
+    useState(false)
   const [modeFeedback, setModeFeedback] = useState<string | null>(null)
   const [draftStatus, setDraftStatus] = useState<DraftStatus>(null)
   const [isPreview, setPreview] = useState(false)
@@ -264,11 +266,16 @@ export function CreateNormalSnippet(props: Props) {
     [t]
   )
 
+  const resetFormAfterSubmitRef = useRef<() => void>(() => {})
+
   function onQuickSaved() {
     if (enableDraftPersistence && form.state.values.files.length > 1) {
       const { poster, title, description, files, expiration, commitMessage } =
         form.state.values
-      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current)
+        draftTimerRef.current = null
+      }
       writeDraft({
         poster,
         title,
@@ -280,7 +287,7 @@ export function CreateNormalSnippet(props: Props) {
       })
       return
     }
-    clearPersistedDraft()
+    resetFormAfterSubmitRef.current()
   }
   const {
     executeAsync: executeNormalAsync,
@@ -305,13 +312,13 @@ export function CreateNormalSnippet(props: Props) {
     result: gistResult
   } = useAction(createGistAction, {
     onSuccess({ data }) {
-      clearPersistedDraft()
+      resetFormAfterSubmitRef.current()
       if (props.onSuccess && data?.id) {
         props.onSuccess(data.id)
       }
     },
     onNavigation() {
-      clearPersistedDraft()
+      resetFormAfterSubmitRef.current()
     },
     onError: handleActionError
   })
@@ -380,6 +387,32 @@ export function CreateNormalSnippet(props: Props) {
       })
     }
   })
+
+  const resetFormAfterSubmit = useCallback(() => {
+    clearPersistedDraft()
+    userTouchedExpirationRef.current = false
+    setPreview(false)
+    setPreviewState({ key: '', html: '' })
+    setInlineMetaOpen(false)
+    setInlineMetaOverflowVisible(false)
+    setModeFeedback(null)
+    setMode(resolvedInitialMode)
+    form.reset()
+    form.setFieldValue('poster', props.defaultNickname || '')
+    form.setFieldValue('title', '')
+    form.setFieldValue('description', '')
+    form.setFieldValue('commitMessage', '')
+    form.setFieldValue(
+      'expiration',
+      resolvedInitialMode === 'gist' ? -1 : 60 * 30
+    )
+    form.setFieldValue('files', [primaryFile()])
+    restoredValues.current = form.state.values
+  }, [clearPersistedDraft, form, props.defaultNickname, resolvedInitialMode])
+
+  useEffect(() => {
+    resetFormAfterSubmitRef.current = resetFormAfterSubmit
+  }, [resetFormAfterSubmit])
 
   const serverFieldErrors = (isGistMode ? gistResult : normalResult)
     .validationErrors?.fieldErrors as
@@ -463,14 +496,18 @@ export function CreateNormalSnippet(props: Props) {
     }
 
     draftTimerRef.current = setTimeout(() => {
+      const liveValues = form.state.values
+      if (!hasMeaningfulDraft(liveValues)) {
+        return
+      }
       const saved = writeDraft({
         mode: isGistMode ? 'gist' : 'quick',
-        poster: formValues.poster,
-        title: formValues.title,
-        description: formValues.description,
-        files: formValues.files,
-        expiration: formValues.expiration,
-        commitMessage: formValues.commitMessage
+        poster: liveValues.poster,
+        title: liveValues.title,
+        description: liveValues.description,
+        files: liveValues.files,
+        expiration: liveValues.expiration,
+        commitMessage: liveValues.commitMessage
       })
       if (saved) {
         setDraftStatus({ kind: 'saved', savedAt: saved.savedAt })
@@ -482,7 +519,7 @@ export function CreateNormalSnippet(props: Props) {
         clearTimeout(draftTimerRef.current)
       }
     }
-  }, [enableDraftPersistence, formValues, isGistMode])
+  }, [enableDraftPersistence, form, formValues, isGistMode])
 
   useEffect(() => {
     return () => {
@@ -665,7 +702,7 @@ export function CreateNormalSnippet(props: Props) {
                   data-testid={`mode-tab-${item.id}`}
                   onClick={() => handleModeChange(item.id)}
                   className={classNames(
-                    'relative inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
+                    'relative inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-500',
                     active
                       ? item.id === 'gist'
                         ? 'text-teal-600 dark:text-teal-300 font-semibold'
@@ -743,11 +780,6 @@ export function CreateNormalSnippet(props: Props) {
                       bg="bg.canvas"
                       borderColor="border"
                       rounded="lg"
-                      _hover={{ borderColor: 'border.emphasized' }}
-                      _focusVisible={{
-                        borderColor: 'teal.solid',
-                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                      }}
                       placeholder={t(
                         'components.code_form.form.title.gist_placeholder'
                       )}
@@ -782,11 +814,6 @@ export function CreateNormalSnippet(props: Props) {
                       bg="bg.canvas"
                       borderColor="border"
                       rounded="lg"
-                      _hover={{ borderColor: 'border.emphasized' }}
-                      _focusVisible={{
-                        borderColor: 'teal.solid',
-                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                      }}
                       placeholder={t(
                         'components.code_form.form.description.placeholder'
                       )}
@@ -870,11 +897,6 @@ export function CreateNormalSnippet(props: Props) {
                       bg="bg.canvas"
                       borderColor="border"
                       rounded="lg"
-                      _hover={{ borderColor: 'border.emphasized' }}
-                      _focusVisible={{
-                        borderColor: 'teal.solid',
-                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                      }}
                       placeholder={t(
                         'components.code_form.form.poster.placeholder'
                       )}
@@ -976,13 +998,14 @@ export function CreateNormalSnippet(props: Props) {
               onClick={() => {
                 setInlineMetaOpen((prev) => {
                   const next = !prev
+                  setInlineMetaOverflowVisible(false)
                   if (next) {
                     requestAnimationFrame(() => titleInputRef.current?.focus())
                   }
                   return next
                 })
               }}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 -ml-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 -ml-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-500"
             >
               {inlineMetaOpen ? (
                 <HiOutlineMinus className="h-3.5 w-3.5" aria-hidden />
@@ -1000,13 +1023,28 @@ export function CreateNormalSnippet(props: Props) {
               {inlineMetaOpen && (
                 <m.div
                   key="inline-metadata-drawer"
+                  data-testid="inline-metadata-drawer"
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                   transition={MOTION_ENTER}
-                  style={{ overflow: 'hidden' }}
+                  onAnimationComplete={() => {
+                    if (inlineMetaOpen) {
+                      setInlineMetaOverflowVisible(true)
+                    }
+                  }}
+                  style={{
+                    overflow: inlineMetaOverflowVisible ? 'visible' : 'hidden'
+                  }}
                 >
-                  <SimpleGrid columns={{ base: 1, md: 2 }} gap="3" pt="3">
+                  <SimpleGrid
+                    columns={{ base: 1, md: 2 }}
+                    gap="3"
+                    pt="3"
+                    px="1"
+                    mx="-1"
+                    pb="1"
+                  >
                     <form.Field name="title">
                       {(field) => {
                         const errorText = getFieldError(
@@ -1030,12 +1068,6 @@ export function CreateNormalSnippet(props: Props) {
                               bg="bg.canvas"
                               borderColor="border"
                               rounded="lg"
-                              _hover={{ borderColor: 'border.emphasized' }}
-                              _focusVisible={{
-                                borderColor: 'teal.solid',
-                                boxShadow:
-                                  '0 0 0 1px var(--chakra-colors-teal-solid)'
-                              }}
                               placeholder={t(
                                 'components.code_form.form.title.placeholder'
                               )}
@@ -1075,12 +1107,6 @@ export function CreateNormalSnippet(props: Props) {
                               bg="bg.canvas"
                               borderColor="border"
                               rounded="lg"
-                              _hover={{ borderColor: 'border.emphasized' }}
-                              _focusVisible={{
-                                borderColor: 'teal.solid',
-                                boxShadow:
-                                  '0 0 0 1px var(--chakra-colors-teal-solid)'
-                              }}
                               placeholder={t(
                                 'components.code_form.form.description.placeholder'
                               )}
@@ -1391,11 +1417,6 @@ export function CreateNormalSnippet(props: Props) {
                         rounded="lg"
                         p="4"
                         minH="340px"
-                        _hover={{ borderColor: 'border.emphasized' }}
-                        _focusVisible={{
-                          borderColor: 'teal.solid',
-                          boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                        }}
                         spellCheck={false}
                         value={field.state.value}
                         onBlur={field.handleBlur}
@@ -1447,11 +1468,6 @@ export function CreateNormalSnippet(props: Props) {
                       bg="bg.canvas"
                       borderColor="border"
                       rounded="lg"
-                      _hover={{ borderColor: 'border.emphasized' }}
-                      _focusVisible={{
-                        borderColor: 'teal.solid',
-                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                      }}
                       placeholder={t(
                         'components.code_form.form.commit_message.placeholder'
                       )}
@@ -1514,7 +1530,7 @@ export function CreateNormalSnippet(props: Props) {
                 type="button"
                 data-testid="clear-draft-button"
                 onClick={handleClearDraft}
-                className="text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+                className="rounded-sm text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-500"
               >
                 {t('components.code_form.form.draft.clear')}
               </button>

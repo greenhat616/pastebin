@@ -261,7 +261,7 @@ export default function SignUpForm() {
           const loading = isSubmitting || isBusy
           return (
             <Button
-              colorScheme="gray"
+              colorPalette="teal"
               size="lg"
               rounded="xl"
               loading={loading}
@@ -277,7 +277,8 @@ export default function SignUpForm() {
 
       <Button
         type="button"
-        colorScheme="gray"
+        variant="outline"
+        colorPalette="gray"
         size="lg"
         rounded="xl"
         onClick={() => {

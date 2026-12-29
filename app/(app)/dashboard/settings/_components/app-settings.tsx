@@ -45,11 +45,6 @@ export default function AppSettings() {
               bg="bg.canvas"
               borderColor="border"
               rounded="lg"
-              _hover={{ borderColor: 'border.emphasized' }}
-              _focusVisible={{
-                borderColor: 'teal.solid',
-                boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-              }}
             >
               <option value="zh-CN">简体中文 (zh-CN)</option>
               <option value="en">English (en)</option>
@@ -67,11 +62,6 @@ export default function AppSettings() {
               bg="bg.canvas"
               borderColor="border"
               rounded="lg"
-              _hover={{ borderColor: 'border.emphasized' }}
-              _focusVisible={{
-                borderColor: 'teal.solid',
-                boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-              }}
             >
               <option value="system">{t('theme.options.system')}</option>
               <option value="light">{t('theme.options.light')}</option>

@@ -107,7 +107,8 @@ function EditablePasskeyName({
         className="!text-xs !font-medium !truncate"
         px="1"
         py="0.5"
-        outline="none"
+        rounded="sm"
+        focusVisibleRing="inside"
       />
     </Editable.Root>
   )
@@ -127,6 +128,9 @@ function PasskeysListContent({
     reduceOptimisticPasskeys
   )
   const [isMutating, startTransition] = useTransition()
+  const [settledRowIds, setSettledRowIds] = useState<ReadonlySet<string>>(
+    () => new Set(passkeys.map((item) => item.id))
+  )
   const [adding, setAdding] = useState(false)
   const [renameFlash, setRenameFlash] = useState<{
     id: string
@@ -242,6 +246,7 @@ function PasskeysListContent({
         <AnimatePresence initial={false}>
           {optimisticPasskeys.map((passkey) => {
             const isHighlighted = renameFlash?.id === passkey.id
+            const isRowSettled = settledRowIds.has(passkey.id)
             return (
               <m.div
                 key={passkey.id}
@@ -258,7 +263,15 @@ function PasskeysListContent({
                   height: MOTION_ENTER,
                   layout: MOTION_SPRING
                 }}
-                style={{ overflow: 'hidden' }}
+                onAnimationComplete={() => {
+                  setSettledRowIds((prev) => {
+                    if (prev.has(passkey.id)) return prev
+                    const next = new Set(prev)
+                    next.add(passkey.id)
+                    return next
+                  })
+                }}
+                style={{ overflow: isRowSettled ? 'visible' : 'hidden' }}
               >
                 <div
                   className="relative px-2 py-3 flex gap-4 w-full items-center"
@@ -322,6 +335,7 @@ function PasskeysListContent({
                     variant="outline"
                     colorPalette="red"
                     rounded="lg"
+                    focusVisibleRing="inside"
                     loading={isMutating}
                     loadingText={t('removing')}
                     disabled={isMutating}
@@ -488,6 +502,10 @@ export function ChangePasswordModal({
                     >
                       <Input
                         type="password"
+                        h="10"
+                        bg="bg.canvas"
+                        borderColor="border"
+                        rounded="lg"
                         placeholder={tModal('new_password_placeholder')}
                         name={field.name}
                         value={field.state.value}
@@ -514,6 +532,10 @@ export function ChangePasswordModal({
                     >
                       <Input
                         type="password"
+                        h="10"
+                        bg="bg.canvas"
+                        borderColor="border"
+                        rounded="lg"
                         placeholder={tModal('confirm_password_placeholder')}
                         name={field.name}
                         value={field.state.value}

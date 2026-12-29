@@ -98,11 +98,6 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
                 bg="bg.canvas"
                 borderColor="border"
                 rounded="lg"
-                _hover={{ borderColor: 'border.emphasized' }}
-                _focusVisible={{
-                  borderColor: 'teal.solid',
-                  boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                }}
                 placeholder={t(
                   'dashboard.settings.profiles.fields.nickname.placeholder'
                 )}
@@ -168,11 +163,6 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
                 bg="bg.canvas"
                 borderColor="border"
                 rounded="lg"
-                _hover={{ borderColor: 'border.emphasized' }}
-                _focusVisible={{
-                  borderColor: 'teal.solid',
-                  boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                }}
                 placeholder={t(
                   'dashboard.settings.profiles.fields.website.placeholder'
                 )}
@@ -222,11 +212,6 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
                 rounded="lg"
                 minH="24"
                 maxLength={MAX_BIO_LENGTH}
-                _hover={{ borderColor: 'border.emphasized' }}
-                _focusVisible={{
-                  borderColor: 'teal.solid',
-                  boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                }}
                 placeholder={t(
                   'dashboard.settings.profiles.fields.bio.placeholder'
                 )}

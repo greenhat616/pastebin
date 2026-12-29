@@ -317,7 +317,14 @@ export function InboxList({
             transition="border-color 120ms ease"
             p={reload ? '2.5' : '3.5'}
           >
-            <Box asChild flex="1" minW="0" overflowWrap="anywhere" rounded="md">
+            <Box
+              asChild
+              flex="1"
+              minW="0"
+              overflowWrap="anywhere"
+              rounded="md"
+              focusVisibleRing="outside"
+            >
               <Link
                 href={href}
                 prefetch={false}

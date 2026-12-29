@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { MAX_HIGHLIGHT_LINES, type ShikiDiffToken } from '@/libs/diff'
 import {
   attrsToLines,
   getDisplayNameByLanguageID,
@@ -19,6 +20,8 @@ export {
   getDisplayNameByLanguageID,
   getShikiAllSupportedLanguages,
   isSupportedShikiLanguage,
+  MAX_HIGHLIGHT_LINES,
+  type ShikiDiffToken,
   type ShikiLanguage
 }
 
@@ -131,4 +134,59 @@ export async function codeToHTMLWithTransformers(
   } as Options
 
   return codeToHTML(code, mergedOptions)
+}
+
+/**
+ * Tokenize a full file into dual-theme (`min-light` + `nord`) per-line tokens.
+ * Preserves multi-line syntax context (comments, heredocs, template literals, YAML blocks)
+ * and falls back to `null` when line count exceeds `MAX_HIGHLIGHT_LINES`.
+ */
+export async function tokenizeCodeLines(
+  code: string,
+  lang: string
+): Promise<ShikiDiffToken[][] | null> {
+  if (!code) return []
+
+  const normalized = code.replace(/\r\n/g, '\n')
+  if (normalized.split('\n').length > MAX_HIGHLIGHT_LINES) {
+    return null
+  }
+
+  const shiki = await getShikiSingleton()
+  const safeLang = await ensureLanguageLoaded(shiki, lang || 'text')
+  const { tokens } = shiki.codeToTokens(normalized, {
+    lang: safeLang as BundledLanguage | 'text',
+    themes: {
+      dark: 'nord',
+      light: 'min-light'
+    }
+  })
+
+  return tokens.map((line) =>
+    line.map((tok) => {
+      const style = tok.htmlStyle
+      const token: ShikiDiffToken = { content: tok.content }
+      const lightColor = style?.color ?? tok.color
+      const darkColor = style?.['--shiki-dark']
+      if (lightColor) token.lightColor = lightColor
+      if (darkColor) token.darkColor = darkColor
+
+      const fontStyle =
+        tok.fontStyle ??
+        (style?.['font-style'] === 'italic' ||
+        style?.['--shiki-dark-font-style'] === 'italic'
+          ? 1
+          : 0) |
+          (style?.['font-weight'] === 'bold' ||
+          style?.['--shiki-dark-font-weight'] === 'bold'
+            ? 2
+            : 0) |
+          (style?.['text-decoration'] === 'underline' ||
+          style?.['--shiki-dark-text-decoration'] === 'underline'
+            ? 4
+            : 0)
+      if (fontStyle) token.fontStyle = fontStyle
+      return token
+    })
+  )
 }

@@ -98,7 +98,7 @@ export function ApplyPasswordResetForm() {
           return (
             <Button
               type="submit"
-              colorScheme="gray"
+              colorPalette="teal"
               size="lg"
               rounded="xl"
               loading={loading}

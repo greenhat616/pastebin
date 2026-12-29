@@ -261,3 +261,26 @@ export const ContentSchema = z.object({
 export type Content = z.infer<typeof ContentSchema>
 
 export type CommitPasteRevisionInput = z.input<typeof CommitPasteRevisionSchema>
+
+export const GetRevisionDiffTokensSchema = z.object({
+  pasteId: z.string().min(1),
+  version: z.number().int().min(1)
+})
+
+const ShikiDiffTokenSchema = z.object({
+  content: z.string(),
+  lightColor: z.string().optional(),
+  darkColor: z.string().optional(),
+  fontStyle: z.number().int().optional()
+})
+
+const FileDiffSyntaxTokensSchema = z.object({
+  oldLines: z.array(z.array(ShikiDiffTokenSchema)).nullable(),
+  newLines: z.array(z.array(ShikiDiffTokenSchema)).nullable(),
+  fallback: z.boolean().optional()
+})
+
+export const RevisionDiffTokensResponseSchema = z.object({
+  version: z.number().int().min(1),
+  files: z.record(z.string(), FileDiffSyntaxTokensSchema)
+})
