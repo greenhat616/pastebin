@@ -8,6 +8,7 @@ import {
 } from '@/actions/notifications'
 import { Avatar } from '@/components/ui/avatar'
 import { toaster } from '@/components/ui/toaster'
+import { lineLabel } from '@/libs/comments/lines'
 import { commentLink } from '@/libs/comments/shared'
 import type { Inbox } from '@/libs/dal/notifications'
 import { Link, useRouter } from '@/libs/navigation'
@@ -293,6 +294,7 @@ export function InboxList({
         </Stack>
       )}
       {inbox.items.map((item) => {
+        const { lineStart, lineEnd, targetRevision } = item.comment
         const href = commentLink(item.pasteId, item.commentId)
         return (
           <Flex
@@ -361,6 +363,12 @@ export function InboxList({
                 <Text mt="1" fontSize="sm" fontWeight="medium" lineClamp={2}>
                   {item.title || item.pasteId}
                   {item.targetFilename ? ' / ' + item.targetFilename : ''}
+                  {lineStart && lineEnd && targetRevision
+                    ? ' · v' +
+                      targetRevision +
+                      ' ' +
+                      lineLabel({ lineStart, lineEnd })
+                    : ''}
                 </Text>
                 <Text my="1" fontSize="xs" lineClamp={2} color="fg.muted">
                   {item.excerpt}

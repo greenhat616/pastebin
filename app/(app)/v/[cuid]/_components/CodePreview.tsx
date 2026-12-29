@@ -7,6 +7,9 @@ import type { Content } from '@/libs/validation/paste'
 import { Box, Button, Card, Stack } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState } from 'react'
+import { useLineReview } from '@/components/comments/LineReview'
+import { HiOutlineChatBubbleLeftRight } from 'react-icons/hi2'
+import InlineCode from './InlineCode'
 import styles from './CodePreview.module.css'
 import ShikiHeader from './shiki/Header'
 import LineNumbers from './shiki/LineNumbers'
@@ -97,6 +100,21 @@ function FileCard({
   commentable?: boolean
 }) {
   const t = useTranslations('code-preview')
+  const tc = useTranslations('comments')
+  const review = useLineReview()
+  const [hidden, setHidden] = useState(false)
+  const inline = commentable && file.filename && review && 'tokens' in file
+  const target = review?.target
+  const active =
+    target &&
+    review.threads.get(target.threadId)?.file?.filename === file.filename
+      ? target
+      : undefined
+  useEffect(() => {
+    if (!active) return
+    const frame = requestAnimationFrame(() => setHidden(false))
+    return () => cancelAnimationFrame(frame)
+  }, [active])
   const [hover, setHover] = useState(false)
   const [focus, setFocus] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -125,6 +143,26 @@ function FileCard({
       onBlur={() => setFocus(false)}
     >
       <ShikiHeader
+        toggle={
+          inline && (
+            <Button
+              size="xs"
+              h="6"
+              px="2"
+              variant={hidden ? 'ghost' : 'subtle'}
+              colorPalette="teal"
+              aria-pressed={!hidden}
+              aria-label={tc(hidden ? 'show_inline' : 'hide_inline')}
+              title={tc(hidden ? 'show_inline' : 'hide_inline')}
+              onClick={() => setHidden(!hidden)}
+            >
+              <HiOutlineChatBubbleLeftRight />
+              <Box as="span" hideBelow="md">
+                {tc(hidden ? 'show_inline' : 'hide_inline')}
+              </Box>
+            </Button>
+          )
+        }
         lang={file.syntax}
         filename={file.filename}
         lines={lines}
@@ -139,16 +177,26 @@ function FileCard({
           }
         }}
       />
-      <Box className={styles['code-preview']}>
-        <LineNumbers lines={lines} />
-        <Box flex="1" minW="0" overflowX="auto" px="4" py="3.5">
-          {'renderedHtml' in file ? (
-            <Box dangerouslySetInnerHTML={{ __html: file.renderedHtml }} />
-          ) : (
-            <FileHighlight content={file.content} syntax={file.syntax} />
-          )}
+      {inline ? (
+        <InlineCode
+          key={review.revision}
+          review={review}
+          file={file}
+          hidden={hidden}
+          active={active}
+        />
+      ) : (
+        <Box className={styles['code-preview']}>
+          <LineNumbers lines={lines} />
+          <Box flex="1" minW="0" overflowX="auto" px="4" py="3.5">
+            {'renderedHtml' in file && file.renderedHtml ? (
+              <Box dangerouslySetInnerHTML={{ __html: file.renderedHtml }} />
+            ) : (
+              <FileHighlight content={file.content} syntax={file.syntax} />
+            )}
+          </Box>
         </Box>
-      </Box>
+      )}
       {commentable && file.filename && (
         <Box
           borderTopWidth="1px"

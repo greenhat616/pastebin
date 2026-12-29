@@ -18,7 +18,7 @@ export default function BuiltinComposerLazy(
   const nearby = useInView(ref, { once: true, margin: '480px' })
   return (
     <Box ref={ref} minW="0">
-      {nearby || props.edit || props.replyId ? (
+      {nearby || props.lines || props.edit || props.replyId ? (
         <Editor {...props} />
       ) : (
         <Skeleton height="10rem" rounded="md" />

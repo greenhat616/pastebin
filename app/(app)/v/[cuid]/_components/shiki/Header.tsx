@@ -13,6 +13,7 @@ type Props = {
   filename?: string
   rawHref?: string
   lines: number
+  toggle?: React.ReactNode
   copied: boolean
   active: boolean
   onCopyClick: () => void
@@ -24,6 +25,7 @@ export default function ShikiHeader({
   rawHref,
   lines,
   active,
+  toggle,
   copied,
   onCopyClick
 }: Props) {
@@ -54,6 +56,7 @@ export default function ShikiHeader({
       >
         {filename || getDisplayNameByLanguageID(lang)}
       </Text>
+      {toggle}
       <Box
         display="grid"
         alignItems="center"

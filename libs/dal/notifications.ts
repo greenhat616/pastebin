@@ -41,6 +41,9 @@ export async function listUserNotifications(
       readAt: true,
       createdAt: true,
       targetFilename: true,
+      comment: {
+        select: { lineStart: true, lineEnd: true, targetRevision: true }
+      },
       excerpt: true,
       actor: { select: { name: true, id: true, avatar: true } },
       paste: { select: { title: true } }

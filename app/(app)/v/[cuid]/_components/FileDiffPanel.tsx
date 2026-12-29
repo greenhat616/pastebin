@@ -14,7 +14,8 @@ import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { classNames } from '@/utils/helper'
 import { Badge, Box, Button, Flex, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
-import { useMemo, useState, type CSSProperties } from 'react'
+import { tokenStyle } from './shiki/tokenStyle'
+import { useMemo, useState } from 'react'
 import { HiChevronDown, HiChevronRight } from 'react-icons/hi2'
 import styles from './FileDiffPanel.module.css'
 
@@ -52,26 +53,6 @@ function resolveLineTokens(
     return fileTokens.oldLines[row.oldLine - 1] ?? null
   }
   return null
-}
-
-function tokenStyle(
-  lightColor?: string,
-  darkColor?: string,
-  fontStyle?: number
-): CSSProperties | undefined {
-  if (!lightColor && !darkColor && !fontStyle) return undefined
-  const css: CSSProperties & {
-    '--shiki-light'?: string
-    '--shiki-dark'?: string
-  } = {}
-  if (lightColor) css['--shiki-light'] = lightColor
-  if (darkColor) css['--shiki-dark'] = darkColor
-  if (fontStyle) {
-    if (fontStyle & 1) css.fontStyle = 'italic'
-    if (fontStyle & 2) css.fontWeight = 'bold'
-    if (fontStyle & 4) css.textDecoration = 'underline'
-  }
-  return css
 }
 
 function DiffLineContent({

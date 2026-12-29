@@ -10,6 +10,9 @@
   min-height: 9rem;
   outline: none;
 }
+.body[data-compact] :global(.tiptap) {
+  min-height: 5rem;
+}
 .body :global(.tiptap) p:first-child:global(.is-editor-empty)::before {
   content: attr(data-placeholder);
   color: var(--chakra-colors-fg-muted);

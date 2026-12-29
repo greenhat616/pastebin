@@ -10,11 +10,12 @@ import {
 } from '@/libs/comments/participants'
 import { reconcile } from '@/libs/comments/reconcile'
 import { publicName } from '@/libs/comments/shared'
-import type { Candidate, FileAnchor } from '@/libs/comments/types'
+import type { Candidate, CommentAnchor } from '@/libs/comments/types'
 import {
   candidatesInput,
   createInput,
   updateInput,
+  resolveInput,
   deleteInput
 } from '@/libs/comments/validation'
 import client from '@/libs/prisma/client'
@@ -106,7 +107,11 @@ export const createCommentAction = builtin
       const existing = await replay()
       if (existing) return existing
 
-      let anchor: FileAnchor = {
+      let anchor: CommentAnchor = {
+        lineStart: null,
+        lineEnd: null,
+        lineSide: null,
+        anchorSnippet: null,
         targetFileId: null,
         targetRevision: null,
         targetFilename: null
@@ -120,10 +125,21 @@ export const createCommentAction = builtin
         if (!target) missing()
         parentId = target.parentId ?? target.id
         replyToUserId = target.userId
+        // Replies always use the root's immutable anchor, even when replying to a reply.
+        const root = target.parentId
+          ? await tx.comment.findFirst({
+              where: { id: parentId, pasteId, parentId: null }
+            })
+          : target
+        if (!root) missing()
         anchor = {
-          targetFileId: target.targetFileId,
-          targetRevision: target.targetRevision,
-          targetFilename: target.targetFilename
+          targetFileId: root.targetFileId,
+          targetRevision: root.targetRevision,
+          targetFilename: root.targetFilename,
+          lineStart: root.lineStart,
+          lineEnd: root.lineEnd,
+          lineSide: root.lineSide,
+          anchorSnippet: root.anchorSnippet
         }
       } else if (targetFileId || targetFilename) {
         const row = await tx.paste.findFirst({
@@ -142,7 +158,19 @@ export const createCommentAction = builtin
               f.filename === targetFilename
         )
         if (!file?.filename) missing()
+        const { lineStart, lineEnd } = input
+        if (lineStart && lineEnd) {
+          const lines = file.content.split(/\r?\n/)
+          if (targetRevision !== paste.currentVersion || lineEnd > lines.length)
+            throw new ActionError('CONFLICT', 'comments.stale_lines')
+          anchor.lineStart = lineStart
+          anchor.lineEnd = lineEnd
+          anchor.anchorSnippet = lines
+            .slice(lineStart - 1, Math.min(lineEnd, lineStart + 7))
+            .join('\n')
+        }
         anchor = {
+          ...anchor,
           targetFileId: file.id ?? null,
           targetRevision: paste.currentVersion,
           targetFilename: file.filename
@@ -237,6 +265,39 @@ export const deleteCommentAction = builtin
         if (!result.count)
           throw new ActionError('CONFLICT', 'comments.edit_conflict')
         await tx.notification.deleteMany({ where: { pasteId, commentId: id } })
+      })
+      invalidatePasteCommentsCache(pasteId)
+      return { id: commentId }
+    }
+  )
+
+export const resolveCommentThreadAction = builtin
+  .metadata({ actionName: 'resolveCommentThread' })
+  .inputSchema(resolveInput)
+  .action(
+    async ({
+      parsedInput: { pasteId, commentId, expectedVersion, resolved },
+      ctx
+    }) => {
+      await client.$transaction(async (tx) => {
+        const paste = await visible(tx, pasteId)
+        const { count } = await tx.comment.updateMany({
+          where: {
+            id: BigInt(commentId),
+            pasteId,
+            parentId: null,
+            deletedAt: null,
+            lineStart: { not: null },
+            version: expectedVersion,
+            ...(paste.userId === ctx.user.id ? {} : { userId: ctx.user.id })
+          },
+          data: {
+            resolvedAt: resolved ? new Date() : null,
+            resolvedById: resolved ? ctx.user.id : null,
+            version: { increment: 1 }
+          }
+        })
+        if (!count) throw new ActionError('CONFLICT', 'comments.edit_conflict')
       })
       invalidatePasteCommentsCache(pasteId)
       return { id: commentId }

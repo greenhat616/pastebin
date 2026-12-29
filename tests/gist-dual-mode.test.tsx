@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import SnippetsBoard from '@/app/(app)/dashboard/snippets/_components/snippets-board'
+import LineReview from '@/components/comments/LineReview'
 import CodePreview from '@/app/(app)/v/[cuid]/_components/CodePreview'
 import { FileDiffPanel } from '@/app/(app)/v/[cuid]/_components/FileDiffPanel'
 import PasteDetailWorkbench from '@/app/(app)/v/[cuid]/_components/PasteDetailWorkbench'
@@ -49,6 +50,8 @@ const {
   mockGetRevisionDiffTokensAction: vi.fn(),
   mockRouterRefresh: vi.fn()
 }))
+
+vi.mock('@/actions/comments', () => ({ resolveCommentThreadAction: vi.fn() }))
 
 vi.mock('@/actions/paste', () => ({
   searchExtraFilenamesAction: vi.fn(async ({ query }: { query: string }) => ({
@@ -126,6 +129,41 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
     })
   })
 
+  it('selects a range from the gutter and toggles clean reading without losing the range', async () => {
+    const file = {
+      type: PasteType.Gist,
+      filename: 'main.ts',
+      id: 'main',
+      content: 'one\ntwo\nthree',
+      syntax: 'typescript',
+      tokens: null
+    }
+    const view = renderWithProviders(
+      <LineReview pasteId="p" files={[file]} revision={1} history={[]}>
+        <CodePreview commentable pasteId="p" files={[file]} />
+      </LineReview>
+    )
+    const byLine = (n: number) =>
+      screen.getByRole('button', { name: 'Comment on line ' + n })
+    fireEvent.click(byLine(3))
+    fireEvent.click(byLine(1), { shiftKey: true })
+    expect(screen.getByText('L1–L3')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Sign in to comment' })
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Hide inline comments' })
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Comment on line 1' })
+    ).toBeNull()
+    expect(screen.getByText('L1–L3')).not.toBeVisible()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show inline comments' })
+    )
+    expect(screen.getByText('L1–L3')).toBeVisible()
+    view.unmount()
+  })
   describe('libs/diff (LCS Unified Diff)', () => {
     it('computes accurate additions, deletions, and context rows', () => {
       const diff = computeLineDiff(

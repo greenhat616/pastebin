@@ -45,6 +45,7 @@ import {
   HiOutlineShare,
   HiOutlineSparkles
 } from 'react-icons/hi2'
+import { useLineReview } from '@/components/comments/LineReview'
 import CodePreview from './CodePreview'
 
 type DetailTab = 'code' | 'revisions' | 'edit'
@@ -114,6 +115,15 @@ export default function PasteDetailWorkbench({
   const [activeTab, setActiveTab] = useState<DetailTab>('code')
   const [selectedRevIdx, setSelectedRevIdx] = useState(0)
   const [viewingVersion, setViewingVersion] = useState<number | null>(null)
+  const jump = useLineReview()?.target
+  useEffect(() => {
+    if (!jump) return
+    const frame = requestAnimationFrame(() => {
+      setActiveTab('code')
+      setViewingVersion(null)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [jump])
   const viewingRevision = useMemo(
     () =>
       viewingVersion === null

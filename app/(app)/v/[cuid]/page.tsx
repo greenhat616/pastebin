@@ -1,3 +1,4 @@
+import LineReview from '@/components/comments/LineReview'
 import { commentId } from '@/libs/comments/validation'
 import { CommentsSlot, builtinEnabled } from '@/libs/comments/providers'
 import { Avatar } from '@/components/ui/avatar'
@@ -165,33 +166,41 @@ export default async function View(props: Props) {
         </Text>
       )}
       <SnippetDetailHeader data={data} locale={locale} timeZone={timeZone} />
-      <CodePreviewIntlProvider>
-        <PasteDetailWorkbench
-          paste={data}
-          revisions={revisions}
-          isOwner={isOwner}
-          locale={locale}
-        >
-          <CodePreview
-            files={data.files}
+      <LineReview
+        key={data.id}
+        pasteId={data.id}
+        files={data.files}
+        revision={data.currentVersion}
+        history={revisions}
+      >
+        <CodePreviewIntlProvider>
+          <PasteDetailWorkbench
+            paste={data}
+            revisions={revisions}
+            isOwner={isOwner}
+            locale={locale}
+          >
+            <CodePreview
+              files={data.files}
+              pasteId={data.id}
+              commentable={builtinEnabled() && isGistOrVersioned}
+            />
+          </PasteDetailWorkbench>
+        </CodePreviewIntlProvider>
+        <Suspense>
+          <CommentsSlot
             pasteId={data.id}
-            commentable={builtinEnabled() && isGistOrVersioned}
+            pasteTitle={data.title}
+            files={data.files.map((f) => ({
+              fileId: f.id,
+              filename: f.filename,
+              syntax: f.syntax
+            }))}
+            currentRevision={data.currentVersion}
+            locale={locale}
           />
-        </PasteDetailWorkbench>
-      </CodePreviewIntlProvider>
-      <Suspense>
-        <CommentsSlot
-          pasteId={data.id}
-          pasteTitle={data.title}
-          files={data.files.map((f) => ({
-            fileId: f.id,
-            filename: f.filename,
-            syntax: f.syntax
-          }))}
-          currentRevision={data.currentVersion}
-          locale={locale}
-        />
-      </Suspense>
+        </Suspense>
+      </LineReview>
     </div>
   )
 }
