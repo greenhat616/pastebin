@@ -1,4 +1,6 @@
 'use client'
+import { useAuthCaptcha } from '@/components/captcha/useAuthCaptcha'
+import { proofHeaders } from '@/libs/captcha/proof'
 import { Button, Flex, Stack, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
@@ -14,13 +16,19 @@ export function EmailVerification({
   available: boolean
 }) {
   const t = useTranslations('dashboard.settings')
+  const captcha = useAuthCaptcha(
+    !verified && available ? 'verify_resend' : null
+  )
   const [busy, start] = useTransition()
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
   function send() {
     start(async () => {
       try {
-        const result = await authClient.sendVerificationEmail({ email })
+        const result = await authClient.sendVerificationEmail(
+          { email },
+          { headers: proofHeaders(captcha.proof) }
+        )
         if (result.error) {
           setMessage(
             result.error.code === 'VERIFICATION_LIMITED'
@@ -33,6 +41,8 @@ export function EmailVerification({
         setMessage(t('verifySent'))
       } catch {
         setMessage(t('verifyFailed'))
+      } finally {
+        captcha.refresh()
       }
     })
   }
@@ -43,11 +53,18 @@ export function EmailVerification({
           {email} · {verified ? t('verified') : t('unverified')}
         </Text>
         {!verified && available && (
-          <Button size="sm" variant="outline" loading={busy} onClick={send}>
+          <Button
+            size="sm"
+            variant="outline"
+            loading={busy}
+            disabled={!captcha.ready}
+            onClick={send}
+          >
             {sent ? t('resendVerification') : t('sendVerification')}
           </Button>
         )}
       </Flex>
+      {captcha.widget}
       <Text role="status" fontSize="sm" color="fg.muted">
         {!verified && !available ? t('verifyFailed') : message}
       </Text>

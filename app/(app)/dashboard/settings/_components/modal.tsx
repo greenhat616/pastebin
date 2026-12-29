@@ -363,10 +363,14 @@ export function ManagePasskeysModal({
   passkeysPromise
 }: ModalProps & { passkeysPromise: Promise<SafePasskeyDTO[]> }) {
   const t = useTranslations('dashboard.settings.modals.passkeys')
+  const [challengeActive, setChallengeActive] = useState(false)
   const [finishTwiceConfirmation, setFinishTwiceConfirmation] = useState(false)
 
   return (
     <DialogRoot
+      trapFocus={!challengeActive}
+      modal={!challengeActive}
+      closeOnInteractOutside={!challengeActive}
       onOpenChange={(e) => {
         if (!e.open) onClose()
       }}
@@ -388,6 +392,7 @@ export function ManagePasskeysModal({
         <DialogBody>
           {!finishTwiceConfirmation ? (
             <TwiceConfirmation
+              onChallengeActive={setChallengeActive}
               userEmail={userEmail}
               onSuccess={() => setFinishTwiceConfirmation(true)}
             />
@@ -417,6 +422,7 @@ export function ChangePasswordModal({
 }: ModalProps) {
   const t = useTranslations()
   const tModal = useTranslations('dashboard.settings.modals.change_password')
+  const [challengeActive, setChallengeActive] = useState(false)
   const [finishTwiceConfirmation, setFinishTwiceConfirmation] = useState(false)
 
   const { executeAsync, isPending, result } = useAction(modifyPasswordAction, {
@@ -454,6 +460,9 @@ export function ChangePasswordModal({
 
   return (
     <DialogRoot
+      trapFocus={!challengeActive}
+      modal={!challengeActive}
+      closeOnInteractOutside={!challengeActive}
       onOpenChange={(e) => {
         if (!e.open) onClose()
       }}
@@ -475,6 +484,7 @@ export function ChangePasswordModal({
         <DialogBody pt="0">
           {!finishTwiceConfirmation ? (
             <TwiceConfirmation
+              onChallengeActive={setChallengeActive}
               userEmail={userEmail}
               onSuccess={() => setFinishTwiceConfirmation(true)}
             />

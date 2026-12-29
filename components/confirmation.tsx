@@ -1,9 +1,11 @@
 'use client'
 
+import { useAuthCaptcha } from '@/components/captcha/useAuthCaptcha'
+import { proofHeaders } from '@/libs/captcha/proof'
 import { authClient } from '@/libs/auth/client'
 import { Flex, Input, Stack, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useReducer } from 'react'
+import { useCallback, useReducer, useEffect } from 'react'
 import { HiShieldCheck } from 'react-icons/hi2'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
@@ -51,14 +53,24 @@ function reducer(state: State, action: Action): State {
  */
 export function TwiceConfirmation({
   onSuccess,
+  onChallengeActive,
   userEmail
 }: {
   onSuccess: () => void
+  onChallengeActive?: (active: boolean) => void
   userEmail: string
 }) {
   const t = useTranslations()
   const [state, dispatch] = useReducer(reducer, initialState)
 
+  const isPasswordMode =
+    state.phase === 'password_fallback' || state.phase === 'submitting_password'
+  const captcha = useAuthCaptcha(isPasswordMode ? 'login_password' : null)
+  useEffect(() => {
+    if (!captcha.required) return
+    onChallengeActive?.(true)
+    return () => onChallengeActive?.(false)
+  }, [captcha.required, onChallengeActive])
   const onPasskeyConfirm = useCallback(async () => {
     dispatch({ type: 'start_passkey' })
     const res = await authClient.signIn.passkey()
@@ -77,29 +89,43 @@ export function TwiceConfirmation({
     onSuccess()
   }, [onSuccess, t])
 
-  const onPasswordConfirm = useCallback(async () => {
-    if (!state.password) return
-    dispatch({ type: 'start_password' })
-    const res = await authClient.signIn.email({
-      email: userEmail,
-      password: state.password
-    })
-    if (res?.error) {
-      toaster.create({
-        title: t('actions.user.request_twice_confirmation.failed'),
-        description:
-          res.error.message ?? t('actions.user.confirm_twice.invalid_password'),
-        type: 'error',
-        duration: 5000
-      })
-      dispatch({ type: 'reset_password' })
+  const onPasswordConfirm = async () => {
+    if (
+      !state.password ||
+      !captcha.ready ||
+      state.phase !== 'password_fallback'
+    )
       return
+    dispatch({ type: 'start_password' })
+    try {
+      const res = await authClient.signIn.email(
+        {
+          email: userEmail,
+          password: state.password
+        },
+        { headers: proofHeaders(captcha.proof) }
+      )
+      if (res?.error) {
+        toaster.create({
+          title: t('actions.user.request_twice_confirmation.failed'),
+          description:
+            res.error.code === 'CAPTCHA_REQUIRED'
+              ? t('errors.captcha_required')
+              : t('actions.user.confirm_twice.invalid_password'),
+          type: 'error',
+          duration: 5000
+        })
+        captcha.refresh()
+        dispatch({ type: 'reset_password' })
+        return
+      }
+      onSuccess()
+    } catch {
+      captcha.refresh()
+      dispatch({ type: 'reset_password' })
+      toaster.error({ title: t('errors.operation_failed') })
     }
-    onSuccess()
-  }, [onSuccess, state.password, t, userEmail])
-
-  const isPasswordMode =
-    state.phase === 'password_fallback' || state.phase === 'submitting_password'
+  }
 
   const shieldBadge = (
     <Flex
@@ -189,6 +215,7 @@ export function TwiceConfirmation({
             }
           />
         </Field>
+        {captcha.widget}
         <Stack gap="2.5" w="full">
           <Button
             type="submit"
@@ -197,7 +224,7 @@ export function TwiceConfirmation({
             variant="solid"
             rounded="lg"
             loading={state.phase === 'submitting_password'}
-            disabled={state.phase === 'submitting_password'}
+            disabled={!captcha.ready || state.phase === 'submitting_password'}
             loadingText={t('components.twice_confirmation.confirming')}
           >
             {t('components.twice_confirmation.confirm')}

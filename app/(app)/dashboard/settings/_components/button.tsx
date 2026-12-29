@@ -30,6 +30,7 @@ export type SSO = {
 export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
   const router = useRouter()
   const t = useTranslations('dashboard.settings.sso')
+  const [challengeActive, setChallengeActive] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [pending, setPending] = useState(false)
 
@@ -134,6 +135,9 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
 
       {sso.connected && (
         <DialogRoot
+          trapFocus={!challengeActive}
+          modal={!challengeActive}
+          closeOnInteractOutside={!challengeActive}
           open={confirmOpen}
           onOpenChange={(e) => {
             if (!e.open) setConfirmOpen(false)
@@ -156,6 +160,7 @@ export function SSOButton({ sso, userEmail }: { sso: SSO; userEmail: string }) {
             <DialogCloseTrigger />
             <DialogBody>
               <TwiceConfirmation
+                onChallengeActive={setChallengeActive}
                 userEmail={userEmail}
                 onSuccess={() => void onUnlinkConfirmed()}
               />

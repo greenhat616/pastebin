@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
+import { proofSchema } from './proof'
 import { ActionError } from '@/libs/action-error'
 import { getSiteSettings } from '@/libs/dal/settings'
 import client, { appTable } from '@/libs/prisma/client'
@@ -21,10 +21,6 @@ import type {
   Verdict
 } from './types'
 
-export const proofSchema = z.strictObject({
-  challengeId: z.uuid(),
-  token: z.string().min(1).max(2048).regex(/^\S+$/)
-})
 // Construct only from server state. Use an authenticated session ID or a
 // random HttpOnly cookie, never a request-supplied user ID or target label.
 type Binding = { action: ChallengeAction; subject: string; target: string }

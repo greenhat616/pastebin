@@ -142,9 +142,16 @@ Allow up to 60 seconds for a policy change to reach other instances.
 
 ### Human verification
 
-This release adds Turnstile testing and policy storage in **Admin → System**.
-The 13 settings are staged for the upcoming authentication and publishing
-integrations. Saving them alone does not protect those endpoints yet.
+Use **Admin → System** to enable checks for password sign-up, password
+sign-in (including reauthentication), password reset requests and completion,
+verification mail, and anonymous passkey registration. Publishing settings
+are staged for the next release. Upgrade all instances before enabling checks.
+
+The browser submits proofs to the same Better Auth hooks as direct HTTP
+requests. Anonymous passkey sign-up first exchanges a successful check for
+a 120-second HttpOnly cookie. The registration options and completion steps
+must use the same browser and WebAuthn challenge. Existing passkey and OAuth
+sign-in and adding a passkey to an existing session use their normal flows.
 
 Set `CAPTCHA_PROVIDER=turnstile`, `TURNSTILE_SITE_KEY`,
 `TURNSTILE_SECRET_KEY` and `CAPTCHA_ALLOWED_HOSTS` on the server. Use a

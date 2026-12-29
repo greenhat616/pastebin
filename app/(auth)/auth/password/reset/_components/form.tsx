@@ -1,4 +1,5 @@
 'use client'
+import { useAuthCaptcha } from '@/components/captcha/useAuthCaptcha'
 
 import { requestPasswordResetAction } from '@/actions/auth'
 import { Button } from '@/components/ui/button'
@@ -14,6 +15,7 @@ import { useState } from 'react'
 
 export function ApplyPasswordResetForm() {
   const t = useTranslations()
+  const captcha = useAuthCaptcha('reset_request')
   const [submitted, setSubmitted] = useState(false)
 
   const { executeAsync, isPending, result } = useAction(
@@ -46,7 +48,12 @@ export function ApplyPasswordResetForm() {
       onSubmit: ForgotPasswordSchema
     },
     onSubmit: async ({ value }) => {
-      await executeAsync(value)
+      if (!captcha.ready) return
+      try {
+        await executeAsync({ ...value, captcha: captcha.proof })
+      } finally {
+        captcha.refresh()
+      }
     }
   })
 
@@ -92,6 +99,7 @@ export function ApplyPasswordResetForm() {
         </Text>
       )}
 
+      {captcha.widget}
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(isSubmitting) => {
           const loading = isSubmitting || isPending
@@ -102,7 +110,7 @@ export function ApplyPasswordResetForm() {
               size="lg"
               rounded="xl"
               loading={loading}
-              disabled={loading}
+              disabled={!captcha.ready || loading}
               loadingText="Sending..."
             >
               Apply Password Reset
