@@ -101,12 +101,12 @@ vi.mock('@/libs/prisma/client', () => ({
 vi.mock('@/libs/auth/providers', () => ({
   providers: []
 }))
-vi.mock('@/app/[locale]/(app)/dashboard/settings/_components/profiles', () => ({
+vi.mock('@/app/(app)/dashboard/settings/_components/profiles', () => ({
   default: vi.fn((props: unknown) => props)
 }))
 
 import { modifyPasswordAction, modifyProfileAction } from '@/actions/user'
-import ProfileSection from '@/app/[locale]/(app)/dashboard/settings/_components/profile-section'
+import ProfileSection from '@/app/(app)/dashboard/settings/_components/profile-section'
 import { GET as runCronTask } from '@/app/api/task/route'
 
 describe('Security Regression Tests', () => {

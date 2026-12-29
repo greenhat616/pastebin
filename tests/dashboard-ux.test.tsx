@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import { Header } from '@/app/[locale]/(app)/_components/layout/Header'
-import AsideNav from '@/app/[locale]/(app)/dashboard/_components/aside-nav'
-import AppSettings from '@/app/[locale]/(app)/dashboard/settings/_components/app-settings'
-import Profiles from '@/app/[locale]/(app)/dashboard/settings/_components/profiles'
-import AuthContent from '@/app/[locale]/(auth)/_components/layouts/content'
+import { Header } from '@/app/(app)/_components/layout/Header'
+import AsideNav from '@/app/(app)/dashboard/_components/aside-nav'
+import AppSettings from '@/app/(app)/dashboard/settings/_components/app-settings'
+import Profiles from '@/app/(app)/dashboard/settings/_components/profiles'
+import AuthContent from '@/app/(auth)/_components/layouts/content'
 import { TwiceConfirmation } from '@/components/confirmation'
 import { CreateNormalSnippet } from '@/components/form'
 import { PageTransition } from '@/components/page-transition'
@@ -26,14 +26,20 @@ const {
   mockRouterReplace,
   mockRouterRefresh,
   mockSignOut,
-  mockRenderPastePreviewAction
+  mockRenderPastePreviewAction,
+  mockSetLocaleAction
 } = vi.hoisted(() => ({
   mockPathname: { value: '/dashboard/settings' },
   mockRouterPush: vi.fn(),
   mockRouterReplace: vi.fn(),
   mockRouterRefresh: vi.fn(),
   mockSignOut: vi.fn(async () => ({})),
-  mockRenderPastePreviewAction: vi.fn()
+  mockRenderPastePreviewAction: vi.fn(),
+  mockSetLocaleAction: vi.fn(async (locale: string) => locale)
+}))
+
+vi.mock('@/actions/locale', () => ({
+  setLocaleAction: mockSetLocaleAction
 }))
 
 vi.mock('@/actions/paste', () => ({
@@ -244,12 +250,20 @@ describe('Dashboard UX, User Dropdown, Code Preview Header & PageTransition', ()
       expect(screen.getByText('未绑定')).toBeInTheDocument()
     })
 
-    it('renders Apps preferences card with language and theme selects', () => {
+    it('renders Apps preferences card with language and theme selects and persists locale via setLocaleAction', async () => {
       renderWithProviders(<AppSettings />, 'zh-CN')
 
       expect(screen.getByText('界面语言')).toBeInTheDocument()
       expect(screen.getByText('外观主题')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
+
+      const langSelect = screen.getByDisplayValue('简体中文 (zh-CN)')
+      fireEvent.change(langSelect, { target: { value: 'en' } })
+      fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+      await waitFor(() => {
+        expect(mockSetLocaleAction).toHaveBeenCalledWith('en')
+        expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
+      })
     })
   })
 
@@ -488,9 +502,9 @@ describe('Dashboard UX, User Dropdown, Code Preview Header & PageTransition', ()
     it('ensures all app dialogs import DialogContent from @/components/ui/dialog and avoid nested CloseButton', () => {
       const repoRoot = process.cwd()
       const modalFiles = [
-        'app/[locale]/(app)/dashboard/settings/_components/modal.tsx',
-        'app/[locale]/(app)/dashboard/settings/_components/button.tsx',
-        'app/[locale]/(app)/dashboard/snippets/_components/modal.tsx'
+        'app/(app)/dashboard/settings/_components/modal.tsx',
+        'app/(app)/dashboard/settings/_components/button.tsx',
+        'app/(app)/dashboard/snippets/_components/modal.tsx'
       ]
 
       for (const relPath of modalFiles) {

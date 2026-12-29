@@ -84,44 +84,35 @@ vi.mock('@/components/ui/toaster', () => ({
 vi.mock('@/components/server-provider', () => ({
   IntlClientProvider: ({ children }: { children: unknown }) => children
 }))
-vi.mock('@/app/[locale]/(app)/dashboard/_components/header', () => ({
+vi.mock('@/app/(app)/dashboard/_components/header', () => ({
   default: () => null
 }))
-vi.mock('@/app/[locale]/(app)/dashboard/_components/shell', () => ({
+vi.mock('@/app/(app)/dashboard/_components/shell', () => ({
   default: () => null
 }))
-vi.mock('@/app/[locale]/(app)/dashboard/snippets/_components/button', () => ({
+vi.mock('@/app/(app)/dashboard/snippets/_components/button', () => ({
   AddButton: () => null
 }))
-vi.mock('@/app/[locale]/(app)/dashboard/snippets/_components/snippet', () => ({
+vi.mock('@/app/(app)/dashboard/snippets/_components/snippet', () => ({
   default: () => null
 }))
-vi.mock(
-  '@/app/[locale]/(app)/dashboard/snippets/_components/snippets-board',
-  () => ({
-    default: () => null
-  })
-)
-vi.mock('@/app/[locale]/(app)/v/[cuid]/_components/CodePreview', () => ({
+vi.mock('@/app/(app)/dashboard/snippets/_components/snippets-board', () => ({
   default: () => null
 }))
-vi.mock(
-  '@/app/[locale]/(app)/v/[cuid]/_components/PasteDetailWorkbench',
-  () => ({
-    default: () => null,
-    DetailHeaderActions: () => null
-  })
-)
-vi.mock(
-  '@/app/[locale]/(app)/v/[cuid]/_components/CodePreviewIntlProvider',
-  () => ({
-    default: () => null
-  })
-)
+vi.mock('@/app/(app)/v/[cuid]/_components/CodePreview', () => ({
+  default: () => null
+}))
+vi.mock('@/app/(app)/v/[cuid]/_components/PasteDetailWorkbench', () => ({
+  default: () => null,
+  DetailHeaderActions: () => null
+}))
+vi.mock('@/app/(app)/v/[cuid]/_components/CodePreviewIntlProvider', () => ({
+  default: () => null
+}))
 
-import SnippetsPage from '@/app/[locale]/(app)/dashboard/snippets/page'
-import ViewPage from '@/app/[locale]/(app)/v/[cuid]/page'
-import { GET as getRawPaste } from '@/app/[locale]/(app)/v/[cuid]/raw/route'
+import SnippetsPage from '@/app/(app)/dashboard/snippets/page'
+import ViewPage from '@/app/(app)/v/[cuid]/page'
+import { GET as getRawPaste } from '@/app/(app)/v/[cuid]/raw/route'
 
 const FIXED_NOW = new Date('2026-12-28T12:00:00.000Z')
 
@@ -427,9 +418,9 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
         'libs/shiki/languages.ts',
         'libs/validation/paste.ts',
         'components/form.tsx',
-        'app/[locale]/(app)/dashboard/snippets/_components/snippet.tsx',
-        'app/[locale]/(app)/v/[cuid]/_components/shiki/Header.tsx',
-        'app/[locale]/(app)/v/[cuid]/_components/shiki/LineNumbers.tsx'
+        'app/(app)/dashboard/snippets/_components/snippet.tsx',
+        'app/(app)/v/[cuid]/_components/shiki/Header.tsx',
+        'app/(app)/v/[cuid]/_components/shiki/LineNumbers.tsx'
       ]
       for (const relPath of clientOrSharedFiles) {
         const src = fs.readFileSync(path.join(repoRoot, relPath), 'utf8')
@@ -444,10 +435,7 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       const repoRoot = process.cwd()
       expect(fs.existsSync(path.join(repoRoot, 'hooks/toast.ts'))).toBe(false)
       const codePreviewSrc = fs.readFileSync(
-        path.join(
-          repoRoot,
-          'app/[locale]/(app)/v/[cuid]/_components/CodePreview.tsx'
-        ),
+        path.join(repoRoot, 'app/(app)/v/[cuid]/_components/CodePreview.tsx'),
         'utf8'
       )
       expect(codePreviewSrc).not.toContain('useToastFeedback')
@@ -461,14 +449,14 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       const buttonSrc = fs.readFileSync(
         path.join(
           repoRoot,
-          'app/[locale]/(app)/dashboard/snippets/_components/button.tsx'
+          'app/(app)/dashboard/snippets/_components/button.tsx'
         ),
         'utf8'
       )
       expect(buttonSrc).not.toMatch(/from\s+['"](?:node:)?fs['"]/)
 
       const headerSrc = fs.readFileSync(
-        path.join(repoRoot, 'app/[locale]/(app)/_components/layout/Header.tsx'),
+        path.join(repoRoot, 'app/(app)/_components/layout/Header.tsx'),
         'utf8'
       )
       expect(headerSrc).toContain('<Navigation platform="pc" />')
@@ -476,7 +464,7 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       const settingsModalSrc = fs.readFileSync(
         path.join(
           repoRoot,
-          'app/[locale]/(app)/dashboard/settings/_components/modal.tsx'
+          'app/(app)/dashboard/settings/_components/modal.tsx'
         ),
         'utf8'
       )
@@ -487,7 +475,7 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       const snippetsModalSrc = fs.readFileSync(
         path.join(
           repoRoot,
-          'app/[locale]/(app)/dashboard/snippets/_components/modal.tsx'
+          'app/(app)/dashboard/snippets/_components/modal.tsx'
         ),
         'utf8'
       )

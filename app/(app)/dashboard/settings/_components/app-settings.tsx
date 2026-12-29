@@ -1,9 +1,10 @@
 'use client'
 
+import { setLocaleAction } from '@/actions/locale'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
-import { usePathname, useRouter } from '@/libs/navigation'
+import { useRouter } from '@/libs/navigation'
 import { NativeSelect, SimpleGrid } from '@chakra-ui/react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
@@ -13,23 +14,23 @@ export default function AppSettings() {
   const t = useTranslations('dashboard.settings.apps')
   const locale = useLocale()
   const router = useRouter()
-  const pathname = usePathname()
   const { theme, setTheme } = useTheme()
 
   const [selectedLocale, setSelectedLocale] = useState(locale)
   const [selectedTheme, setSelectedTheme] = useState(theme || 'system')
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setTheme(selectedTheme)
+    if (selectedLocale !== locale) {
+      await setLocaleAction(selectedLocale)
+      router.refresh()
+    }
     toaster.create({
       title: t('saved'),
       type: 'success',
       duration: 3000
     })
-    if (selectedLocale !== locale) {
-      router.replace(pathname as never, { locale: selectedLocale })
-    }
   }
 
   return (

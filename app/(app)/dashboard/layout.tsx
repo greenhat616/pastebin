@@ -28,8 +28,7 @@ async function AsideNavSection() {
 async function DashboardGuard({ children }: { children: React.ReactNode }) {
   const user = await getCurrentActiveUser()
   if (!user) {
-    const locale = await getLocale()
-    redirect({ href: '/auth/signin', locale })
+    redirect('/auth/signin')
   }
   return <>{children}</>
 }

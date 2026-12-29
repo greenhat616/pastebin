@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import Profiles from '@/app/[locale]/(app)/dashboard/settings/_components/profiles'
-import ProfileSection from '@/app/[locale]/(app)/dashboard/settings/_components/profile-section'
-import OAuthProvider from '@/app/[locale]/(auth)/auth/signin/_components/OAuthProvider'
+import Profiles from '@/app/(app)/dashboard/settings/_components/profiles'
+import ProfileSection from '@/app/(app)/dashboard/settings/_components/profile-section'
+import OAuthProvider from '@/app/(auth)/auth/signin/_components/OAuthProvider'
 import { Provider } from '@/components/ui/provider'
 import { providers } from '@/libs/auth/providers'
 import enMessages from '@/messages/en.json'

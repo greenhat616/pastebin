@@ -14,9 +14,8 @@ import {
 import { getTranslations } from 'next-intl/server'
 import Credentials from './_components/Credentials'
 import OAuthProvider from './_components/OAuthProvider'
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale } = await params
-  const t = await getTranslations({ locale })
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations()
 
   return {
     title: `${t('auth.signin.title')} - ${t('app.name')}`
@@ -77,7 +76,6 @@ function PageInner({
 }
 
 type Props = {
-  params: Promise<{ locale: string }>
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 

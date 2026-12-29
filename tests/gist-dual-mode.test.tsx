@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import SnippetsBoard from '@/app/[locale]/(app)/dashboard/snippets/_components/snippets-board'
-import CodePreview from '@/app/[locale]/(app)/v/[cuid]/_components/CodePreview'
-import { FileDiffPanel } from '@/app/[locale]/(app)/v/[cuid]/_components/FileDiffPanel'
-import PasteDetailWorkbench from '@/app/[locale]/(app)/v/[cuid]/_components/PasteDetailWorkbench'
+import SnippetsBoard from '@/app/(app)/dashboard/snippets/_components/snippets-board'
+import CodePreview from '@/app/(app)/v/[cuid]/_components/CodePreview'
+import { FileDiffPanel } from '@/app/(app)/v/[cuid]/_components/FileDiffPanel'
+import PasteDetailWorkbench from '@/app/(app)/v/[cuid]/_components/PasteDetailWorkbench'
 import { CreateNormalSnippet } from '@/components/form'
 import { Provider } from '@/components/ui/provider'
 import { PasteType } from '@/enums/paste'

@@ -65,10 +65,10 @@ export function Header(props: Props) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const handleSignInClick = () => {
-    router.push({
-      pathname: '/auth/signin',
-      query: { callbackUrl: window.location.href }
+    const params = new URLSearchParams({
+      callbackUrl: window.location.href
     })
+    router.push(`/auth/signin?${params.toString()}`)
   }
 
   const isMenuRouteActive = (href: string) =>
@@ -102,7 +102,7 @@ export function Header(props: Props) {
           </Box>
 
           <Box className={styles.main}>
-            <Link href={'/' as never} className={styles.brand}>
+            <Link href="/" className={styles.brand}>
               <AnimatedLogo
                 className={classNames(styles.logo, 'h-8 w-8')}
                 emojiClassName="text-2xl"

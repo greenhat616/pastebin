@@ -64,18 +64,6 @@ vi.mock('next/headers', () => ({
     delete: vi.fn()
   }))
 }))
-vi.mock('@/libs/navigation', () => ({
-  routing: {
-    locales: ['en', 'zh-CN'],
-    defaultLocale: 'en'
-  }
-}))
-vi.mock('next-intl/middleware', async () => {
-  const { NextResponse } = await import('next/server')
-  return {
-    default: () => () => NextResponse.next()
-  }
-})
 
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import {
@@ -398,18 +386,21 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
 
   describe('proxy.ts lightweight Better Auth cookie routing', () => {
     it('redirects unauthenticated requests on protected routes to /auth/signin with callbackUrl', () => {
-      for (const route of [
-        '/dashboard',
-        '/zh-CN/dashboard/settings',
-        '/admin',
-        '/me'
-      ]) {
+      for (const [route, expectedCallback, expectedCookie] of [
+        ['/dashboard', '/dashboard', null],
+        ['/zh-CN/dashboard/settings', '/dashboard/settings', 'zh-CN'],
+        ['/admin', '/admin', null],
+        ['/me', '/me', null]
+      ] as const) {
         const req = new NextRequest(`http://localhost:3000${route}`)
         const res = proxy(req)
         expect(res.status).toBe(307)
         const location = new URL(res.headers.get('location')!)
         expect(location.pathname).toBe('/auth/signin')
-        expect(location.searchParams.get('callbackUrl')).toBe(route)
+        expect(location.searchParams.get('callbackUrl')).toBe(expectedCallback)
+        expect(res.cookies.get('NEXT_LOCALE')?.value ?? null).toBe(
+          expectedCookie
+        )
       }
     })
 
@@ -425,9 +416,10 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       const authRedirect = proxy(signedInAuthReq)
       expect(authRedirect.status).toBe(307)
       expect(new URL(authRedirect.headers.get('location')!).pathname).toBe('/')
+      expect(authRedirect.cookies.get('NEXT_LOCALE')?.value).toBe('en')
 
       const signedInDashReq = new NextRequest(
-        'http://localhost:3000/en/dashboard/settings',
+        'http://localhost:3000/dashboard/settings',
         {
           headers: {
             cookie: 'better-auth.session_token=valid-token-value'
@@ -436,6 +428,21 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       )
       const dashRes = proxy(signedInDashReq)
       expect(dashRes.headers.get('location')).toBeNull()
+
+      const legacyDashReq = new NextRequest(
+        'http://localhost:3000/en/dashboard/settings',
+        {
+          headers: {
+            cookie: 'better-auth.session_token=valid-token-value'
+          }
+        }
+      )
+      const legacyDashRes = proxy(legacyDashReq)
+      expect(legacyDashRes.status).toBe(307)
+      expect(new URL(legacyDashRes.headers.get('location')!).pathname).toBe(
+        '/dashboard/settings'
+      )
+      expect(legacyDashRes.cookies.get('NEXT_LOCALE')?.value).toBe('en')
     })
   })
 
@@ -545,7 +552,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       const modalSrc = fs.readFileSync(
         path.join(
           repoRoot,
-          'app/[locale]/(app)/dashboard/settings/_components/modal.tsx'
+          'app/(app)/dashboard/settings/_components/modal.tsx'
         ),
         'utf8'
       )
@@ -555,7 +562,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       const profilesSrc = fs.readFileSync(
         path.join(
           repoRoot,
-          'app/[locale]/(app)/dashboard/settings/_components/profiles.tsx'
+          'app/(app)/dashboard/settings/_components/profiles.tsx'
         ),
         'utf8'
       )

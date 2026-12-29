@@ -1,28 +1,41 @@
-import { routing } from '@/libs/routing'
+import {
+  LOCALE_COOKIE_MAX_AGE,
+  LOCALE_COOKIE_NAME,
+  matchLegacyLocalePrefix,
+  type AppLocale
+} from '@/libs/locale'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { getSessionCookie } from 'better-auth/cookies'
-import createMiddleware from 'next-intl/middleware'
 import { NextRequest, NextResponse } from 'next/server'
-
-const handleI18nRouting = createMiddleware(routing)
-
-const LOCALE_PREFIX_RE = new RegExp(`^/(${routing.locales.join('|')})(?=/|$)`)
-
-function stripLocalePrefix(pathname: string): string {
-  const stripped = pathname.replace(LOCALE_PREFIX_RE, '')
-  return stripped || '/'
-}
 
 const PROTECTED_PREFIXES = ['/dashboard', '/admin', '/me'] as const
 
+function withLegacyLocaleCookie(
+  res: NextResponse,
+  locale: AppLocale | null
+): NextResponse {
+  if (locale) {
+    res.cookies.set(LOCALE_COOKIE_NAME, locale, {
+      path: '/',
+      maxAge: LOCALE_COOKIE_MAX_AGE,
+      sameSite: 'lax'
+    })
+  }
+  return res
+}
+
 /**
  * Next.js 16 lightweight request boundary proxy:
+ * - Strips legacy `/en/...` and `/zh-CN/...` locale prefixes via 307 redirect
+ *   while persisting the requested locale in `NEXT_LOCALE`.
  * - Uses Better Auth's official `getSessionCookie()` for optimistic redirects only.
  * - Authoritative DB session, role, and suspension verification happens in `libs/dal/auth.ts`.
  */
 export function proxy(req: NextRequest) {
   const { pathname, search, origin } = req.nextUrl
-  const normalizedPath = stripLocalePrefix(pathname)
+  const legacyPrefix = matchLegacyLocalePrefix(pathname)
+  const normalizedPath = legacyPrefix ? legacyPrefix.strippedPathname : pathname
+  const legacyLocale = legacyPrefix ? legacyPrefix.locale : null
   const hasSessionCookie = Boolean(getSessionCookie(req))
 
   if (
@@ -33,7 +46,10 @@ export function proxy(req: NextRequest) {
       req.nextUrl.searchParams.get('callbackUrl'),
       origin
     )
-    return NextResponse.redirect(new URL(safeCallbackUrl, origin))
+    return withLegacyLocaleCookie(
+      NextResponse.redirect(new URL(safeCallbackUrl, origin)),
+      legacyLocale
+    )
   }
 
   const isProtected = PROTECTED_PREFIXES.some(
@@ -42,11 +58,21 @@ export function proxy(req: NextRequest) {
   )
   if (isProtected && !hasSessionCookie) {
     const signInUrl = new URL('/auth/signin', origin)
-    signInUrl.searchParams.set('callbackUrl', `${pathname}${search}`)
-    return NextResponse.redirect(signInUrl)
+    signInUrl.searchParams.set('callbackUrl', `${normalizedPath}${search}`)
+    return withLegacyLocaleCookie(
+      NextResponse.redirect(signInUrl),
+      legacyLocale
+    )
   }
 
-  return handleI18nRouting(req)
+  if (legacyPrefix) {
+    return withLegacyLocaleCookie(
+      NextResponse.redirect(new URL(`${normalizedPath}${search}`, origin)),
+      legacyLocale
+    )
+  }
+
+  return NextResponse.next()
 }
 
 export const config = {

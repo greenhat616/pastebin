@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import Navigation from '@/app/[locale]/(app)/_components/layout/header/Navigation'
-import AsideNav from '@/app/[locale]/(app)/dashboard/_components/aside-nav'
-import Snippet from '@/app/[locale]/(app)/dashboard/snippets/_components/snippet'
-import ShikiHeader from '@/app/[locale]/(app)/v/[cuid]/_components/shiki/Header'
+import Navigation from '@/app/(app)/_components/layout/header/Navigation'
+import AsideNav from '@/app/(app)/dashboard/_components/aside-nav'
+import Snippet from '@/app/(app)/dashboard/snippets/_components/snippet'
+import ShikiHeader from '@/app/(app)/v/[cuid]/_components/shiki/Header'
 import AnimatedLogo from '@/components/animated-logo'
 import { Provider } from '@/components/ui/provider'
 import { dashboardConfig } from '@/config/dashboard'
@@ -236,7 +236,7 @@ describe('Site-wide Motion UX system', () => {
       const src = fs.readFileSync(
         path.join(
           process.cwd(),
-          'app/[locale]/(app)/v/[cuid]/_components/shiki/Header.tsx'
+          'app/(app)/v/[cuid]/_components/shiki/Header.tsx'
         ),
         'utf8'
       )
@@ -272,7 +272,7 @@ describe('Site-wide Motion UX system', () => {
       const src = fs.readFileSync(
         path.join(
           process.cwd(),
-          'app/[locale]/(app)/dashboard/snippets/_components/snippet.tsx'
+          'app/(app)/dashboard/snippets/_components/snippet.tsx'
         ),
         'utf8'
       )
