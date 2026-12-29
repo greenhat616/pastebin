@@ -1,6 +1,7 @@
 import { noIndex } from '@/libs/metadata'
-import { getCurrentSession } from '@/libs/dal/auth'
-import { needsSetup } from '@/libs/dal/installation'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
+import { sanitizeCallbackUrl } from '@/utils/url'
+import { headers } from 'next/headers'
 import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { redirect } from 'next/navigation'
@@ -27,10 +28,11 @@ function GoBack() {
 }
 
 async function AuthGuard({ children }: { children: React.ReactNode }) {
-  const session = await getCurrentSession()
-  // A stale cookie from an earlier installation must not bounce setup home.
-  if (session && !(await needsSetup())) {
-    redirect('/')
+  if (await getCurrentActiveUser()) {
+    const callback = sanitizeCallbackUrl(
+      (await headers()).get('x-pesto-callback')
+    )
+    redirect(callback.startsWith('/auth/') ? '/' : callback)
   }
   return <>{children}</>
 }

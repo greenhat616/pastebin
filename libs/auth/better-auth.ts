@@ -15,6 +15,7 @@ import { passkey } from '@better-auth/passkey'
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { deleteSessionCookie } from 'better-auth/cookies'
 import { nextCookies } from 'better-auth/next-js'
 import crypto from 'node:crypto'
 import 'server-only'
@@ -175,10 +176,7 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
     },
     session: {
       freshAge: 60 * 15, // 15 minutes
-      cookieCache: {
-        enabled: true,
-        maxAge: 60 * 5 // 5 minutes signed cookie cache
-      }
+      cookieCache: { enabled: false }
     },
     databaseHooks: {
       user: {
@@ -219,6 +217,30 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Also cover the native Better Auth endpoints, including refreshes
+        // where the session update hook receives only a partial patch.
+        const token = await ctx.getSignedCookie(
+          ctx.context.authCookies.sessionToken.name,
+          ctx.context.secret
+        )
+        if (token && ctx.path !== '/sign-out') {
+          const inactive = await client.session.findFirst({
+            where: {
+              token,
+              user: { OR: [{ isSuspend: true }, { deletedAt: { not: null } }] }
+            },
+            select: { id: true }
+          })
+          if (inactive) {
+            await client.session.deleteMany({ where: { id: inactive.id } })
+            deleteSessionCookie(ctx)
+            if (ctx.path === '/get-session') return ctx.json(null)
+            throw new APIError('FORBIDDEN', {
+              code: 'ACCOUNT_SUSPENDED',
+              message: 'Inactive account.'
+            })
+          }
+        }
         if (ctx.path === '/passkey/delete-passkey') {
           const userId = ctx.context.session?.user?.id
           if (userId) {

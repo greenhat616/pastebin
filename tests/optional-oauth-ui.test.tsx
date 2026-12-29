@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockEnabledProviders,
-  mockGetCurrentSession,
+  mockGetCurrentActiveUser,
   mockGetSafeUserProfileDTO,
   mockGetUserLinkedAccounts,
   mockGetUserPasskeys
@@ -23,7 +23,7 @@ const {
     'github',
     'google'
   ]),
-  mockGetCurrentSession: vi.fn(),
+  mockGetCurrentActiveUser: vi.fn(),
   mockGetSafeUserProfileDTO: vi.fn(),
   mockGetUserLinkedAccounts: vi.fn(),
   mockGetUserPasskeys: vi.fn()
@@ -36,7 +36,7 @@ vi.mock('@/libs/auth/oauth', () => ({
 }))
 
 vi.mock('@/libs/dal/auth', () => ({
-  getCurrentSession: mockGetCurrentSession
+  getCurrentActiveUser: mockGetCurrentActiveUser
 }))
 
 vi.mock('@/libs/dal/user', () => ({
@@ -101,10 +101,7 @@ function renderWithProviders(
 describe('Optional OAuth Sign-In & Dashboard Settings UI', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockGetCurrentSession.mockResolvedValue({
-      session: { id: 'sess-1', createdAt: new Date() },
-      user: { id: sampleUser.id, email: sampleUser.email }
-    })
+    mockGetCurrentActiveUser.mockResolvedValue(sampleUser)
     mockGetSafeUserProfileDTO.mockResolvedValue(sampleUser)
     mockGetUserPasskeys.mockResolvedValue([])
   })

@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { getUserVisibleSnippets } from '@/libs/dal/paste'
 import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
@@ -20,14 +20,14 @@ export function generateMetadata() {
 }
 
 export default async function SnippetsPage() {
-  const [locale, messages, session, t] = await Promise.all([
+  const [locale, messages, viewer, t] = await Promise.all([
     getLocale(),
     getMessages(),
-    getCurrentSession(),
+    getCurrentActiveUser(),
     getTranslations('dashboard.snippets')
   ])
   const timeZone = await getTimeZone({ locale })
-  const snippets = session ? await getUserVisibleSnippets(session.user.id) : []
+  const snippets = viewer ? await getUserVisibleSnippets(viewer.id) : []
   const clientMessages = pick(
     messages,
     'components',
@@ -38,7 +38,7 @@ export default async function SnippetsPage() {
     <Shell>
       <IntlClientProvider locale={locale} messages={clientMessages}>
         <Header heading={t('heading')} text={t('subtitle')}>
-          <AddButton username={session?.user.name as string} />
+          <AddButton username={viewer?.name as string} />
         </Header>
         <SnippetsBoard
           initialSnippets={snippets}

@@ -4,7 +4,7 @@ import { CommentsSlot, builtinEnabled } from '@/libs/comments/providers'
 import { Avatar } from '@/components/ui/avatar'
 import { Tag } from '@/components/ui/tag'
 import { PasteType } from '@/enums/paste'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import {
   getPasteRevisions,
   getVisiblePasteById,
@@ -139,10 +139,10 @@ function SnippetDetailHeader({
 }
 
 export default async function View(props: Props) {
-  const [{ cuid }, locale, session] = await Promise.all([
+  const [{ cuid }, locale, viewer] = await Promise.all([
     props.params,
     getLocale(),
-    getCurrentSession()
+    getCurrentActiveUser()
   ])
   const [timeZone, data] = await Promise.all([
     getTimeZone({ locale }),
@@ -155,7 +155,7 @@ export default async function View(props: Props) {
   const t = await getTranslations('comments')
 
   const isOwner = Boolean(
-    session?.user?.id && data.userId && session.user.id === data.userId
+    viewer?.id && data.userId && viewer.id === data.userId
   )
   const isGistOrVersioned =
     data.type === PasteType.Gist || data.currentVersion > 1

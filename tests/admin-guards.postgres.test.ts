@@ -1,0 +1,303 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { randomUUID } from 'node:crypto'
+import { expect, it, vi } from 'vitest'
+import { auth } from '@/libs/auth'
+import db from '@/libs/prisma/client'
+import { requireActiveSession, requireAdmin } from '@/libs/dal/admin/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
+import { getSafeUserProfileDTO, getUserPasskeys } from '@/libs/dal/user'
+import { withActiveWriter } from '@/libs/dal/write-session'
+import { changeUserAccess } from '@/libs/services/admin/audit'
+import {
+  submitPasteNormalAction,
+  createGistAction,
+  commitPasteRevisionAction
+} from '@/actions/paste'
+import { createCommentAction } from '@/actions/comments'
+
+const request = new AsyncLocalStorage<Headers>()
+const expire = vi.fn()
+vi.mock('server-only', () => ({}))
+vi.mock('next/headers', () => ({
+  headers: async () => request.getStore() ?? new Headers(),
+  cookies: async () => ({ set: expire })
+}))
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn()
+}))
+vi.mock('next-intl/server', () => ({
+  getTranslations: async () => (key: string) => key
+}))
+vi.mock('@/env.mjs', () => ({
+  env: {
+    NODE_ENV: 'test',
+    PG_URL: process.env.PG_URL,
+    NEXT_PUBLIC_APP_URL: 'http://localhost:3000',
+    BETTER_AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
+    NEXT_PUBLIC_AUTH_GRAVATAR_MIRROR: 'https://example.com/{hash}'
+  }
+}))
+
+const origin = 'http://localhost:3000'
+const run = <T>(cookie: string, call: () => Promise<T>) =>
+  request.run(new Headers({ cookie }), call)
+const credentials = (email: string) => ({
+  email,
+  password: randomUUID(),
+  name: 'Test user'
+})
+
+async function post(path: string, data: object, cookie = '') {
+  return auth.handler(
+    new Request(origin + '/api/auth/' + path, {
+      method: 'POST',
+      headers: { origin, cookie, 'content-type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+  )
+}
+async function login(path: string, data: object) {
+  const res = await post(path, data)
+  expect(res.status).toEqual(200)
+  const cookie = res.headers
+    .getSetCookie()
+    .find((value) => value.startsWith('better-auth.session_token='))
+    ?.split(';')[0]
+  if (!cookie) throw new Error('No session issued')
+  return cookie
+}
+
+it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
+  'serializes role changes and enforces suspensions with real Better Auth cookies and PostgreSQL',
+  async () => {
+    const url = new URL(process.env.PG_URL!)
+    if (
+      !['localhost', '127.0.0.1'].includes(url.hostname) ||
+      !['/pesto_guards_test', '/pesto_full_test'].includes(url.pathname) ||
+      url.search
+    ) {
+      throw new Error('Use a disposable local guards test database')
+    }
+    expect(await db.user.count()).toBe(0)
+    const accounts = [0, 1, 2].map(() =>
+      credentials(randomUUID() + '@example.com')
+    )
+    const emails = accounts.map((a) => a.email)
+    const marker = randomUUID()
+    const activeAdmins = { role: 100, isSuspend: false, deletedAt: null }
+    try {
+      const [a, b, c] = accounts
+      const admin = await login('sign-up/email', a)
+      const other = await login('sign-up/email', b)
+      const member = await login('sign-up/email', c)
+      await login('sign-in/email', c)
+      const current = (cookie: string) => run(cookie, requireActiveSession)
+      const alice = (await current(admin)).user.id
+      const bob = (await current(other)).user.id
+      const captured = await current(member)
+      const userId = captured.user.id
+      const sessions = () => db.session.count({ where: { userId } })
+      expect(await sessions()).toBe(2)
+      await expect(run(member, requireAdmin)).rejects.toMatchObject({
+        code: 'FORBIDDEN'
+      })
+      expect(await run(member, () => getSafeUserProfileDTO(alice))).toBeNull()
+      expect(await run(member, () => getUserPasskeys(alice))).toEqual([])
+      const command = async (targetId: string) => ({
+        expectedUpdatedAt: (
+          await db.user.findUniqueOrThrow({ where: { id: targetId } })
+        ).updatedAt.toISOString(),
+        targetId,
+        reason: marker,
+        requestId: randomUUID()
+      })
+      const self = await command(alice)
+      await expect(
+        run(admin, () =>
+          changeUserAccess({ ...self, action: 'user.suspend', isSuspend: true })
+        )
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      await expect(
+        run(admin, () =>
+          changeUserAccess({ ...self, action: 'user.role', role: 1 })
+        )
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' })
+
+      const suspension = {
+        ...(await command(userId)),
+        action: 'user.suspend' as const,
+        isSuspend: true
+      }
+      const write = {
+        poster: 'Test',
+        content: marker,
+        expiration: -1,
+        syntax: 'text',
+        redirect: false
+      }
+      const gist = await run(member, () => createGistAction(write))
+      const pasteId = gist?.data?.id
+      if (!pasteId) throw new Error('Active account could not create a Gist')
+      const comment = await run(member, () =>
+        createCommentAction({
+          pasteId,
+          content: marker,
+          clientMutationId: randomUUID()
+        })
+      )
+      expect(comment?.data?.id).toBeTruthy()
+      const revision = await run(member, () =>
+        commitPasteRevisionAction({ ...write, pasteId, content: 'revision' })
+      )
+      expect(revision?.data?.version).toBe(2)
+
+      // A duplicate audit key forces the final INSERT to fail. The status and
+      // both session rows must survive the aborted transaction.
+      const duplicate = await db.adminAuditLog.create({
+        data: {
+          actorKind: 'admin',
+          actorId: alice,
+          action: suspension.action,
+          requestId: suspension.requestId,
+          targetType: 'user',
+          targetId: userId,
+          reason: marker
+        }
+      })
+      await expect(
+        run(admin, () => changeUserAccess(suspension))
+      ).rejects.toMatchObject({ code: 'P2002' })
+      expect(await sessions()).toBe(2)
+      await current(member)
+      await db.adminAuditLog.delete({ where: { id: duplicate.id } })
+      await run(admin, () => changeUserAccess(suspension))
+      expect(await sessions()).toBe(0)
+      // An in-flight adapter insert that passed its initial login check must
+      // also be rejected at the database boundary.
+      await expect(
+        db.session.create({
+          data: {
+            userId,
+            token: randomUUID(),
+            expiresAt: new Date(Date.now() + 60000)
+          }
+        })
+      ).rejects.toThrow(/Inactive session owner|constraint/i)
+      const audit = await db.adminAuditLog.findFirstOrThrow({
+        where: { requestId: suspension.requestId }
+      })
+      expect(audit.beforeState).toEqual({ role: 1, isSuspend: false })
+      expect(audit.afterState).toEqual({ role: 1, isSuspend: true })
+      await expect(current(member)).rejects.toMatchObject({
+        code: 'UNAUTHORIZED'
+      })
+      expect(await run(member, getCurrentActiveUser)).toBeNull()
+      expect(await run(member, () => getSafeUserProfileDTO(userId))).toBeNull()
+      const denied = await post('sign-in/email', c)
+      expect(denied.status).toBe(403)
+      expect(
+        (await post('update-user', { name: 'Suspended' }, member)).ok
+      ).toBe(false)
+      const blocked = await run(member, () => submitPasteNormalAction(write))
+      expect(blocked?.serverError?.code).toBe('UNAUTHORIZED')
+      expect(expire).toHaveBeenCalledWith(
+        'better-auth.session_token',
+        '',
+        expect.objectContaining({ maxAge: 0 })
+      )
+      expect(
+        (await run(member, () => createGistAction(write)))?.serverError?.code
+      ).toBe('UNAUTHORIZED')
+      expect(
+        (
+          await run(member, () =>
+            commitPasteRevisionAction({ ...write, pasteId })
+          )
+        )?.serverError?.code
+      ).toBe('UNAUTHORIZED')
+      expect(
+        (
+          await run(member, () =>
+            createCommentAction({
+              pasteId,
+              content: marker,
+              clientMutationId: randomUUID()
+            })
+          )
+        )?.serverError?.code
+      ).toBe('UNAUTHORIZED')
+      const mutation = vi.fn()
+      await expect(
+        withActiveWriter(captured.session, mutation)
+      ).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+      expect(mutation).not.toHaveBeenCalled()
+      expect(await db.paste.count({ where: { poster: 'Test' } })).toBe(1)
+      const release = await command(userId)
+      await run(admin, () =>
+        changeUserAccess({
+          ...release,
+          action: 'user.suspend',
+          isSuspend: false
+        })
+      )
+      await expect(current(member)).rejects.toMatchObject({
+        code: 'UNAUTHORIZED'
+      })
+      const renewed = await login('sign-in/email', c)
+      await current(renewed)
+
+      // Simulate an out-of-band suspension with a session due for renewal.
+      await db.session.updateMany({
+        where: { userId },
+        data: { expiresAt: new Date(Date.now() + 60000) }
+      })
+      await db.user.update({ where: { id: userId }, data: { isSuspend: true } })
+      await expect(
+        db.session.updateMany({
+          where: { userId },
+          data: { expiresAt: new Date(Date.now() + 120000) }
+        })
+      ).rejects.toThrow(/Inactive session owner|constraint/i)
+      const refresh = await auth.handler(
+        new Request(origin + '/api/auth/get-session', {
+          headers: { cookie: renewed }
+        })
+      )
+      expect(await refresh.json()).toBeNull()
+      expect(await sessions()).toBe(0)
+
+      const elevate = await command(bob)
+      await run(admin, () =>
+        changeUserAccess({ ...elevate, action: 'user.role', role: 100 })
+      )
+      await expect(current(other)).rejects.toMatchObject({
+        code: 'UNAUTHORIZED'
+      })
+      const adminB = await login('sign-in/email', b)
+      const demoteA = await command(alice)
+      const demoteB = await command(bob)
+      const race = await Promise.allSettled([
+        run(admin, () =>
+          changeUserAccess({ ...demoteB, action: 'user.role', role: 1 })
+        ),
+        run(adminB, () =>
+          changeUserAccess({ ...demoteA, action: 'user.role', role: 1 })
+        )
+      ])
+      expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+      const loser = race.find((result) => result.status === 'rejected')
+      expect(['UNAUTHORIZED', 'FORBIDDEN']).toContain(loser?.reason?.code)
+      expect(await db.user.count({ where: activeAdmins })).toBe(1)
+      expect(await db.adminAuditLog.count({ where: { reason: marker } })).toBe(
+        4
+      )
+    } finally {
+      await db.paste.deleteMany({ where: { user: { email: { in: emails } } } })
+      await db.adminAuditLog.deleteMany({ where: { reason: marker } })
+      await db.user.deleteMany({ where: { email: { in: emails } } })
+      await db.$disconnect()
+    }
+  },
+  30000
+)

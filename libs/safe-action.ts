@@ -1,57 +1,17 @@
-import {
-  getCurrentSession,
-  getCurrentUserAuthRecord,
-  isSessionFresh
-} from '@/libs/dal/auth'
+import { ActionError, type ActionServerError } from '@/libs/action-error'
+import { requireActiveSession, requireAdmin } from '@/libs/dal/admin/auth'
+import { isSessionFresh } from '@/libs/dal/auth'
 import { getTranslations } from 'next-intl/server'
 import { createSafeActionClient } from 'next-safe-action'
 import crypto from 'node:crypto'
 import 'server-only'
 import { z } from 'zod'
 
-export type ActionErrorCode =
-  | 'UNAUTHORIZED'
-  | 'ACCOUNT_SUSPENDED'
-  | 'STEP_UP_REQUIRED'
-  | 'VALIDATION_FAILED'
-  | 'NO_AUTHENTICATOR_FOUND'
-  | 'LAST_AUTH_METHOD'
-  | 'EMAIL_ALREADY_TAKEN'
-  | 'INVALID_CREDENTIALS'
-  | 'WEBAUTHN_INVALID'
-  | 'NOT_FOUND'
-  | 'CONFLICT'
-  | 'OPERATION_FAILED'
-  | 'INTERNAL_ERROR'
-
-export type ActionServerError = {
-  code: ActionErrorCode
-  message: string
-  traceId?: string
-}
-
-export class ActionError extends Error {
-  readonly code: ActionErrorCode
-  readonly messageKey: string
-  readonly values?: Record<string, string | number>
-  readonly fallbackMessage?: string
-
-  constructor(
-    code: ActionErrorCode,
-    messageKey: string,
-    options?: {
-      values?: Record<string, string | number>
-      fallbackMessage?: string
-    }
-  ) {
-    super(options?.fallbackMessage ?? messageKey)
-    this.name = 'ActionError'
-    this.code = code
-    this.messageKey = messageKey
-    this.values = options?.values
-    this.fallbackMessage = options?.fallbackMessage
-  }
-}
+export {
+  ActionError,
+  type ActionErrorCode,
+  type ActionServerError
+} from '@/libs/action-error'
 
 export async function resolveServerMessage(
   messageKey: string,
@@ -130,41 +90,12 @@ export const publicActionClient = createSafeActionClient({
  * - Re-verifies user exists, is not deleted, and is not suspended on every write
  */
 export const authActionClient = publicActionClient.use(async ({ next }) => {
-  const session = await getCurrentSession()
-  if (!session?.user?.id) {
-    throw new ActionError('UNAUTHORIZED', 'errors.unauthorized', {
-      fallbackMessage: 'Authentication required.'
-    })
-  }
+  return next({ ctx: await requireActiveSession() })
+})
 
-  const user = await getCurrentUserAuthRecord()
-  if (!user || user.deletedAt) {
-    throw new ActionError('UNAUTHORIZED', 'errors.unauthorized', {
-      fallbackMessage: 'Authentication required.'
-    })
-  }
-
-  if (user.isSuspend) {
-    throw new ActionError('ACCOUNT_SUSPENDED', 'errors.account_suspended', {
-      fallbackMessage: 'Your account has been suspended.'
-    })
-  }
-
-  return next({
-    ctx: {
-      session,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        avatar: user.avatar,
-        website: user.website,
-        bio: user.bio,
-        role: user.role,
-        isSuspend: user.isSuspend
-      }
-    }
-  })
+// Mutating admin actions require a fresh, live administrator session by default.
+export const adminActionClient = publicActionClient.use(async ({ next }) => {
+  return next({ ctx: await requireAdmin({ fresh: true }) })
 })
 
 /**

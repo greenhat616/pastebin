@@ -1,4 +1,5 @@
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
+import { requireActiveSession } from '@/libs/dal/admin/auth'
 import client, { pasteTable } from '@/libs/prisma/client'
 import { isPasteVisible, visiblePasteWhere } from '@/libs/prisma/visibility'
 import { env } from '@/env.mjs'
@@ -211,6 +212,7 @@ export const getVisibleRawPasteById = cache(async (cuid: string) => {
  */
 export const getUserVisibleSnippets = cache(
   async (userId: string): Promise<UserVisibleSnippetDTO[]> => {
+    if ((await requireActiveSession()).user.id !== userId) return []
     return client.$queryRaw<UserVisibleSnippetDTO[]>`
     SELECT id, title, description, excerpt, syntax, type,
       current_version AS "currentVersion", created_at AS "createdAt",
@@ -227,6 +229,7 @@ export const getUserVisibleSnippets = cache(
 // The board filters its three visible labels locally. Only fetch matching IDs
 // for overflow filenames. strpos keeps % and _ literal in filename searches.
 export async function searchExtraFilenames(userId: string, query: string) {
+  if ((await requireActiveSession()).user.id !== userId) return []
   const matches = await client.$queryRaw<{ id: string }[]>`
  SELECT id FROM ${pasteTable()}
  WHERE user_id = ${userId} AND deleted_at IS NULL

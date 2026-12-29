@@ -12,7 +12,7 @@ const {
   mockRevalidateTag
 } = vi.hoisted(() => {
   const prismaObj = {
-    $queryRaw: vi.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([{ role: 1 }]),
     paste: {
       create: vi.fn(),
       findFirst: vi.fn(),
@@ -64,7 +64,9 @@ vi.mock('@/env.mjs', () => ({
     AUTH_GOOGLE_SECRET: 'google-secret'
   }
 }))
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('@/libs/prisma/client', () => ({
+  appTable: (name: string) => name,
   default: mockPrisma,
   pasteTable: () => 'pastes'
 }))
@@ -283,7 +285,12 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
     })
     expect(mockPrisma.paste.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'gist_1' },
+        where: expect.objectContaining({
+          id: 'gist_1',
+          userId: 'user-1',
+          deletedAt: null,
+          OR: expect.any(Array)
+        }),
         data: expect.objectContaining({
           type: PasteType.Gist,
           currentVersion: 2,

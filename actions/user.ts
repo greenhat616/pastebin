@@ -1,7 +1,7 @@
 'use server'
 
 import type { Prisma } from '@/generated/prisma/client'
-import client from '@/libs/prisma/client'
+import { withActiveWriter } from '@/libs/dal/write-session'
 import { authActionClient, stepUpActionClient } from '@/libs/safe-action'
 import { hashPassword, parseUserExtraFields } from '@/libs/services/users/user'
 import { ChangePasswordSchema, UserProfileSchema } from '@/libs/validation/user'
@@ -19,19 +19,24 @@ export const modifyProfileAction = authActionClient
   .inputSchema(UserProfileSchema)
   .outputSchema(SafeProfileOutputSchema)
   .action(async ({ parsedInput, ctx }) => {
-    const updated = await client.user.update({
-      where: { id: ctx.user.id },
-      data: {
-        name: parsedInput.name,
-        website: parsedInput.website ? parsedInput.website : null,
-        bio: parsedInput.bio ? parsedInput.bio : null
-      },
-      select: {
-        name: true,
-        website: true,
-        bio: true
-      }
-    })
+    const updated = await withActiveWriter(
+      ctx.session,
+      (tx) =>
+        tx.user.update({
+          where: { id: ctx.user.id },
+          data: {
+            name: parsedInput.name,
+            website: parsedInput.website ? parsedInput.website : null,
+            bio: parsedInput.bio ? parsedInput.bio : null
+          },
+          select: {
+            name: true,
+            website: true,
+            bio: true
+          }
+        }),
+      true
+    )
 
     revalidatePath('/dashboard/settings')
     return {
@@ -52,53 +57,56 @@ export const modifyPasswordAction = stepUpActionClient
   .inputSchema(ChangePasswordSchema)
   .outputSchema(z.object({ updated: z.literal(true) }))
   .action(async ({ parsedInput, ctx }) => {
-    const currentUser = await client.user.findUnique({
-      where: { id: ctx.user.id },
-      select: { extraFields: true }
-    })
-    const nextExtraFields: Prisma.InputJsonObject = {
-      ...(parseUserExtraFields(
-        currentUser?.extraFields
-      ) as Prisma.InputJsonObject),
-      hasPassword: true,
-      passwordGenerated: false
-    }
-
     const hashedPassword = await hashPassword(parsedInput.password)
+    await withActiveWriter(
+      ctx.session,
+      async (tx) => {
+        const currentUser = await tx.user.findUnique({
+          where: { id: ctx.user.id },
+          select: { extraFields: true }
+        })
+        const nextExtraFields: Prisma.InputJsonObject = {
+          ...(parseUserExtraFields(
+            currentUser?.extraFields
+          ) as Prisma.InputJsonObject),
+          hasPassword: true,
+          passwordGenerated: false
+        }
 
-    await client.$transaction(async (tx) => {
-      await tx.account.upsert({
-        where: {
-          providerId_accountId: {
+        await tx.account.upsert({
+          where: {
+            providerId_accountId: {
+              providerId: 'credential',
+              accountId: ctx.user.id
+            }
+          },
+          update: {
+            password: hashedPassword
+          },
+          create: {
+            userId: ctx.user.id,
             providerId: 'credential',
-            accountId: ctx.user.id
+            accountId: ctx.user.id,
+            password: hashedPassword
           }
-        },
-        update: {
-          password: hashedPassword
-        },
-        create: {
-          userId: ctx.user.id,
-          providerId: 'credential',
-          accountId: ctx.user.id,
-          password: hashedPassword
-        }
-      })
+        })
 
-      await tx.user.update({
-        where: { id: ctx.user.id },
-        data: {
-          extraFields: nextExtraFields
-        }
-      })
+        await tx.user.update({
+          where: { id: ctx.user.id },
+          data: {
+            extraFields: nextExtraFields
+          }
+        })
 
-      await tx.session.deleteMany({
-        where: {
-          userId: ctx.user.id,
-          id: { not: ctx.session.session.id }
-        }
-      })
-    })
+        await tx.session.deleteMany({
+          where: {
+            userId: ctx.user.id,
+            id: { not: ctx.session.session.id }
+          }
+        })
+      },
+      true
+    )
 
     return { updated: true as const }
   })

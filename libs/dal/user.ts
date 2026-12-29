@@ -1,5 +1,5 @@
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import client from '@/libs/prisma/client'
 import { cache } from 'react'
 import 'server-only'
@@ -38,8 +38,9 @@ export type SafePasskeyDTO = {
  */
 export const getSafeUserProfileDTO = cache(
   async (userId?: string): Promise<SafeUserProfileDTO | null> => {
-    const resolvedUserId = userId ?? (await getCurrentSession())?.user?.id
-    if (!resolvedUserId) return null
+    const resolvedUserId = (await getCurrentActiveUser())?.id
+    if (!resolvedUserId || (userId !== undefined && userId !== resolvedUserId))
+      return null
 
     const user = await client.user.findUnique({
       where: {
@@ -67,6 +68,7 @@ export type LinkedOAuthAccountDTO = {
  */
 export const getUserLinkedAccounts = cache(
   async (userId: string): Promise<LinkedOAuthAccountDTO[]> => {
+    if ((await getCurrentActiveUser())?.id !== userId) return []
     return client.account.findMany({
       where: {
         userId,
@@ -96,6 +98,7 @@ export const getUserLinkedAccountProviders = cache(
  */
 export const getUserPasskeys = cache(
   async (userId: string): Promise<SafePasskeyDTO[]> => {
+    if ((await getCurrentActiveUser())?.id !== userId) return []
     const passkeys = await client.passkey.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },

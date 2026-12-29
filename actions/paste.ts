@@ -1,7 +1,9 @@
 'use server'
 
 import { PasteType } from '@/enums/paste'
-import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
+import { optionalPasteWriter } from '@/libs/dal/paste-writer'
+import { withActiveWriter } from '@/libs/dal/write-session'
+import type { Prisma } from '@/generated/prisma/client'
 import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache, searchExtraFilenames } from '@/libs/dal/paste'
 import { matchMultiFilePairs, type RevisionDiffTokensMap } from '@/libs/diff'
@@ -103,23 +105,8 @@ export const submitPasteNormalAction = publicActionClient
   .inputSchema(CreateNormalSnippetFormSchema)
   .outputSchema(z.object({ id: z.string() }))
   .action(async ({ parsedInput }) => {
-    const session = await getCurrentSession()
-    let userId: string | null = null
-
-    if (session?.user?.id) {
-      const user = await getCurrentUserAuthRecord()
-      if (!user || user.deletedAt) {
-        throw new ActionError('UNAUTHORIZED', 'errors.unauthorized', {
-          fallbackMessage: 'Authentication required.'
-        })
-      }
-      if (user.isSuspend) {
-        throw new ActionError('ACCOUNT_SUSPENDED', 'errors.account_suspended', {
-          fallbackMessage: 'Your account has been suspended.'
-        })
-      }
-      userId = user.id
-    }
+    const writer = await optionalPasteWriter()
+    const userId = writer?.user.id ?? null
 
     const content: Content[] = [
       {
@@ -134,26 +121,31 @@ export const submitPasteNormalAction = publicActionClient
     const description = normalizeDescription(parsedInput.description)
     const excerpt = computeExcerpt(parsedInput.content)
 
-    const newPaste = await client.paste.create({
-      data: {
-        title,
-        description,
-        excerpt,
-        syntax: parsedInput.syntax,
-        type: PasteType.Normal,
-        currentVersion: 1,
-        content,
-        poster: parsedInput.poster,
-        userId,
-        expiredAt:
-          parsedInput.expiration === -1
-            ? null
-            : new Date(Date.now() + parsedInput.expiration * 1000)
-      },
-      select: {
-        id: true
-      }
-    })
+    const create = (tx: Prisma.TransactionClient) =>
+      tx.paste.create({
+        data: {
+          title,
+          description,
+          excerpt,
+          syntax: parsedInput.syntax,
+          type: PasteType.Normal,
+          currentVersion: 1,
+          content,
+          poster: parsedInput.poster,
+          userId,
+          expiredAt:
+            parsedInput.expiration === -1
+              ? null
+              : new Date(Date.now() + parsedInput.expiration * 1000)
+        },
+        select: {
+          id: true
+        }
+      })
+
+    const newPaste = writer
+      ? await withActiveWriter(writer.session, create)
+      : await create(client)
 
     if (parsedInput.redirect) {
       redirect(`/v/${newPaste.id}`)
@@ -181,7 +173,7 @@ export const createGistAction = authActionClient
         ? null
         : new Date(Date.now() + parsedInput.expiration * 1000)
 
-    const newPaste = await client.$transaction(async (tx) => {
+    const newPaste = await withActiveWriter(ctx.session, async (tx) => {
       const created = await tx.paste.create({
         data: {
           title,
@@ -245,7 +237,7 @@ export const commitPasteRevisionAction = authActionClient
     const existing = await client.paste.findFirst({
       where: {
         id: parsedInput.pasteId,
-        deletedAt: null
+        ...visiblePasteWhere()
       },
       select: {
         id: true,
@@ -271,7 +263,7 @@ export const commitPasteRevisionAction = authActionClient
       (existing.content ?? []) as Content[]
     )
     const excerpt = computeExcerpt(content[0].content)
-    const result = await client.$transaction(async (tx) => {
+    const result = await withActiveWriter(ctx.session, async (tx) => {
       const existingRevisions = await tx.pasteRevision.findMany({
         where: { pasteId: existing.id },
         orderBy: { version: 'desc' },
@@ -322,7 +314,12 @@ export const commitPasteRevisionAction = authActionClient
         parsedInput.commitMessage?.trim() || `Update to v${nextVersion}`
 
       await tx.paste.update({
-        where: { id: existing.id },
+        where: {
+          ...visiblePasteWhere(),
+          id: existing.id,
+          userId: ctx.user.id,
+          currentVersion: existing.currentVersion
+        },
         data: {
           title,
           description,
@@ -371,7 +368,7 @@ export const revertPasteRevisionAction = authActionClient
     const existing = await client.paste.findFirst({
       where: {
         id: parsedInput.pasteId,
-        deletedAt: null
+        ...visiblePasteWhere()
       },
       select: {
         id: true,
@@ -403,7 +400,7 @@ export const revertPasteRevisionAction = authActionClient
     const targetText = targetFirst?.content ?? ''
     const excerpt = computeExcerpt(targetText)
     const nextContent = target.content as Content[]
-    const result = await client.$transaction(async (tx) => {
+    const result = await withActiveWriter(ctx.session, async (tx) => {
       const latest = await tx.pasteRevision.findFirst({
         where: { pasteId: existing.id },
         orderBy: { version: 'desc' },
@@ -421,7 +418,12 @@ export const revertPasteRevisionAction = authActionClient
       const message = `Revert to v${target.version} (${target.shortHash})`
 
       await tx.paste.update({
-        where: { id: existing.id },
+        where: {
+          ...visiblePasteWhere(),
+          id: existing.id,
+          userId: ctx.user.id,
+          currentVersion: existing.currentVersion
+        },
         data: {
           title: target.title,
           description: target.description,
@@ -470,7 +472,7 @@ export const upgradePasteToGistAction = authActionClient
     const existing = await client.paste.findFirst({
       where: {
         id: parsedInput.pasteId,
-        deletedAt: null
+        ...visiblePasteWhere()
       },
       select: {
         id: true,
@@ -508,7 +510,7 @@ export const upgradePasteToGistAction = authActionClient
         filename: file.filename || defaultFilename(file.syntax, i + 1)
       })
     )
-    const result = await client.$transaction(async (tx) => {
+    const result = await withActiveWriter(ctx.session, async (tx) => {
       const existingRev = await tx.pasteRevision.findFirst({
         where: { pasteId: existing.id },
         orderBy: { version: 'desc' },
@@ -521,7 +523,12 @@ export const upgradePasteToGistAction = authActionClient
       )
 
       await tx.paste.update({
-        where: { id: existing.id },
+        where: {
+          ...visiblePasteWhere(),
+          id: existing.id,
+          userId: ctx.user.id,
+          currentVersion: existing.currentVersion
+        },
         data: {
           type: PasteType.Gist,
           title,
@@ -573,16 +580,18 @@ export const deletePasteAction = authActionClient
   .inputSchema(z.object({ id: z.string().min(1) }))
   .outputSchema(z.object({ id: z.string() }))
   .action(async ({ parsedInput, ctx }) => {
-    const res = await client.paste.updateMany({
-      where: {
-        id: parsedInput.id,
-        userId: ctx.user.id,
-        deletedAt: null
-      },
-      data: {
-        deletedAt: new Date()
-      }
-    })
+    const res = await withActiveWriter(ctx.session, (tx) =>
+      tx.paste.updateMany({
+        where: {
+          id: parsedInput.id,
+          userId: ctx.user.id,
+          deletedAt: null
+        },
+        data: {
+          deletedAt: new Date()
+        }
+      })
+    )
     if (res.count === 0) {
       throw new ActionError('NOT_FOUND', 'errors.not_found', {
         fallbackMessage: 'Requested resource was not found.'

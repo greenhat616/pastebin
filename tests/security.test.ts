@@ -31,6 +31,7 @@ const { mockGetServerSession, mockRedirect, mockPrisma, mockEnv } = vi.hoisted(
       comment: {
         deleteMany: vi.fn()
       },
+      $queryRaw: vi.fn().mockResolvedValue([{ role: 1 }]),
       $transaction: vi.fn()
     }
 
@@ -96,6 +97,7 @@ vi.mock('@/libs/auth', () => ({
   getServerSession: mockGetServerSession
 }))
 vi.mock('@/libs/prisma/client', () => ({
+  appTable: (name: string) => name,
   default: mockPrisma
 }))
 vi.mock('@/libs/auth/providers', () => ({
@@ -233,7 +235,12 @@ describe('Security Regression Tests', () => {
       mockPrisma.passkey.findMany.mockResolvedValue([])
 
       await ProfileSection()
-      const queryArg = mockPrisma.user.findUnique.mock.calls[0][0]
+      const queryArg = mockPrisma.user.findUnique.mock.calls.find(
+        ([arg]) => !('role' in arg.select)
+      )![0]
+      for (const [arg] of mockPrisma.user.findUnique.mock.calls) {
+        expect(arg.select).not.toHaveProperty('password')
+      }
       expect(queryArg.select).toEqual({
         id: true,
         email: true,

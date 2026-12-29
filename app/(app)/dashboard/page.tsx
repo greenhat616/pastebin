@@ -1,5 +1,5 @@
 import { pageMetadata } from '@/libs/metadata'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { formatFullDate } from '@/utils/formatter'
 import { getLocale, getTimeZone, getTranslations } from 'next-intl/server'
 import Header from './_components/header'
@@ -10,8 +10,8 @@ export function generateMetadata() {
 }
 
 export default async function DashboardPage() {
-  const [session, locale, t] = await Promise.all([
-    getCurrentSession(),
+  const [viewer, locale, t] = await Promise.all([
+    getCurrentActiveUser(),
     getLocale(),
     getTranslations('dashboard.overview')
   ])
@@ -22,7 +22,7 @@ export default async function DashboardPage() {
       <Header
         heading={t('heading')}
         text={t('welcome', {
-          name: session?.user.name || '',
+          name: viewer?.name || '',
           date: now
         })}
       />

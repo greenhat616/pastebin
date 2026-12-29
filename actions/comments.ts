@@ -19,6 +19,7 @@ import {
   deleteInput
 } from '@/libs/comments/validation'
 import client from '@/libs/prisma/client'
+import { withActiveWriter } from '@/libs/dal/write-session'
 import { visiblePasteWhere } from '@/libs/prisma/visibility'
 import { ActionError, authActionClient } from '@/libs/safe-action'
 import type { Content } from '@/libs/validation/paste'
@@ -95,7 +96,7 @@ export const createCommentAction = builtin
       targetRevision
     } = input
     const userId = ctx.user.id
-    const id = await client.$transaction(async (tx) => {
+    const id = await withActiveWriter(ctx.session, async (tx) => {
       const paste = await visible(tx, pasteId)
       const replay = async () => {
         const existing = await tx.comment.findFirst({
@@ -210,7 +211,7 @@ export const updateCommentAction = builtin
   .inputSchema(updateInput)
   .action(async ({ parsedInput: input, ctx }) => {
     const { pasteId, commentId, expectedVersion, content } = input
-    await client.$transaction(async (tx) => {
+    await withActiveWriter(ctx.session, async (tx) => {
       const paste = await visible(tx, pasteId)
       const { mentions, excerpt } = await analyzeForWrite(
         tx,
@@ -244,7 +245,7 @@ export const deleteCommentAction = builtin
   .inputSchema(deleteInput)
   .action(
     async ({ parsedInput: { pasteId, commentId, expectedVersion }, ctx }) => {
-      await client.$transaction(async (tx) => {
+      await withActiveWriter(ctx.session, async (tx) => {
         await visible(tx, pasteId)
         const id = BigInt(commentId)
         const result = await tx.comment.updateMany({
@@ -279,7 +280,7 @@ export const resolveCommentThreadAction = builtin
       parsedInput: { pasteId, commentId, expectedVersion, resolved },
       ctx
     }) => {
-      await client.$transaction(async (tx) => {
+      await withActiveWriter(ctx.session, async (tx) => {
         const paste = await visible(tx, pasteId)
         const { count } = await tx.comment.updateMany({
           where: {

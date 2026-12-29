@@ -155,6 +155,9 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
 
     it('configures Pesto brand name, allowUnlinkingAll: false, and blocks suspended/deleted users in session.create.before hook', async () => {
       expect(betterAuthInstance.options.appName).toBe('Pesto')
+      expect(betterAuthInstance.options.session?.cookieCache?.enabled).toBe(
+        false
+      )
       expect(
         betterAuthInstance.options.account?.accountLinking?.allowUnlinkingAll
       ).toBe(false)
@@ -418,7 +421,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       }
     })
 
-    it('redirects authenticated requests on /auth/signin to sanitized callbackUrl and allows /dashboard', async () => {
+    it('defers signin redirects to live auth and allows /dashboard', async () => {
       const signedInAuthReq = new NextRequest(
         'http://localhost:3000/en/auth/signin?callbackUrl=https://evil.com/steal',
         {
@@ -429,7 +432,19 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       )
       const authRedirect = await proxy(signedInAuthReq)
       expect(authRedirect.status).toBe(307)
-      expect(new URL(authRedirect.headers.get('location')!).pathname).toBe('/')
+      expect(new URL(authRedirect.headers.get('location')!).pathname).toBe(
+        '/auth/signin'
+      )
+      const signIn = await proxy(
+        new NextRequest(
+          'http://localhost:3000/auth/signin?callbackUrl=https://evil.com',
+          { headers: signedInAuthReq.headers }
+        )
+      )
+      expect(signIn.headers.get('location')).toBeNull()
+      expect(signIn.headers.get('x-middleware-request-x-pesto-callback')).toBe(
+        '/'
+      )
       expect(authRedirect.cookies.get('NEXT_LOCALE')?.value).toBe('en')
 
       const signedInDashReq = new NextRequest(

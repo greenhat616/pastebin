@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
-import { getCurrentSession } from '@/libs/dal/auth'
+import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
@@ -9,8 +9,8 @@ import Announcement from './_components/home/Announcement'
 import { CreateSnippetForm } from './_components/home/form'
 
 async function HomeContent() {
-  const [session, locale, messages] = await Promise.all([
-    getCurrentSession(),
+  const [viewer, locale, messages] = await Promise.all([
+    getCurrentActiveUser(),
     getLocale(),
     getMessages()
   ])
@@ -24,8 +24,8 @@ async function HomeContent() {
         messages={pick(messages, 'components', 'home') as AbstractIntlMessages}
       >
         <CreateSnippetForm
-          nickname={session ? session.user.name || undefined : undefined}
-          isAuthenticated={Boolean(session?.user?.id)}
+          nickname={viewer ? viewer.name || undefined : undefined}
+          isAuthenticated={Boolean(viewer?.id)}
         />
       </IntlClientProvider>
     </div>

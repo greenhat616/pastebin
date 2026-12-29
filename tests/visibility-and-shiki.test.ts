@@ -20,6 +20,16 @@ const {
   mockToasterCreate
 } = vi.hoisted(() => ({
   mockPrisma: {
+    user: {
+      findUnique: vi.fn(async () => ({
+        id: 'user-1',
+        name: 'Alice',
+        email: 'alice@example.com',
+        isSuspend: false,
+        deletedAt: null,
+        role: 1
+      }))
+    },
     $queryRaw: vi.fn(),
     paste: {
       findFirst: vi.fn(),
