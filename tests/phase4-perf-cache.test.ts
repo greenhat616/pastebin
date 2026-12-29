@@ -194,7 +194,7 @@ describe('Phase 4: React Compiler, Native Intl, Tailwind v4 & Next 16 Cache Comp
       // Before expiry: returns cached rendered paste and tags cache
       const before = await getVisibleRenderedPaste('cuid-123', fixedNow)
       expect(before).not.toBeNull()
-      expect(before?.renderedHtml).toBe(
+      expect(before?.files[0].renderedHtml).toBe(
         '<pre><code>const answer = 42</code></pre>'
       )
       expect(mockCacheTag).toHaveBeenCalledWith('paste-cuid-123')

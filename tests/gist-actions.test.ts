@@ -12,6 +12,7 @@ const {
   mockRevalidateTag
 } = vi.hoisted(() => {
   const prismaObj = {
+    $queryRaw: vi.fn(),
     paste: {
       create: vi.fn(),
       findFirst: vi.fn(),
@@ -63,7 +64,10 @@ vi.mock('@/env.mjs', () => ({
     AUTH_GOOGLE_SECRET: 'google-secret'
   }
 }))
-vi.mock('@/libs/prisma/client', () => ({ default: mockPrisma }))
+vi.mock('@/libs/prisma/client', () => ({
+  default: mockPrisma,
+  pasteTable: () => 'pastes'
+}))
 vi.mock('@/libs/dal/auth', () => ({
   getCurrentSession: mockGetCurrentSession,
   getCurrentUserAuthRecord: mockGetCurrentUserAuthRecord
@@ -92,6 +96,7 @@ vi.mock('next-intl/server', () => ({
 }))
 
 import {
+  searchExtraFilenamesAction,
   commitPasteRevisionAction,
   createGistAction,
   revertPasteRevisionAction,
@@ -376,21 +381,67 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
     })
   })
 
-  it('getUserVisibleSnippets selects metadata fields while keeping content: false', async () => {
-    mockPrisma.paste.findMany.mockResolvedValueOnce([])
-    await getUserVisibleSnippets('user-1')
-    expect(mockPrisma.paste.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.objectContaining({
-          id: true,
-          title: true,
-          description: true,
-          excerpt: true,
-          type: true,
-          currentVersion: true,
-          content: false
-        })
-      })
+  it('scopes overflow searches to the authenticated owner and treats filenames literally', async () => {
+    mockPrisma.$queryRaw.mockResolvedValueOnce([{ id: 'hit' }])
+    const res = await searchExtraFilenamesAction({ query: 'test_%.ts' })
+    expect(res?.data).toEqual(['hit'])
+    expect(mockPrisma.$queryRaw).toHaveBeenCalledWith(
+      expect.any(Array),
+      'pastes',
+      'user-1',
+      expect.any(Date),
+      'test_%.ts'
     )
+    expect(mockPrisma.$queryRaw.mock.calls[0][0].join('?')).toContain(
+      'idx>3 AND strpos'
+    )
+  })
+  it('projects only the count and first three filenames alongside dashboard metadata', async () => {
+    mockPrisma.$queryRaw.mockResolvedValueOnce([])
+    await getUserVisibleSnippets('user-1')
+    const sql = mockPrisma.$queryRaw.mock.calls[0][0].join('?')
+    expect(sql).toContain('jsonb_array_length(content)')
+    expect(sql).toContain("content->2->>'filename'")
+    expect(sql).not.toMatch(/SELECT \*|,\s*content\s*,|->>'content'/i)
+  })
+  it('persists all files on create, commit and revert, with identical revision snapshots', async () => {
+    const files = ['a.ts', 'b.ts'].map((filename, i) => ({
+      id: 'f' + i,
+      filename,
+      type: PasteType.Gist as const,
+      syntax: 'typescript',
+      content: 'code' + i
+    }))
+    mockPrisma.paste.create.mockResolvedValue({ id: 'multi' })
+    await createGistAction({ files, redirect: false })
+    expect(mockPrisma.paste.create.mock.calls[0][0].data.content).toEqual(files)
+    const existing = {
+      id: 'multi',
+      userId: 'user-1',
+      currentVersion: 1,
+      content: files
+    }
+    mockPrisma.paste.findFirst.mockResolvedValue(existing)
+    mockPrisma.pasteRevision.findMany.mockResolvedValue([{ version: 1 }])
+    const changed = [files[1], { ...files[0], filename: 'renamed.ts' }]
+    await commitPasteRevisionAction({ pasteId: 'multi', files: changed })
+    expect(mockPrisma.paste.update.mock.calls[0][0].data).toMatchObject({
+      content: changed,
+      excerpt: 'code1'
+    })
+    mockPrisma.pasteRevision.findFirst
+      .mockResolvedValueOnce({
+        ...existing,
+        syntax: 'typescript',
+        version: 1,
+        title: 'old',
+        shortHash: 'abcdef'
+      })
+      .mockResolvedValueOnce({ version: 2 })
+    await revertPasteRevisionAction({ pasteId: 'multi', targetVersion: 1 })
+    expect(mockPrisma.paste.update.mock.calls[1][0].data.content).toEqual(files)
+    expect(
+      mockPrisma.pasteRevision.create.mock.calls.map(([x]) => x.data.content)
+    ).toEqual([files, changed, files])
   })
 })

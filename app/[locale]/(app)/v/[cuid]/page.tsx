@@ -71,12 +71,14 @@ function SnippetDetailHeader({
             </>
           )}
           <Tag size="sm" fontFamily="mono">
-            {getDisplayNameByLanguageID(data.syntax || 'text')}
+            {data.files.length > 1
+              ? t('file_count', { count: data.files.length })
+              : getDisplayNameByLanguageID(data.syntax || 'text')}
           </Tag>
         </Flex>
 
         <CodePreviewIntlProvider>
-          <DetailHeaderActions pasteId={data.id} />
+          <DetailHeaderActions />
         </CodePreviewIntlProvider>
       </Flex>
 
@@ -154,13 +156,7 @@ export default async function View(props: Props) {
           isOwner={isOwner}
           locale={locale}
         >
-          <CodePreview content={data.rawContent} language={data.syntax}>
-            <div
-              dangerouslySetInnerHTML={{
-                __html: data.renderedHtml
-              }}
-            />
-          </CodePreview>
+          <CodePreview files={data.files} pasteId={data.id} />
         </PasteDetailWorkbench>
       </CodePreviewIntlProvider>
     </div>

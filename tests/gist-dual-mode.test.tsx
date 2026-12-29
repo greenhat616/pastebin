@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import SnippetsBoard from '@/app/[locale]/(app)/dashboard/snippets/_components/snippets-board'
+import CodePreview from '@/app/[locale]/(app)/v/[cuid]/_components/CodePreview'
+import { FileDiffPanel } from '@/app/[locale]/(app)/v/[cuid]/_components/FileDiffPanel'
 import PasteDetailWorkbench from '@/app/[locale]/(app)/v/[cuid]/_components/PasteDetailWorkbench'
 import { CreateNormalSnippet } from '@/components/form'
 import { Provider } from '@/components/ui/provider'
@@ -10,11 +12,13 @@ import type {
   PasteRevisionDTO,
   UserVisibleSnippetDTO
 } from '@/libs/dal/paste'
-import { computeLineDiff } from '@/libs/diff'
+import { computeLineDiff, computeMultiFileDiff } from '@/libs/diff'
 import {
   clearDraft,
   DRAFT_STORAGE_KEY,
   DRAFT_TTL_MS,
+  primaryFile,
+  LEGACY_DRAFT_KEY,
   readDraft,
   writeDraft
 } from '@/libs/draft'
@@ -45,6 +49,9 @@ const {
 }))
 
 vi.mock('@/actions/paste', () => ({
+  searchExtraFilenamesAction: vi.fn(async ({ query }: { query: string }) => ({
+    data: query === 'fourth.md' ? ['gist_87654321'] : []
+  })),
   submitPasteNormalAction: mockSubmitPasteNormalAction,
   createGistAction: mockCreateGistAction,
   renderPastePreviewAction: mockRenderPastePreviewAction,
@@ -149,6 +156,37 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
   })
 
   describe('libs/draft (localStorage 24h TTL)', () => {
+    it('migrates v1 without refreshing TTL and preserves a recoverable copy on quota failure', () => {
+      const legacy = {
+        v: 1,
+        mode: 'gist',
+        title: 'keep',
+        savedAt: 10,
+        expiresAt: 1234,
+        content: 'hello',
+        syntax: 'python',
+        commitMessage: 'init'
+      }
+      localStorage.setItem(LEGACY_DRAFT_KEY, JSON.stringify(legacy))
+      const set = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementationOnce(() => {
+          throw Error('quota')
+        })
+      expect(readDraft(11)?.files[0].content).toBe('hello')
+      expect(localStorage.getItem(LEGACY_DRAFT_KEY)).toBeTruthy()
+      set.mockRestore()
+      expect(readDraft(12)).toMatchObject({
+        v: 2,
+        savedAt: 10,
+        expiresAt: 1234,
+        files: [primaryFile('hello', 'python')],
+        title: 'keep',
+        commitMessage: 'init'
+      })
+      expect(localStorage.getItem(LEGACY_DRAFT_KEY)).toBeNull()
+      expect(readDraft(1234)).toBeNull()
+    })
     it('persists, reads, expires after 24h TTL, and clears safely', () => {
       const t0 = 1_700_000_000_000
       const saved = writeDraft(
@@ -157,10 +195,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
           poster: 'Alice',
           title: 'My Draft',
           description: 'Desc',
-          syntax: 'typescript',
           expiration: -1,
           commitMessage: 'init',
-          content: 'const x = 1'
+          files: [primaryFile('const x = 1', 'typescript')]
         },
         t0
       )
@@ -168,7 +205,7 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
 
       const hydrated = readDraft(t0 + 1000)
       expect(hydrated?.title).toBe('My Draft')
-      expect(hydrated?.content).toBe('const x = 1')
+      expect(hydrated?.files[0].content).toBe('const x = 1')
 
       // Expired draft is automatically purged
       const expired = readDraft(t0 + DRAFT_TTL_MS + 1)
@@ -186,10 +223,9 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
           poster: 'Bob',
           title: '',
           description: '',
-          syntax: 'text',
           expiration: 1800,
           commitMessage: '',
-          content: 'abc'
+          files: [primaryFile('abc')]
         },
         t0
       )
@@ -278,9 +314,8 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
           poster: 'Alice',
           title: 'Versioned Helper',
           description: undefined,
-          syntax: 'text',
           expiration: -1,
-          content: 'export const version = 1',
+          files: [primaryFile('export const version = 1')],
           commitMessage: 'feat: initial helper',
           redirect: false
         })
@@ -288,16 +323,59 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       expect(onSuccess).toHaveBeenCalledWith('paste_gist_1')
     })
 
+    it('keeps additional files across Quick Paste and respects manual syntax overrides', async () => {
+      renderWithProviders(
+        <CreateNormalSnippet
+          isAuthenticated
+          defaultNickname="Alice"
+          initialMode="gist"
+          onSuccess={vi.fn()}
+        />
+      )
+      fireEvent.change(screen.getByLabelText('Content of file 1'), {
+        target: { value: 'one' }
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Add file' }))
+      const name = screen.getByLabelText('Filename 2')
+      fireEvent.change(name, { target: { value: 'app.ts' } })
+      expect(screen.getByLabelText('Language for file 2')).toHaveDisplayValue(
+        'Auto · typescript'
+      )
+      fireEvent.change(screen.getByLabelText('Language for file 2'), {
+        target: { value: 'python' }
+      })
+      fireEvent.change(name, { target: { value: 'FILE1.txt' } })
+      expect(screen.getByRole('alert')).toHaveTextContent('unique')
+      fireEvent.change(name, { target: { value: 'app.js' } })
+      fireEvent.change(screen.getByLabelText('Content of file 2'), {
+        target: { value: 'two' }
+      })
+      fireEvent.click(screen.getByTestId('mode-tab-quick'))
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+      await waitFor(() =>
+        expect(mockSubmitPasteNormalAction).toHaveBeenCalledWith(
+          expect.objectContaining({ content: 'one' })
+        )
+      )
+      await waitFor(() =>
+        expect(readDraft()?.files[1]).toMatchObject({
+          content: 'two',
+          syntax: 'python',
+          syntaxManual: true
+        })
+      )
+      fireEvent.click(screen.getByTestId('mode-tab-gist'))
+      expect(screen.getByLabelText('Content of file 2')).toHaveValue('two')
+    })
     it('restores saved localStorage draft on mount and clears it when Clear is clicked', async () => {
       writeDraft({
         mode: 'quick',
         poster: 'RestoredUser',
         title: 'Saved Title',
         description: 'Saved Desc',
-        syntax: 'text',
         expiration: 1800,
         commitMessage: '',
-        content: 'restored code line'
+        files: [primaryFile('restored code line')]
       })
 
       renderWithProviders(<CreateNormalSnippet isAuthenticated={false} />)
@@ -330,8 +408,15 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       syntax: 'typescript',
       currentVersion: 2,
       userId: 'user-1',
-      rawContent: 'const v = 2\nexport default v',
-      renderedHtml: '<pre><code>const v = 2</code></pre>',
+      files: [
+        {
+          type: PasteType.Gist,
+          syntax: 'typescript',
+          filename: '',
+          content: 'const v = 2\nexport default v',
+          renderedHtml: '<pre><code>const v = 2</code></pre>'
+        }
+      ],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       expiredAt: null,
@@ -349,7 +434,14 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
         title: 'Cache Guard',
         description: 'TTL checker',
         syntax: 'typescript',
-        content: 'const v = 2\nexport default v',
+        files: [
+          {
+            type: PasteType.Gist,
+            filename: '',
+            syntax: 'typescript',
+            content: 'const v = 2\nexport default v'
+          }
+        ],
         authorId: 'user-1',
         createdAt: new Date().toISOString()
       },
@@ -362,12 +454,83 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
         title: 'Cache Guard',
         description: 'TTL checker',
         syntax: 'typescript',
-        content: 'const v = 1',
+        files: [
+          {
+            type: PasteType.Gist,
+            filename: '',
+            syntax: 'typescript',
+            content: 'const v = 1'
+          }
+        ],
         authorId: 'user-1',
         createdAt: new Date(Date.now() - 60_000).toISOString()
       }
     ]
 
+    it('separates file Raw links, clipboard content, snapshot and Diff controls', async () => {
+      const files = [
+        { ...samplePaste.files[0], id: 'a', filename: 'main.ts' },
+        {
+          ...samplePaste.files[0],
+          id: 'b',
+          filename: '文 #2.ts',
+          content: 'second'
+        }
+      ]
+      const clipboard = vi.fn().mockResolvedValue(undefined)
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: clipboard },
+        configurable: true
+      })
+      try {
+        const view = renderWithProviders(
+          <CodePreview files={files} pasteId="gist_1" />
+        )
+        expect(screen.getAllByRole('link', { name: 'Raw' })[1]).toHaveAttribute(
+          'href',
+          '/v/gist_1/raw?filename=' + encodeURIComponent('文 #2.ts')
+        )
+        fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[1])
+        await screen.findByText('Copied')
+        expect(clipboard).toHaveBeenCalledWith('second')
+        fireEvent.click(screen.getByRole('button', { name: 'Copy all' }))
+        expect(clipboard).toHaveBeenLastCalledWith(
+          '--- main.ts ---\nconst v = 2\nexport default v\n\n--- 文 #2.ts ---\nsecond'
+        )
+        view.unmount()
+      } finally {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      }
+      const snap = renderWithProviders(
+        <CodePreview
+          files={files.map(({ content, syntax, filename, type }) => ({
+            content,
+            syntax,
+            filename,
+            type
+          }))}
+        />
+      )
+      expect(screen.queryByRole('link', { name: 'Raw' })).toBeNull()
+      await screen.findAllByText('highlighted')
+      snap.unmount()
+      const { entries } = computeMultiFileDiff(
+        [{ ...files[0], filename: 'before.ts' }],
+        files
+      )
+      renderWithProviders(<FileDiffPanel entries={entries} />)
+      expect(
+        screen.getByText('File renamed without content changes.')
+      ).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: /^A .*2.ts/ }))
+      expect(
+        screen.getByText('File renamed without content changes.')
+      ).not.toBeVisible()
+      fireEvent.click(screen.getByRole('button', { expanded: true }))
+      expect(screen.queryByRole('table')).toBeNull()
+    })
     it('allows owner to inspect revisions diff, rollback older version, and commit new revision', async () => {
       renderWithProviders(
         <PasteDetailWorkbench
@@ -413,7 +576,12 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
           expect.objectContaining({
             pasteId: 'gist_1',
             title: 'Cache Guard',
-            syntax: 'typescript'
+            files: [
+              expect.objectContaining({
+                syntax: 'typescript',
+                filename: 'file1.ts'
+              })
+            ]
           })
         )
       })
@@ -443,6 +611,8 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
     const items: UserVisibleSnippetDTO[] = [
       {
         id: 'norm_12345678',
+        fileCount: 1,
+        filenames: [],
         title: '',
         description: null,
         excerpt: 'SELECT * FROM users LIMIT 10;',
@@ -455,6 +625,8 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       },
       {
         id: 'gist_87654321',
+        fileCount: 4,
+        filenames: ['cache.ts', 'db.prisma', 'nginx.conf'],
         title: 'Prisma Cache Guard',
         description: 'Checks real-time TTL before returning cached paste',
         excerpt: 'export async function getVisibleRenderedPaste()',
@@ -479,6 +651,22 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       expect(screen.getByText('Prisma Cache Guard')).toBeInTheDocument()
       expect(screen.getByText('v3')).toBeInTheDocument()
 
+      expect(screen.getByText('4 files')).toBeInTheDocument()
+      fireEvent.change(screen.getByTestId('snippets-search-input'), {
+        target: { value: 'NGINX' }
+      })
+      expect(screen.getByText('nginx.conf')).toBeInTheDocument()
+      expect(screen.queryByText('Untitled #norm_123')).not.toBeInTheDocument()
+      fireEvent.change(screen.getByTestId('snippets-search-input'), {
+        target: { value: '' }
+      })
+      fireEvent.change(screen.getByTestId('snippets-search-input'), {
+        target: { value: 'fourth.md' }
+      })
+      expect(await screen.findByText('Prisma Cache Guard')).toBeInTheDocument()
+      fireEvent.change(screen.getByTestId('snippets-search-input'), {
+        target: { value: '' }
+      })
       // Filter to Gist only
       fireEvent.click(screen.getByTestId('snippets-filter-gist'))
       expect(screen.queryByText('Untitled #norm_123')).not.toBeInTheDocument()

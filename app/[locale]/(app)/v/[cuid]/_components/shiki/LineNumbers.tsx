@@ -1,30 +1,10 @@
-import { attrsToLines } from '@/libs/shiki/languages'
-import { classNames } from '@/utils/helper'
 import { Box } from '@chakra-ui/react'
 import styles from '../CodePreview.module.css'
-type Props = {
-  lines: number
-  highlightLines?: string
-}
 
-export default function LineNumbers(props: Props) {
-  const { lines, highlightLines: linesAttrs } = props
-  const highlightLines = linesAttrs ? attrsToLines(linesAttrs) : undefined
-  const linesArray = Array.from({ length: lines }, (_, i) => i + 1)
+export default function LineNumbers({ lines }: { lines: number }) {
   return (
-    <Box as="div" className={styles['line-numbers-container']}>
-      {linesArray.map((line) => (
-        <Box
-          as="span"
-          className={classNames(
-            styles['line-number'],
-            highlightLines?.includes(line) && styles['highlight']
-          )}
-          key={line}
-        >
-          {line}
-        </Box>
-      ))}
+    <Box aria-hidden className={styles['line-numbers-container']}>
+      {Array.from({ length: lines }, (_, i) => i + 1).join('\n')}
     </Box>
   )
 }

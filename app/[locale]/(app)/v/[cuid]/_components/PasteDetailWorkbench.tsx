@@ -2,7 +2,6 @@
 
 import {
   commitPasteRevisionAction,
-  renderPastePreviewAction,
   revertPasteRevisionAction,
   upgradePasteToGistAction
 } from '@/actions/paste'
@@ -12,40 +11,34 @@ import { Tag } from '@/components/ui/tag'
 import { toaster } from '@/components/ui/toaster'
 import { PasteType } from '@/enums/paste'
 import type { CachedRenderedPaste, PasteRevisionDTO } from '@/libs/dal/paste'
-import { computeLineDiff } from '@/libs/diff'
+import { GistFilesEditor } from '@/components/gist-files'
+import { FileDiffPanel } from './FileDiffPanel'
+import { computeMultiFileDiff } from '@/libs/diff'
 import { MOTION_ENTER, MOTION_SPRING } from '@/libs/motion'
 import { useRouter } from '@/libs/navigation'
 import {
   getDisplayNameByLanguageID,
-  getShikiAllSupportedLanguages
+  defaultFilename,
+  detectSyntax
 } from '@/libs/shiki/languages'
 import {
   MAX_COMMIT_MESSAGE_LENGTH,
-  MAX_CONTENT_LENGTH,
+  GistFilesSchema,
+  type CommitPasteRevisionInput,
   MAX_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH
 } from '@/libs/validation/paste'
 import { formatRelativeTime } from '@/utils/formatter'
 import { classNames } from '@/utils/helper'
-import {
-  Box,
-  Card,
-  Flex,
-  Input,
-  SimpleGrid,
-  Text,
-  Textarea
-} from '@chakra-ui/react'
-import { Select, type ChakraStylesConfig } from 'chakra-react-select'
+import { Box, Card, Flex, Input, SimpleGrid, Text } from '@chakra-ui/react'
 import { m } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import {
   HiOutlineArrowUturnLeft,
   HiOutlineClock,
   HiOutlineCodeBracket,
-  HiOutlineDocumentText,
   HiOutlineEye,
   HiOutlinePencilSquare,
   HiOutlineShare,
@@ -55,53 +48,6 @@ import CodePreview from './CodePreview'
 
 type DetailTab = 'code' | 'revisions' | 'edit'
 
-type SelectOption = {
-  label: string
-  value: string
-}
-
-const syntaxes = getShikiAllSupportedLanguages()
-
-const selectStyles: ChakraStylesConfig<SelectOption, false> = {
-  container: (provided) => ({ ...provided, width: '100%' }),
-  control: (provided, state) => ({
-    ...provided,
-    minHeight: '40px',
-    borderRadius: 'var(--chakra-radii-lg)',
-    borderColor: state.isFocused
-      ? 'var(--chakra-colors-teal-solid)'
-      : 'var(--chakra-colors-border)',
-    backgroundColor: 'var(--chakra-colors-bg-canvas)',
-    boxShadow: state.isFocused
-      ? '0 0 0 1px var(--chakra-colors-teal-solid)'
-      : 'none'
-  }),
-  menu: (provided) => ({ ...provided, zIndex: 30 }),
-  menuList: (provided) => ({
-    ...provided,
-    backgroundColor: 'var(--chakra-colors-bg-panel)',
-    borderColor: 'var(--chakra-colors-border)',
-    borderWidth: '1px',
-    borderRadius: 'var(--chakra-radii-lg)',
-    boxShadow: 'var(--chakra-shadows-lg)',
-    padding: '4px'
-  }),
-  option: (provided, state) => ({
-    ...provided,
-    borderRadius: 'var(--chakra-radii-md)',
-    fontSize: 'var(--chakra-font-sizes-sm)',
-    backgroundColor: state.isSelected
-      ? 'var(--chakra-colors-teal-subtle)'
-      : state.isFocused
-        ? 'var(--chakra-colors-bg-subtle)'
-        : 'transparent',
-    color: state.isSelected
-      ? 'var(--chakra-colors-teal-fg)'
-      : 'var(--chakra-colors-fg)',
-    fontWeight: state.isSelected ? 600 : 400
-  })
-}
-
 type Props = {
   paste: CachedRenderedPaste
   revisions: PasteRevisionDTO[]
@@ -110,7 +56,7 @@ type Props = {
   children: React.ReactNode
 }
 
-export function DetailHeaderActions({ pasteId }: { pasteId: string }) {
+export function DetailHeaderActions() {
   const t = useTranslations('code-preview')
 
   const handleShare = useCallback(async () => {
@@ -134,17 +80,6 @@ export function DetailHeaderActions({ pasteId }: { pasteId: string }) {
 
   return (
     <Flex align="center" gap="2" flexShrink={0}>
-      <Button asChild size="xs" variant="outline" rounded="lg">
-        <a
-          href={`/v/${pasteId}/raw`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-mono"
-        >
-          <HiOutlineDocumentText className="h-3.5 w-3.5" aria-hidden />
-          {t('actions.raw')}
-        </a>
-      </Button>
       <Button
         type="button"
         size="xs"
@@ -167,7 +102,6 @@ export default function PasteDetailWorkbench({
   children
 }: Props) {
   const t = useTranslations('code-preview')
-  const tForm = useTranslations('components.code_form.form.syntax')
   const router = useRouter()
 
   const isGistOrVersioned =
@@ -179,20 +113,6 @@ export default function PasteDetailWorkbench({
   const [activeTab, setActiveTab] = useState<DetailTab>('code')
   const [selectedRevIdx, setSelectedRevIdx] = useState(0)
   const [viewingVersion, setViewingVersion] = useState<number | null>(null)
-  const [snapshotHtml, setSnapshotHtml] = useState<{
-    key: string
-    html: string
-  }>({ key: '', html: '' })
-  const snapshotSeqRef = useRef(0)
-
-  const syntaxOptions = useMemo<SelectOption[]>(
-    () => [
-      { label: tForm('plain_text'), value: 'text' },
-      ...syntaxes.map((s) => ({ label: s.name || s.id, value: s.id }))
-    ],
-    [tForm]
-  )
-
   const viewingRevision = useMemo(
     () =>
       viewingVersion === null
@@ -200,27 +120,6 @@ export default function PasteDetailWorkbench({
         : (revisions.find((r) => r.version === viewingVersion) ?? null),
     [revisions, viewingVersion]
   )
-
-  useEffect(() => {
-    if (!viewingRevision) return
-    const key = `${viewingRevision.id}:${viewingRevision.syntax}`
-    if (snapshotHtml.key === key) return
-
-    const seq = ++snapshotSeqRef.current
-    void renderPastePreviewAction({
-      content: viewingRevision.content,
-      syntax: viewingRevision.syntax || 'text'
-    })
-      .then((res) => {
-        if (seq !== snapshotSeqRef.current) return
-        if (res?.data?.html) {
-          setSnapshotHtml({ key, html: res.data.html })
-        }
-      })
-      .catch(() => {
-        // fallback to plain <pre> rendering
-      })
-  }, [viewingRevision, snapshotHtml.key])
 
   const { executeAsync: executeCommit, isPending: isCommitting } = useAction(
     commitPasteRevisionAction,
@@ -300,19 +199,21 @@ export default function PasteDetailWorkbench({
     }
   )
 
-  const revisionDiffs = useMemo(() => {
-    return revisions.map((rev, idx) => {
-      const parent = revisions[idx + 1]
-      return computeLineDiff(parent ? parent.content : '', rev.content)
-    })
-  }, [revisions])
-
   const safeSelectedIdx = Math.min(
     selectedRevIdx,
     Math.max(revisions.length - 1, 0)
   )
   const selectedRevision = revisions[safeSelectedIdx] ?? null
-  const selectedDiff = revisionDiffs[safeSelectedIdx] ?? null
+  const selectedDiff = useMemo(
+    () =>
+      activeTab === 'revisions' && selectedRevision
+        ? computeMultiFileDiff(
+            revisions[safeSelectedIdx + 1]?.files ?? [],
+            selectedRevision.files
+          )
+        : null,
+    [activeTab, revisions, safeSelectedIdx, selectedRevision]
+  )
 
   const nextVersion = useMemo(() => {
     const highestRev = revisions[0]?.version ?? 0
@@ -349,10 +250,6 @@ export default function PasteDetailWorkbench({
       icon: <HiOutlinePencilSquare className="h-4 w-4" aria-hidden />
     })
   }
-
-  const snapshotKey = viewingRevision
-    ? `${viewingRevision.id}:${viewingRevision.syntax}`
-    : ''
 
   return (
     <Box>
@@ -478,19 +375,9 @@ export default function PasteDetailWorkbench({
               </Flex>
 
               <CodePreview
-                content={viewingRevision.content}
-                language={viewingRevision.syntax || 'text'}
-              >
-                {snapshotHtml.key === snapshotKey ? (
-                  <div
-                    dangerouslySetInnerHTML={{ __html: snapshotHtml.html }}
-                  />
-                ) : (
-                  <pre className="m-0 font-code text-sm whitespace-pre">
-                    <code>{viewingRevision.content}</code>
-                  </pre>
-                )}
-              </CodePreview>
+                key={viewingRevision.id}
+                files={viewingRevision.files}
+              />
             </Box>
           ) : (
             children
@@ -538,7 +425,7 @@ export default function PasteDetailWorkbench({
               )}
             </Card.Root>
           ) : (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[272px_minmax(0,1fr)]">
               {/* Timeline list */}
               <div
                 className="flex flex-col gap-2"
@@ -546,7 +433,6 @@ export default function PasteDetailWorkbench({
                 aria-label={t('tabs.revisions')}
               >
                 {revisions.map((rev, idx) => {
-                  const diff = revisionDiffs[idx]
                   const selected = idx === safeSelectedIdx
                   const isLatest = idx === 0
                   return (
@@ -588,19 +474,9 @@ export default function PasteDetailWorkbench({
                             {rev.shortHash}
                           </Text>
                         </Flex>
-                        <Flex
-                          align="center"
-                          gap="1.5"
-                          fontSize="xs"
-                          fontFamily="mono"
-                        >
-                          <span className="text-emerald-600 dark:text-emerald-400">
-                            +{diff.added}
-                          </span>
-                          <span className="text-red-600 dark:text-red-400">
-                            -{diff.removed}
-                          </span>
-                        </Flex>
+                        <Text fontSize="xs" color="fg.muted">
+                          {t('file_count', { count: rev.files.length })}
+                        </Text>
                       </Flex>
 
                       <Text
@@ -637,6 +513,7 @@ export default function PasteDetailWorkbench({
                   borderColor="border"
                   rounded="xl"
                   overflow="hidden"
+                  minW="0"
                   data-testid="unified-diff-panel"
                 >
                   <Flex
@@ -673,15 +550,15 @@ export default function PasteDetailWorkbench({
                         fontFamily="mono"
                       >
                         <span className="text-emerald-600 dark:text-emerald-400">
-                          +{selectedDiff.added}
+                          +{selectedDiff.totalAdded}
                         </span>
                         <span className="text-red-600 dark:text-red-400">
-                          -{selectedDiff.removed}
+                          -{selectedDiff.totalRemoved}
                         </span>
                       </Flex>
                     </Flex>
 
-                    <Flex align="center" gap="2">
+                    <Flex align="center" wrap="wrap" gap="2">
                       <Button
                         type="button"
                         size="xs"
@@ -728,57 +605,10 @@ export default function PasteDetailWorkbench({
                     </Flex>
                   </Flex>
 
-                  <Box overflowX="auto" maxH="540px" overflowY="auto">
-                    {selectedDiff.rows.length === 0 ? (
-                      <Flex
-                        align="center"
-                        justify="center"
-                        py="10"
-                        color="fg.subtle"
-                        fontSize="sm"
-                      >
-                        {t('revisions.no_diff')}
-                      </Flex>
-                    ) : (
-                      <table
-                        className="w-full border-collapse font-code text-xs leading-6"
-                        aria-label="Unified Diff"
-                      >
-                        <tbody>
-                          {selectedDiff.rows.map((row, rIdx) => {
-                            const rowClass =
-                              row.type === 'add'
-                                ? 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200'
-                                : row.type === 'del'
-                                  ? 'bg-red-500/12 text-red-800 dark:text-red-200'
-                                  : 'text-foreground'
-                            const sign =
-                              row.type === 'add'
-                                ? '+'
-                                : row.type === 'del'
-                                  ? '-'
-                                  : ' '
-                            return (
-                              <tr key={rIdx} className={rowClass}>
-                                <td className="w-10 select-none border-r border-border/60 px-2 text-right text-muted-foreground tabular-nums">
-                                  {row.oldLine ?? ''}
-                                </td>
-                                <td className="w-10 select-none border-r border-border/60 px-2 text-right text-muted-foreground tabular-nums">
-                                  {row.newLine ?? ''}
-                                </td>
-                                <td className="w-6 select-none text-center font-semibold">
-                                  {sign}
-                                </td>
-                                <td className="px-2 whitespace-pre">
-                                  {row.text}
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
-                    )}
-                  </Box>
+                  <FileDiffPanel
+                    key={selectedRevision.id}
+                    entries={selectedDiff.entries}
+                  />
                 </Card.Root>
               )}
             </div>
@@ -792,7 +622,6 @@ export default function PasteDetailWorkbench({
           key={`${paste.id}:${paste.currentVersion}`}
           paste={paste}
           nextVersion={nextVersion}
-          syntaxOptions={syntaxOptions}
           isCommitting={isCommitting}
           onCommit={(payload) => void executeCommit(payload)}
         />
@@ -804,37 +633,36 @@ export default function PasteDetailWorkbench({
 function EditCommitPanel({
   paste,
   nextVersion,
-  syntaxOptions,
   isCommitting,
   onCommit
 }: {
   paste: CachedRenderedPaste
   nextVersion: number
-  syntaxOptions: SelectOption[]
   isCommitting: boolean
-  onCommit: (payload: {
-    pasteId: string
-    title: string
-    description: string
-    syntax: string
-    content: string
-    commitMessage: string
-  }) => void
+  onCommit: (payload: CommitPasteRevisionInput) => void
 }) {
   const t = useTranslations('code-preview')
   const [editTitle, setEditTitle] = useState(paste.title)
   const [editDescription, setEditDescription] = useState(
     paste.description ?? ''
   )
-  const [editSyntax, setEditSyntax] = useState(paste.syntax || 'text')
-  const [editContent, setEditContent] = useState(paste.rawContent)
-  const [editCommitMsg, setEditCommitMsg] = useState('')
-
-  const editDiffPreview = useMemo(
-    () => computeLineDiff(paste.rawContent, editContent),
-    [paste.rawContent, editContent]
+  const [files, setFiles] = useState(() =>
+    paste.files.map(({ id, syntax, content, filename }, i) => ({
+      id: id ?? 'legacy-' + i,
+      filename: filename || defaultFilename(syntax, i + 1),
+      syntax,
+      content,
+      syntaxManual:
+        syntax !== detectSyntax(filename || defaultFilename(syntax, i + 1))
+    }))
   )
-
+  const [editCommitMsg, setEditCommitMsg] = useState('')
+  const valid = GistFilesSchema.safeParse(files).success
+  const deferredFiles = React.useDeferredValue(files)
+  const editDiffPreview = useMemo(
+    () => computeMultiFileDiff(paste.files, deferredFiles),
+    [paste.files, deferredFiles]
+  )
   return (
     <m.div
       key="panel-edit"
@@ -852,13 +680,12 @@ function EditCommitPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!editContent.trim()) return
+            if (!valid) return
             onCommit({
               pasteId: paste.id,
               title: editTitle,
               description: editDescription,
-              syntax: editSyntax,
-              content: editContent,
+              files,
               commitMessage: editCommitMsg
             })
           }}
@@ -894,55 +721,15 @@ function EditCommitPanel({
               </Field>
             </SimpleGrid>
 
-            <Box maxW={{ base: 'full', md: '320px' }} mb="4">
-              <Field w="100%" label={t('edit.syntax_label')}>
-                <Select<SelectOption, false>
-                  instanceId="detail-edit-syntax"
-                  chakraStyles={selectStyles}
-                  options={syntaxOptions}
-                  value={
-                    syntaxOptions.find((o) => o.value === editSyntax) ?? null
-                  }
-                  onChange={(opt) => setEditSyntax(opt ? opt.value : 'text')}
-                />
-              </Field>
-            </Box>
-
-            <Box>
-              <Flex align="center" justify="space-between" mb="2" gap="2">
-                <Text fontSize="sm" fontWeight="medium" color="fg">
-                  {t('edit.content_label')}
-                </Text>
-                <Text fontSize="xs" fontFamily="mono" color="fg.muted">
-                  {editDiffPreview.added === 0 &&
-                  editDiffPreview.removed === 0 ? (
-                    t('edit.unchanged')
-                  ) : (
-                    <>
-                      <span className="text-emerald-600 dark:text-emerald-400">
-                        +{editDiffPreview.added}
-                      </span>{' '}
-                      <span className="text-red-600 dark:text-red-400">
-                        -{editDiffPreview.removed}
-                      </span>
-                    </>
-                  )}
-                </Text>
-              </Flex>
-              <Textarea
-                className="font-code text-sm leading-relaxed"
-                bg="bg.canvas"
-                borderColor="border"
-                rounded="lg"
-                p="4"
-                minH="320px"
-                maxLength={MAX_CONTENT_LENGTH}
-                spellCheck={false}
-                resize="vertical"
-                value={editContent}
-                onChange={(e) => setEditContent(e.target.value)}
-              />
-            </Box>
+            <GistFilesEditor files={files} onChange={setFiles} />
+            <Text fontSize="xs" color="fg.muted" mt="3">
+              {t('edit.changed', {
+                count: editDiffPreview.entries.filter(
+                  (entry) => entry.status !== 'unchanged'
+                ).length
+              })}{' '}
+              · +{editDiffPreview.totalAdded} −{editDiffPreview.totalRemoved}
+            </Text>
           </Box>
 
           <Flex
@@ -979,7 +766,7 @@ function EditCommitPanel({
               rounded="lg"
               px="5"
               loading={isCommitting}
-              disabled={isCommitting || !editContent.trim()}
+              disabled={isCommitting || !valid}
               loadingText={t('edit.submitting')}
               data-testid="commit-revision-button"
             >

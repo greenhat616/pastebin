@@ -1,5 +1,5 @@
 import { env } from '@/env.mjs'
-import { PrismaClient } from '@/generated/prisma/client'
+import { PrismaClient, Prisma } from '@/generated/prisma/client'
 import {
   resolvePgConnectionConfig,
   type ResolvedPgConnectionConfig
@@ -13,16 +13,24 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient
 }
 
-export function createPrismaClient() {
+function connectionConfig() {
   const isBuildPhase =
     process.env.NEXT_PHASE === 'phase-production-build' ||
     Boolean(process.env.SKIP_ENV_VALIDATION)
-  const { poolConfig, schema } = resolvePgConnectionConfig(env.PG_URL, {
+  return resolvePgConnectionConfig(env.PG_URL, {
     directUrl: env.PG_DIRECT_URL,
     poolMax: env.PG_POOL_MAX,
     pgSslModeEnv: process.env.PGSSLMODE,
     strict: env.NODE_ENV === 'production' && !isBuildPhase
   })
+}
+
+// Raw queries must honor the same custom schema as the Prisma adapter.
+export const pasteTable = () =>
+  Prisma.raw(`"${connectionConfig().schema.replaceAll('"', '""')}"."pastes"`)
+
+export function createPrismaClient() {
+  const { poolConfig, schema } = connectionConfig()
   const pool = new Pool(poolConfig)
   const adapter = new PrismaPg(pool, { schema })
   return new PrismaClient({ adapter })

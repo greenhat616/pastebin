@@ -56,7 +56,7 @@
         "quick": "Quick Paste",
         "gist": "Gist"
       },
-      "search_placeholder": "Search title, description, slug, or excerpt...",
+      "search_placeholder": "Search title, description, excerpt or filename",
       "no_matches": "No snippets match your filter.",
       "untitled": "Untitled #{id}",
       "no_description": "No description provided.",
@@ -78,7 +78,8 @@
         "upgraded_desc": "Baseline v1 revision is now ready.",
         "deleted_title": "Snippet deleted",
         "failed_title": "Action failed"
-      }
+      },
+      "file_count": "{count, plural, one {# file} other {# files}}"
     },
     "notifications": {
       "heading": "Notifications",
@@ -295,7 +296,9 @@
           "invalid": "Expiration is invalid"
         },
         "filename": {
-          "required": "Filename is required"
+          "required": "Filename is required",
+          "invalid": "Use up to 120 characters without paths, control characters or surrounding whitespace.",
+          "duplicate": "Filenames must be unique, ignoring case."
         },
         "content": {
           "required": "Content is required",
@@ -309,6 +312,11 @@
         },
         "commit_message": {
           "too_long": "Commit message is too long (maximum is 200 characters)"
+        },
+        "files": {
+          "limit": "Up to 10 files",
+          "total": "Files cannot exceed 262,144 characters in total.",
+          "duplicate_id": "Duplicate file ID"
         }
       },
       "mode": {
@@ -385,6 +393,18 @@
           "copy": "Copy",
           "copied": "Copied"
         }
+      },
+      "files": {
+        "add": "Add file",
+        "jump": "Jump to file",
+        "syntax": "Language for file {index}",
+        "content": "Content of file {index}",
+        "remove": "Remove {name}",
+        "auto": "Auto",
+        "name": "Filename {index}",
+        "budget": "{count} / {max} files · {total, number} / {limit, number} characters",
+        "preserved": "Only the first file will be posted. {count, plural, one {One other file stays} other {# other files stay}} in your draft.",
+        "temporary": "Quick Paste posts only the first file. Save the Gist to keep all files."
       }
     }
   },
@@ -405,7 +425,8 @@
       "share": "Copy link",
       "copy": "Copy",
       "copied": "Copied",
-      "upgrade_to_gist": "Upgrade to Gist"
+      "upgrade_to_gist": "Upgrade to Gist",
+      "copy_all": "Copy all"
     },
     "tabs": {
       "code": "Code",
@@ -424,7 +445,14 @@
       "rolling_back": "Rolling back...",
       "empty_title": "No revision history yet",
       "empty_desc": "Upgrade this snippet to a Gist to start tracking revisions and diffs.",
-      "no_diff": "No line changes in this revision."
+      "no_diff": "No line changes in this revision.",
+      "all": "All changes ({count})",
+      "added": "Added",
+      "modified": "Modified",
+      "renamed": "Renamed",
+      "deleted": "Deleted",
+      "rename_only": "File renamed without content changes.",
+      "more": "Show next {count, plural, one {line} other {# lines}}"
     },
     "edit": {
       "title_label": "Title",
@@ -437,7 +465,8 @@
       "commit_message_placeholder": "Describe your changes, e.g. fix edge case",
       "submit": "Commit v{version}",
       "submitting": "Committing...",
-      "unchanged": "Unchanged"
+      "unchanged": "Unchanged",
+      "changed": "{count, plural, one {# file changed} other {# files changed}}"
     },
     "feedback": {
       "copy": {
@@ -481,7 +510,9 @@
       "upgrade_fail": {
         "title": "Failed to upgrade"
       }
-    }
+    },
+    "lines": "{count, plural, one {# line} other {# lines}}",
+    "file_count": "{count, plural, one {# file} other {# files}}"
   },
   "auth": {
     "type": {

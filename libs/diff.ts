@@ -189,3 +189,72 @@ export function computeLineDiff(
 
   return { rows, added, removed }
 }
+
+export type FileDiffStatus =
+  'added' | 'modified' | 'renamed' | 'deleted' | 'unchanged'
+type DiffFile = {
+  id?: string
+  filename: string
+  syntax: string
+  content: string
+}
+export type FileDiffEntry = {
+  key: string
+  status: FileDiffStatus
+  oldFilename: string | null
+  newFilename: string | null
+  oldSyntax: string | null
+  newSyntax: string | null
+  diff: LineDiffResult
+}
+
+export function computeMultiFileDiff(before: DiffFile[], after: DiffFile[]) {
+  const entries: FileDiffEntry[] = []
+  let totalAdded = 0,
+    totalRemoved = 0
+  function compare(old?: DiffFile, next?: DiffFile) {
+    const status = !old
+      ? 'added'
+      : !next
+        ? 'deleted'
+        : old.filename !== next.filename
+          ? 'renamed'
+          : old.content !== next.content || old.syntax !== next.syntax
+            ? 'modified'
+            : 'unchanged'
+    const diff =
+      old?.content === next?.content
+        ? { rows: [], added: 0, removed: 0 }
+        : computeLineDiff(old?.content ?? '', next?.content ?? '')
+    totalAdded += diff.added
+    totalRemoved += diff.removed
+    const id = next?.id ?? old?.id
+    entries.push({
+      key: id ? 'id:' + id : 'name:' + (next?.filename ?? old?.filename),
+      status,
+      oldFilename: old?.filename ?? null,
+      newFilename: next?.filename ?? null,
+      oldSyntax: old?.syntax ?? null,
+      newSyntax: next?.syntax ?? null,
+      diff
+    })
+  }
+  // Reserve all ID matches before trying a legacy filename, including name swaps.
+  const remaining = new Set(before)
+  const matches = after.map((file) => {
+    const old = file.id ? before.find((f) => f.id === file.id) : undefined
+    if (old) remaining.delete(old)
+    return old
+  })
+  after.forEach((file, i) => {
+    const old =
+      matches[i] ??
+      [...remaining].find(
+        (f) => (!f.id || !file.id) && f.filename === file.filename
+      )
+    if (old) remaining.delete(old)
+    compare(old, file)
+  })
+  remaining.forEach((file) => compare(file))
+  return { entries, totalAdded, totalRemoved }
+}
