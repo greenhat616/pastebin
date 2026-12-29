@@ -7,3 +7,6 @@ allowBuilds:
   '@swc/core': false
   esbuild: true
   prisma: true
+
+publicHoistPattern:
+  - '*'
