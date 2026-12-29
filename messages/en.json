@@ -1,6 +1,19 @@
 {
   "admin": {
     "ops": {
+      "mail": "Email",
+      "mailUnavailable": "Email unavailable",
+      "mailRequired": "Turn off required verification first.",
+      "mailUnverified": "Verify your email first.",
+      "mailEnabled": "Send email",
+      "mailReset": "Password reset",
+      "mailLimit": "Reset emails per address per hour",
+      "mailTest": "Send test email",
+      "mailAccepted": "Accepted",
+      "mailFailed": "Test failed",
+      "saveMail": "Save changes",
+      "mailOff": "Sending disabled",
+      "mailSetup": "Sender unavailable",
       "display": "Site display",
       "displayUnavailable": "Display settings unavailable",
       "blogUrl": "Blog link",
@@ -16,6 +29,7 @@
       "restore": "Restore selected",
       "cleanup": "Clean expired snippets",
       "impact": {
+        "saveMail": "These settings apply to all users.",
         "saveDisplay": "These changes apply to all visitors.",
         "remove": "All selected links, raw files and discussions will become unavailable. Any conflict cancels the entire batch.",
         "restore": "Eligible snippets return with their original expiration dates. Any conflict cancels the entire batch.",

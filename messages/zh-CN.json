@@ -1,6 +1,19 @@
 {
   "admin": {
     "ops": {
+      "mail": "邮件",
+      "mailUnavailable": "邮件暂不可用",
+      "mailRequired": "请先关闭强制邮箱验证",
+      "mailUnverified": "请先验证邮箱",
+      "mailEnabled": "发送邮件",
+      "mailReset": "密码重置",
+      "mailLimit": "每个邮箱每小时重置上限",
+      "mailTest": "发送测试邮件",
+      "mailAccepted": "已受理",
+      "mailFailed": "测试失败",
+      "saveMail": "保存修改",
+      "mailOff": "已停发",
+      "mailSetup": "发信服务未就绪",
       "display": "站点展示",
       "displayUnavailable": "展示设置暂不可用",
       "blogUrl": "博客链接",
@@ -16,6 +29,7 @@
       "restore": "批量恢复",
       "cleanup": "清理过期片段",
       "impact": {
+        "saveMail": "修改将对所有用户生效。",
         "saveDisplay": "修改将对所有访客生效。",
         "remove": "选中片段的链接、原文和讨论将不可见。任一记录有冲突，整批取消。",
         "restore": "恢复后沿用原到期时间。任一记录有冲突，整批取消。",

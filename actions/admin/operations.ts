@@ -6,6 +6,13 @@ import { cleanupExpired } from '@/libs/services/tasks/cleanup-expired'
 import { retryRefreshes } from '@/libs/services/tasks/refresh'
 import { evidence } from '@/libs/services/admin/governance'
 import { displayCommand, saveDisplay } from '@/libs/services/admin/settings'
+import { getLocale } from 'next-intl/server'
+import {
+  mailCommand,
+  saveMailSettings,
+  sendTestMail,
+  testCommand
+} from '@/libs/services/admin/mail'
 import { z } from 'zod'
 
 export const batchPastesAction = adminActionClient
@@ -36,3 +43,15 @@ export const saveDisplaySettingsAction = adminActionClient
   .metadata({ actionName: 'saveDisplaySettings' })
   .inputSchema(displayCommand)
   .action(({ parsedInput }) => saveDisplay(parsedInput))
+
+export const saveMailSettingsAction = adminActionClient
+  .metadata({ actionName: 'saveMailSettings' })
+  .inputSchema(mailCommand)
+  .action(({ parsedInput }) => saveMailSettings(parsedInput))
+
+export const sendTestMailAction = adminActionClient
+  .metadata({ actionName: 'sendTestMail' })
+  .inputSchema(testCommand)
+  .action(async ({ parsedInput }) =>
+    sendTestMail(parsedInput, await getLocale())
+  )

@@ -11,6 +11,7 @@ import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkDashboard } from './dashboard-postgres'
 import { checkGovernance } from './admin-governance'
+import { checkMail } from './admin-mail'
 import { checkOperations } from './admin-operations'
 import {
   submitPasteNormalAction,
@@ -45,6 +46,7 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn()
 }))
 vi.mock('next-intl/server', () => ({
+  getLocale: async () => 'en',
   getTranslations: async () => (key: string) => key
 }))
 vi.mock('@/env.mjs', () => ({
@@ -52,6 +54,8 @@ vi.mock('@/env.mjs', () => ({
     NODE_ENV: 'test',
     ADMIN_CONSOLE_ENABLED: 'true',
     ADMIN_WRITES_ENABLED: 'true',
+    EMAIL_FROM: 'Pesto <robot@example.org>',
+    RESEND_API_KEY: crypto.randomUUID(),
     COMMENTS_PROVIDER: 'builtin',
     WEATHER_ENABLED: 'true',
     QWEATHER_API_HOST: 'example.xy.qweatherapi.com',
@@ -137,6 +141,12 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         (fn) => run(admin, fn),
         (fn) => run(member, fn),
         userId
+      )
+      await checkMail(
+        (fn) => run(admin, fn),
+        (fn) => run(member, fn),
+        alice,
+        post
       )
       await checkVisibility(alice, userId, marker)
       await run(admin, async () => {
