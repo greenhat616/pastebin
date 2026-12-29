@@ -1,15 +1,8 @@
 import NavigationLink from '@/components/navigation-link'
 import { IntlClientProvider } from '@/components/server-provider'
+import { getEnabledOAuthProviders } from '@/libs/auth/oauth'
 import { providers } from '@/libs/auth/providers'
-import {
-  AbsoluteCenter,
-  Box,
-  Grid,
-  GridItem,
-  Link,
-  Stack,
-  Text
-} from '@chakra-ui/react'
+import { Grid, GridItem, Link, Stack, Text } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
 import { Metadata } from 'next'
 import {
@@ -47,7 +40,7 @@ function PageInner({
   children,
   searchParams
 }: {
-  children: React.ReactNode
+  children?: React.ReactNode
   searchParams: string
 }) {
   const t = useTranslations()
@@ -78,12 +71,6 @@ function PageInner({
           </Text>
         </GridItem>
       </Grid>
-      {/* Social Login */}
-      <Box position="relative" paddingY="4">
-        <AbsoluteCenter className="bg-card text-muted-foreground px-4">
-          {t('auth.signin.divider')}
-        </AbsoluteCenter>
-      </Box>
       {children}
     </>
   )
@@ -108,13 +95,19 @@ export default async function SignInPage(props: Props) {
   }
   const queryString = urlSearchParams.toString()
   const searchParams = queryString ? `?${queryString}` : ''
+  const enabledProviderSet = new Set(getEnabledOAuthProviders())
+  const enabledProviders = providers.filter((provider) =>
+    enabledProviderSet.has(provider.id)
+  )
   return (
     <SignInPageIntlProviders>
       <Stack gap={4}>
         {/* Credentials Login */}
         <Credentials />
         <PageInner searchParams={searchParams}>
-          <OAuthProvider providers={providers} />
+          {enabledProviders.length > 0 && (
+            <OAuthProvider providers={enabledProviders} />
+          )}
         </PageInner>
       </Stack>
     </SignInPageIntlProviders>

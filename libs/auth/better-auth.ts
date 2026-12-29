@@ -1,6 +1,10 @@
 import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
 import { sendPasswordResetEmail } from '@/libs/auth/email'
+import {
+  buildSocialProvidersConfig,
+  getEnabledOAuthProviders
+} from '@/libs/auth/oauth'
 import client from '@/libs/prisma/client'
 import {
   hashPassword,
@@ -16,9 +20,44 @@ import crypto from 'node:crypto'
 import 'server-only'
 import { z } from 'zod'
 
-const appURL = new URL(
-  env.BETTER_AUTH_URL ?? env.NEXTAUTH_URL ?? env.NEXT_PUBLIC_APP_URL
-)
+type BetterAuthEnv = Pick<
+  typeof env,
+  | 'NODE_ENV'
+  | 'BETTER_AUTH_SECRET'
+  | 'BETTER_AUTH_URL'
+  | 'NEXTAUTH_SECRET'
+  | 'NEXTAUTH_URL'
+  | 'NEXT_PUBLIC_APP_URL'
+  | 'AUTH_GITHUB_ID'
+  | 'AUTH_GITHUB_SECRET'
+  | 'AUTH_GOOGLE_ID'
+  | 'AUTH_GOOGLE_SECRET'
+>
+
+export function resolveAuthSecret(
+  authEnv: Pick<
+    BetterAuthEnv,
+    'BETTER_AUTH_SECRET' | 'NEXTAUTH_SECRET' | 'NODE_ENV'
+  > = env,
+  options?: { strict?: boolean }
+): string | undefined {
+  const secret = authEnv.BETTER_AUTH_SECRET ?? authEnv.NEXTAUTH_SECRET
+  if (secret) return secret
+
+  const isBuildPhase =
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    Boolean(process.env.SKIP_ENV_VALIDATION)
+  const strict =
+    options?.strict ?? (authEnv.NODE_ENV === 'production' && !isBuildPhase)
+
+  if (strict) {
+    throw new Error(
+      'Missing auth secret: set BETTER_AUTH_SECRET (or legacy NEXTAUTH_SECRET).'
+    )
+  }
+
+  return undefined
+}
 
 const PasskeySignupContextSchema = z.object({
   email: z.email(),
@@ -64,196 +103,202 @@ export async function assertCanDeletePasskey(userId: string) {
   }
 }
 
-export const betterAuthInstance = betterAuth({
-  appName: 'Pesto',
-  secret: env.BETTER_AUTH_SECRET ?? env.NEXTAUTH_SECRET,
-  baseURL: appURL.origin,
-  trustedOrigins: [appURL.origin, new URL(env.NEXT_PUBLIC_APP_URL).origin],
-  database: prismaAdapter(client, {
-    provider: 'postgresql'
-  }),
-  user: {
-    fields: {
-      image: 'avatar'
-    },
-    additionalFields: {
-      role: {
-        type: 'number',
-        defaultValue: Role.User,
-        input: false
-      },
-      isSuspend: {
-        type: 'boolean',
-        defaultValue: false,
-        input: false
-      },
-      website: {
-        type: 'string',
-        required: false
-      },
-      bio: {
-        type: 'string',
-        required: false
-      }
-    }
-  },
-  emailAndPassword: {
-    enabled: true,
-    autoSignIn: true,
-    minPasswordLength: 1,
-    maxPasswordLength: 256,
-    password: {
-      hash: async (password) => hashPassword(password),
-      verify: async ({ hash, password }) => verifyPassword(password, hash)
-    },
-    sendResetPassword: async ({ user, url, token }) => {
-      await sendPasswordResetEmail({
-        to: user.email,
-        url,
-        token
-      })
-    }
-  },
-  socialProviders: {
-    github: {
-      clientId: env.AUTH_GITHUB_ID,
-      clientSecret: env.AUTH_GITHUB_SECRET
-    },
-    google: {
-      clientId: env.AUTH_GOOGLE_ID,
-      clientSecret: env.AUTH_GOOGLE_SECRET
-    }
-  },
-  account: {
-    accountLinking: {
-      enabled: true,
-      trustedProviders: ['github', 'google'],
-      allowUnlinkingAll: false
-    }
-  },
-  session: {
-    freshAge: 60 * 15, // 15 minutes
-    cookieCache: {
-      enabled: true,
-      maxAge: 60 * 5 // 5 minutes signed cookie cache
-    }
-  },
-  databaseHooks: {
+export function createBetterAuth(authEnv: BetterAuthEnv = env) {
+  const appURL = new URL(
+    authEnv.BETTER_AUTH_URL ??
+      authEnv.NEXTAUTH_URL ??
+      authEnv.NEXT_PUBLIC_APP_URL
+  )
+  const socialProviders = buildSocialProvidersConfig(authEnv)
+  const trustedProviders = getEnabledOAuthProviders(authEnv)
+
+  return betterAuth({
+    appName: 'Pesto',
+    secret: resolveAuthSecret(authEnv),
+    baseURL: appURL.origin,
+    trustedOrigins: [
+      appURL.origin,
+      new URL(authEnv.NEXT_PUBLIC_APP_URL).origin
+    ],
+    database: prismaAdapter(client, {
+      provider: 'postgresql'
+    }),
     user: {
-      create: {
-        before: async (user) => ({
-          data: {
-            ...user,
-            role: typeof user.role === 'number' ? user.role : Role.User,
-            isSuspend: false
-          }
+      fields: {
+        image: 'avatar'
+      },
+      additionalFields: {
+        role: {
+          type: 'number',
+          defaultValue: Role.User,
+          input: false
+        },
+        isSuspend: {
+          type: 'boolean',
+          defaultValue: false,
+          input: false
+        },
+        website: {
+          type: 'string',
+          required: false
+        },
+        bio: {
+          type: 'string',
+          required: false
+        }
+      }
+    },
+    emailAndPassword: {
+      enabled: true,
+      autoSignIn: true,
+      minPasswordLength: 1,
+      maxPasswordLength: 256,
+      password: {
+        hash: async (password) => hashPassword(password),
+        verify: async ({ hash, password }) => verifyPassword(password, hash)
+      },
+      sendResetPassword: async ({ user, url, token }) => {
+        await sendPasswordResetEmail({
+          to: user.email,
+          url,
+          token
         })
       }
     },
+    socialProviders,
+    account: {
+      accountLinking: {
+        enabled: true,
+        trustedProviders,
+        allowUnlinkingAll: false
+      }
+    },
     session: {
-      create: {
-        before: async (session) => {
-          const user = await client.user.findUnique({
-            where: { id: session.userId },
-            select: { isSuspend: true, deletedAt: true }
-          })
-          if (!user || user.deletedAt) {
-            throw new APIError('UNAUTHORIZED', {
-              code: 'UNAUTHORIZED',
-              message: 'Authentication required.'
-            })
-          }
-          if (user.isSuspend) {
-            throw new APIError('FORBIDDEN', {
-              code: 'ACCOUNT_SUSPENDED',
-              message: 'Your account has been suspended.'
-            })
-          }
-          return { data: session }
-        }
+      freshAge: 60 * 15, // 15 minutes
+      cookieCache: {
+        enabled: true,
+        maxAge: 60 * 5 // 5 minutes signed cookie cache
       }
-    }
-  },
-  hooks: {
-    before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === '/passkey/delete-passkey') {
-        const userId = ctx.context.session?.user?.id
-        if (userId) {
-          await assertCanDeletePasskey(userId)
-        }
-      }
-    })
-  },
-  plugins: [
-    passkey({
-      rpID: appURL.hostname,
-      rpName: 'Pesto',
-      origin: appURL.origin,
-      registration: {
-        requireSession: false,
-        resolveUser: async ({ context }) => {
-          const signup = parsePasskeySignupContext(context)
-          if (!signup) {
-            throw new APIError('BAD_REQUEST', {
-              code: 'INVALID_SIGNUP_CONTEXT',
-              message:
-                'Valid email and nickname are required for passkey sign-up.'
-            })
-          }
-          const existing = await client.user.findUnique({
-            where: { email: signup.email },
-            select: { id: true }
-          })
-          if (existing) {
-            throw new APIError('CONFLICT', {
-              code: 'EMAIL_ALREADY_TAKEN',
-              message: 'Email has already been taken.'
-            })
-          }
-          return {
-            id: crypto.randomUUID(),
-            name: signup.email,
-            displayName: signup.name
-          }
-        },
-        afterVerification: async ({ ctx, context }) => {
-          if (ctx.context.session?.user?.id) {
-            return { userId: ctx.context.session.user.id }
-          }
-          const signup = parsePasskeySignupContext(context)
-          if (!signup) {
-            throw new APIError('BAD_REQUEST', {
-              code: 'INVALID_SIGNUP_CONTEXT',
-              message: 'Invalid passkey sign-up context.'
-            })
-          }
-          const existing = await client.user.findUnique({
-            where: { email: signup.email },
-            select: { id: true }
-          })
-          if (existing) {
-            throw new APIError('CONFLICT', {
-              code: 'EMAIL_ALREADY_TAKEN',
-              message: 'Email has already been taken.'
-            })
-          }
-          const created = await client.user.create({
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => ({
             data: {
-              email: signup.email,
-              name: signup.name,
-              emailVerified: false,
-              role: Role.User,
-              isSuspend: false,
-              extraFields: { passwordGenerated: true, hasPassword: false }
-            },
-            select: { id: true }
+              ...user,
+              role: typeof user.role === 'number' ? user.role : Role.User,
+              isSuspend: false
+            }
           })
-          return { userId: created.id }
+        }
+      },
+      session: {
+        create: {
+          before: async (session) => {
+            const user = await client.user.findUnique({
+              where: { id: session.userId },
+              select: { isSuspend: true, deletedAt: true }
+            })
+            if (!user || user.deletedAt) {
+              throw new APIError('UNAUTHORIZED', {
+                code: 'UNAUTHORIZED',
+                message: 'Authentication required.'
+              })
+            }
+            if (user.isSuspend) {
+              throw new APIError('FORBIDDEN', {
+                code: 'ACCOUNT_SUSPENDED',
+                message: 'Your account has been suspended.'
+              })
+            }
+            return { data: session }
+          }
         }
       }
-    }),
-    nextCookies()
-  ]
-})
+    },
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/passkey/delete-passkey') {
+          const userId = ctx.context.session?.user?.id
+          if (userId) {
+            await assertCanDeletePasskey(userId)
+          }
+        }
+      })
+    },
+    plugins: [
+      passkey({
+        rpID: appURL.hostname,
+        rpName: 'Pesto',
+        origin: appURL.origin,
+        registration: {
+          requireSession: false,
+          resolveUser: async ({ context }) => {
+            const signup = parsePasskeySignupContext(context)
+            if (!signup) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'INVALID_SIGNUP_CONTEXT',
+                message:
+                  'Valid email and nickname are required for passkey sign-up.'
+              })
+            }
+            const existing = await client.user.findUnique({
+              where: { email: signup.email },
+              select: { id: true }
+            })
+            if (existing) {
+              throw new APIError('CONFLICT', {
+                code: 'EMAIL_ALREADY_TAKEN',
+                message: 'Email has already been taken.'
+              })
+            }
+            return {
+              id: crypto.randomUUID(),
+              name: signup.email,
+              displayName: signup.name
+            }
+          },
+          afterVerification: async ({ ctx, context }) => {
+            if (ctx.context.session?.user?.id) {
+              return { userId: ctx.context.session.user.id }
+            }
+            const signup = parsePasskeySignupContext(context)
+            if (!signup) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'INVALID_SIGNUP_CONTEXT',
+                message: 'Invalid passkey sign-up context.'
+              })
+            }
+            const existing = await client.user.findUnique({
+              where: { email: signup.email },
+              select: { id: true }
+            })
+            if (existing) {
+              throw new APIError('CONFLICT', {
+                code: 'EMAIL_ALREADY_TAKEN',
+                message: 'Email has already been taken.'
+              })
+            }
+            const created = await client.user.create({
+              data: {
+                email: signup.email,
+                name: signup.name,
+                emailVerified: false,
+                role: Role.User,
+                isSuspend: false,
+                extraFields: { passwordGenerated: true, hasPassword: false }
+              },
+              select: { id: true }
+            })
+            return { userId: created.id }
+          }
+        }
+      }),
+      nextCookies()
+    ]
+  })
+}
+
+export const betterAuthInstance = createBetterAuth()
 
 export type BetterAuthSession = typeof betterAuthInstance.$Infer.Session

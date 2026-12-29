@@ -2,7 +2,6 @@
 
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { providers } from '@/libs/auth/providers'
 import type { SafePasskeyDTO, SafeUserProfileDTO } from '@/libs/dal/user'
 import {
   Badge,
@@ -23,7 +22,7 @@ import {
   HiOutlineKey,
   HiOutlineLockClosed
 } from 'react-icons/hi2'
-import { SSOButton } from './button'
+import { SSOButton, type SSO } from './button'
 import { ProfileForm } from './form'
 import { ChangePasswordModal, ManagePasskeysModal } from './modal'
 
@@ -31,10 +30,7 @@ export type SafeUserProfile = SafeUserProfileDTO
 
 type ProfilesProps = {
   user: SafeUserProfile
-  ssos: ((typeof providers)[0] & {
-    connected: boolean
-    linkedAccountId?: string
-  })[]
+  ssos: SSO[]
   passkeysPromise: Promise<SafePasskeyDTO[]>
 }
 
@@ -208,28 +204,36 @@ export default function Profiles({
                 </Button>
               </Stack>
 
-              <Separator my="5" borderColor="border" />
+              {ssos.length > 0 && (
+                <>
+                  <Separator my="5" borderColor="border" />
 
-              <Flex align="center" justify="space-between" mb="2.5">
-                <Heading as="h3" size="sm" fontWeight="semibold">
-                  {t('sso.title')}
-                </Heading>
-                <Badge
-                  variant="subtle"
-                  colorPalette={linkedCount > 0 ? 'teal' : 'gray'}
-                  rounded="md"
-                  px="2"
-                  py="0.5"
-                >
-                  {t('sso.linked_count', { count: linkedCount })}
-                </Badge>
-              </Flex>
+                  <Flex align="center" justify="space-between" mb="2.5">
+                    <Heading as="h3" size="sm" fontWeight="semibold">
+                      {t('sso.title')}
+                    </Heading>
+                    <Badge
+                      variant="subtle"
+                      colorPalette={linkedCount > 0 ? 'teal' : 'gray'}
+                      rounded="md"
+                      px="2"
+                      py="0.5"
+                    >
+                      {t('sso.linked_count', { count: linkedCount })}
+                    </Badge>
+                  </Flex>
 
-              <Stack gap="2.5">
-                {ssos.map((sso) => (
-                  <SSOButton key={sso.id} sso={sso} userEmail={user.email} />
-                ))}
-              </Stack>
+                  <Stack gap="2.5">
+                    {ssos.map((sso) => (
+                      <SSOButton
+                        key={sso.id}
+                        sso={sso}
+                        userEmail={user.email}
+                      />
+                    ))}
+                  </Stack>
+                </>
+              )}
             </Box>
           </Grid>
         </Card.Body>
