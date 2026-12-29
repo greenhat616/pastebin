@@ -7,6 +7,8 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import next from 'next'
 import pg from 'pg'
+import en from '../messages/en.json' with { type: 'json' }
+import zh from '../messages/zh-CN.json' with { type: 'json' }
 
 const url = new URL(process.env.PG_URL)
 assert.ok(['127.0.0.1', 'localhost'].includes(url.hostname))
@@ -124,16 +126,41 @@ async function checkSite() {
     const origin = 'http://127.0.0.1:' + server.address().port
     process.env.BETTER_AUTH_URL = origin
     await app.prepare()
-    for (const path of ['/', '/about', '/dashboard']) {
-      const res = await fetch(origin + path, {
+    const visit = (path) =>
+      fetch(origin + path, {
         redirect: 'manual',
         signal: AbortSignal.timeout(15000)
       })
-      assert.equal(res.status, 307, path)
-      assert.equal(
-        new URL(res.headers.get('location'), origin).pathname,
-        '/auth/signup'
-      )
+    // Cookie-only routing happens before the sign-in layout checks setup.
+    const dashboard = await visit('/dashboard')
+    assert.equal(dashboard.status, 307)
+    const signin = new URL(dashboard.headers.get('location'), origin)
+    assert.equal(signin.pathname, '/auth/signin')
+    assert.equal(signin.searchParams.get('callbackUrl'), '/dashboard')
+    for (const path of [
+      '/',
+      '/about',
+      signin.pathname + signin.search,
+      '/auth/error',
+      '/auth/password/reset',
+      '/auth/password/reset/test-token'
+    ]) {
+      const res = await visit(path)
+      if (res.status === 307) {
+        assert.equal(
+          new URL(res.headers.get('location'), origin).pathname,
+          '/auth/signup',
+          path
+        )
+      } else {
+        // Next emits a refresh tag when the root shell has already streamed.
+        assert.equal(res.status, 200, path)
+        assert.match(
+          await res.text(),
+          /<meta [^>]*http-equiv="refresh"[^>]*content="\d+;url=\/auth\/signup"/i,
+          path
+        )
+      }
     }
     const signup = async (locale) =>
       (
@@ -144,12 +171,8 @@ async function checkSite() {
           }
         })
       ).text()
-    assert.ok((await signup('zh-CN')).includes('首次安装：创建管理员账号'))
-    assert.ok(
-      (await signup('en')).includes(
-        'First setup: Create your administrator account'
-      )
-    )
+    assert.ok((await signup('zh-CN')).includes(zh.auth.signup.firstAdmin))
+    assert.ok((await signup('en')).includes(en.auth.signup.firstAdmin))
     const responses = await Promise.all(
       emails.map((email) =>
         fetch(origin + '/api/auth/sign-up/email', {
@@ -169,11 +192,7 @@ async function checkSite() {
         (row) => row.role
       )
     assert.deepEqual(await roles(), [1, 100])
-    assert.ok(
-      !(await signup('en')).includes(
-        'First setup: Create your administrator account'
-      )
-    )
+    assert.ok(!(await signup('en')).includes(en.auth.signup.firstAdmin))
     await db.query('UPDATE users SET role=1 WHERE email=ANY($1)', [emails])
     const home = await fetch(origin + '/')
     assert.equal(new URL(home.url).pathname, '/')

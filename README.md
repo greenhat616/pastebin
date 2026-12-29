@@ -8,7 +8,7 @@ A lightweight and modern paste bin.
 
 - `RSC` (React Server Components) with a `React.cache()` data access layer for deduplicated server-side fetching
 - `Cache Components` (`'use cache'` & `cacheTag`) for immutable paste rendering
-- `proxy.ts` combines first-run routing, locale negotiation and optimistic session checks
+- `proxy.ts` handles legacy locale redirects and optimistic session checks without network or database access
 
 :globe_with_meridians: I18n with `next-intl` 4 (`en` & `zh-CN`)
 
@@ -58,6 +58,10 @@ pnpm db:migrate:dev # Apply database migrations
 Keep a new installation private until you finish setup. Anyone who registers
 first can become the administrator, including through the authentication API.
 With no non-deleted users, opening the site redirects to `/auth/signup`.
+The Node.js app layout and sign-in, password reset and auth error pages check
+this directly in PostgreSQL on both EdgeOne and Vercel. Protected links without
+a session cookie first redirect to sign-in. Signup displays the first-admin
+prompt without redirecting to itself. API and raw paste routes bypass layouts.
 Password, OAuth and Passkey registration share a PostgreSQL insert trigger
 that gives the first account role 100 and subsequent accounts role 1.
 Use the default PostgreSQL READ COMMITTED isolation for setup. Apply the
@@ -68,24 +72,16 @@ user (breaking ties by ID) only if there is no active administrator.
 Stop old scheduled handlers before changing roles. The new cleanup handler
 never assigns roles. Demotion or suspension does not restart setup.
 Soft-deleting every account reopens setup, so restrict access before doing so.
+Each Node.js instance caches only the presence of a non-deleted user for up
+to 60 seconds. Empty results and errors are never cached. After the last user
+is deleted the navigation prompt may lag by up to a minute, but the database
+trigger evaluates each registration immediately.
 
 To verify this flow locally, point `PG_URL` and `PG_DIRECT_URL` at an empty
 local database named `pesto_bootstrap_test`, run migrations and build, then
 run `node scripts/check-bootstrap.mjs` without other traffic.
 
 ### EdgeOne deployment
-
-Set `NEXT_PUBLIC_APP_URL` at build time to the reachable origin of **this
-deployment**, including for previews. In EdgeOne and other non-Vercel
-standalone builds the proxy checks
-first-run status with an uncached request to `/api/installation` on that origin.
-The endpoint returns only a boolean and keeps Prisma in the Node.js function.
-Allow that request through any access controls without requiring browser
-cookies. Vercel's Next.js 16 proxy runs in Node.js and queries the database
-directly. Both providers implement `InstallationStatusProvider` in
-`libs/installation-status.ts`. Select providers at build time so Node-only
-dependencies stay out of the edge bundle. Keep these reads uncached so first
-registration and deletion of the last user take effect immediately.
 
 Run `node scripts/check-standalone.mjs` after building with
 `NEXT_PRIVATE_STANDALONE=true`. It rebundles the proxy with OpenNext and
