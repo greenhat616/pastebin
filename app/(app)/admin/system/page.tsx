@@ -14,12 +14,13 @@ import {
 import { getMessages } from 'next-intl/server'
 import { guardAdminPage } from '../_components/guard'
 import { Page, panel, presentation } from '../_components/ui'
-import { CleanupButton, RetryPanel } from './operations'
+import { resolveHitokotoApiUrl } from '@/libs/hitokoto'
+import { CleanupButton, RetryPanel, DisplayPanel } from './operations'
 
 export const generateMetadata = () => adminMetadata('system')
 export default async function System() {
   await guardAdminPage()
-  const { healthy, oauth, comments, cleanup, requests } =
+  const { healthy, oauth, comments, cleanup, requests, display } =
     await getSystemStatus()
   const { t, date, status, locale } = await presentation()
   const { admin } = await getMessages()
@@ -110,6 +111,16 @@ export default async function System() {
             </Flex>
           ))}
         </Box>
+        {display ? (
+          <DisplayPanel
+            key={display.version}
+            {...display}
+            editable={editable}
+            quotesAvailable={!!resolveHitokotoApiUrl()}
+          />
+        ) : (
+          <Text color="fg.warning">{t('ops.displayUnavailable')}</Text>
+        )}
         {editable && <RetryPanel requests={requests} />}
       </Page>
     </IntlClientProvider>

@@ -37,12 +37,12 @@ type Mutation = {
 }
 
 export async function govern(
-  area: 'pastes' | 'comments' | 'announcements',
+  area: 'pastes' | 'comments' | 'announcements' | 'settings',
   command: { reason: string; requestId: string },
-  mutate: (tx: Prisma.TransactionClient) => Promise<Mutation>
+  mutate: (tx: Prisma.TransactionClient, actorId: string) => Promise<Mutation>
 ) {
   const { session, user } = await requireAdmin({ fresh: true })
-  requireWrites(area)
+  requireWrites(area === 'settings' ? 'system' : area)
   const result = await client.$transaction(async (tx) => {
     await lockAdmin(tx, session)
     await lockRequest(tx, command.requestId)
@@ -57,7 +57,7 @@ export async function govern(
       })
     )
       stale()
-    const event = await mutate(tx)
+    const event = await mutate(tx, user.id)
     await tx.adminAuditLog.create({
       data: {
         requestId: command.requestId,
@@ -69,7 +69,9 @@ export async function govern(
             ? 'paste'
             : area === 'comments'
               ? 'comment'
-              : 'announcement',
+              : area === 'settings'
+                ? 'site_settings'
+                : 'announcement',
         targetId: event.targetId,
         reason: command.reason,
         beforeState: event.before,

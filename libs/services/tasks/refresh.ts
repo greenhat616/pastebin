@@ -3,11 +3,19 @@ import { Prisma } from '@/generated/prisma/client'
 import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache } from '@/libs/paste-cache'
 import client, { appTable } from '@/libs/prisma/client'
-import { revalidatePath } from 'next/cache'
+import { clearLocalSiteSettingsCache, SETTINGS_TAG } from '@/libs/dal/settings'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { z } from 'zod'
 
 const planSchema = z.object({
-  area: z.enum(['users', 'pastes', 'comments', 'announcements', 'cleanup']),
+  area: z.enum([
+    'users',
+    'pastes',
+    'comments',
+    'announcements',
+    'cleanup',
+    'settings'
+  ]),
   pasteIds: z.array(z.string().min(1).max(128)).max(100)
 })
 type Plan = z.infer<typeof planSchema>
@@ -47,9 +55,14 @@ export async function enqueueRefresh(
 export function refresh(area: Plan['area'], ids: string | string[] = []) {
   const paths = new Set([
     '/admin',
-    '/admin/' + (area === 'cleanup' ? 'system' : area)
+    '/admin/' + (area === 'cleanup' || area === 'settings' ? 'system' : area)
   ])
   const operations: Array<() => void> = []
+  if (area === 'settings') {
+    clearLocalSiteSettingsCache()
+    operations.push(() => revalidateTag(SETTINGS_TAG, { expire: 0 }))
+    paths.add('/about')
+  }
   for (const id of new Set(typeof ids === 'string' ? [ids] : ids)) {
     operations.push(() => invalidatePasteCommentsCache(id))
     paths.add('/v/' + id)

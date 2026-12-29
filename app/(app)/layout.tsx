@@ -9,7 +9,7 @@ import { getLocale, getMessages } from 'next-intl/server'
 import { ReactNode, Suspense } from 'react'
 import { Header } from './_components/layout/Header'
 import { Footer } from './_components/layout/Footer'
-import { resolveHitokotoApiUrl } from '@/libs/hitokoto'
+import { getPublicDisplay } from '@/libs/dal/settings'
 import Announcement, {
   DeferredAnnouncement
 } from './_components/home/Announcement'
@@ -63,8 +63,11 @@ async function HeaderSection() {
 }
 
 async function FooterSection() {
-  const [locale, messages] = await Promise.all([getLocale(), getMessages()])
-  const hitokotoApiUrl = resolveHitokotoApiUrl()
+  const [locale, messages, { hitokotoApiUrl }] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getPublicDisplay()
+  ])
 
   return (
     <IntlClientProvider

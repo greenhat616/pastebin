@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { revalidateTag } from 'next/cache'
 import { expect, vi } from 'vitest'
 import {
+  saveDisplaySettingsAction,
   batchPastesAction,
   runCleanupAction,
   retryCacheAction
@@ -9,6 +10,10 @@ import {
 import { cleanupExpired } from '@/libs/services/tasks/cleanup-expired'
 import { recordSnapshot } from '@/libs/services/tasks/snapshot'
 import { getAdminOverview } from '@/libs/dal/admin/overview'
+import {
+  getSiteSettings,
+  clearLocalSiteSettingsCache
+} from '@/libs/dal/settings'
 import { getSystemStatus } from '@/libs/dal/admin/tasks'
 import { pendingRefreshes, retryRefreshes } from '@/libs/services/tasks/refresh'
 import db from '@/libs/prisma/client'
@@ -36,6 +41,15 @@ export async function checkOperations(admin: Run, member: Run, userId: string) {
   const expiredAt = new Date(Date.now() - 60000)
   const future = new Date(Date.now() + 3600000)
   try {
+    await checkDisplaySettings(admin, member)
+    await db.actionRateBucket.createMany({
+      data: [expiredAt, future].map((expiresAt, i) => ({
+        scope: reason,
+        subjectDigest: String(i),
+        windowStart: new Date(),
+        expiresAt
+      }))
+    })
     await db.paste.createMany({
       data: ids.map((id) => ({ ...base, id, expiredAt: future }))
     })
@@ -207,14 +221,87 @@ export async function checkOperations(admin: Run, member: Run, userId: string) {
       status: 'finish',
       deleted: 1
     })
+    expect(
+      await db.actionRateBucket.findMany({
+        where: { scope: reason },
+        select: { subjectDigest: true }
+      })
+    ).toEqual([{ subjectDigest: '1' }])
     await recordSnapshot()
     const overview = await admin(getAdminOverview)
     expect(overview.scheduled).toBe(true)
     expect(overview.pastes).toMatchObject({ expired: 0, snippets: 2, soon: 2 })
   } finally {
+    await db.actionRateBucket.deleteMany({ where: { scope: reason } })
     await db.paste.deleteMany({ where: { poster: reason } })
     await db.adminAuditLog.deleteMany({
       where: { id: { gt: before._max.id ?? BigInt(0) } }
     })
+  }
+}
+
+async function checkDisplaySettings(admin: Run, member: Run) {
+  const original = await db.siteSetting.findUniqueOrThrow({
+    where: { key: 'display' }
+  })
+  const command = {
+    expectedVersion: original.version,
+    display: {
+      blogUrl: 'https://example.org/pesto?ref=private',
+      hitokotoEnabled: false
+    },
+    reason: 'Test display settings',
+    requestId: randomUUID()
+  }
+  const save = () => admin(() => saveDisplaySettingsAction(command))
+  try {
+    clearLocalSiteSettingsCache()
+    expect((await getSiteSettings()).display.version).toBe(original.version)
+    expect(
+      (await member(() => saveDisplaySettingsAction(command))).serverError?.code
+    ).toBe('FORBIDDEN')
+    vi.mocked(revalidateTag).mockImplementationOnce(() => {
+      throw new Error('refresh unavailable')
+    })
+    const other = { ...command, requestId: randomUUID() }
+    const results = await Promise.all([
+      save(),
+      admin(() => saveDisplaySettingsAction(other))
+    ])
+    expect(results.filter((result) => result.data?.pending)).toHaveLength(1)
+    expect(
+      results.filter((result) => result.serverError?.code === 'CONFLICT')
+    ).toHaveLength(1)
+    const winner = results[0].data ? command : other
+    const loser = results[0].data ? other : command
+    expect(
+      await db.adminAuditLog.count({ where: { requestId: loser.requestId } })
+    ).toBe(0)
+    const event = await db.adminAuditLog.findFirstOrThrow({
+      where: { requestId: winner.requestId, action: 'settings.update' }
+    })
+    expect(JSON.stringify(event.afterState)).not.toContain('private')
+    expect(await pendingRefreshes(winner.requestId)).toHaveLength(1)
+    expect(await retryRefreshes(winner.requestId)).toEqual({
+      retried: 1,
+      pending: 0
+    })
+    expect(revalidateTag).toHaveBeenCalledWith('site-settings', { expire: 0 })
+    expect((await getSiteSettings()).display.value).toEqual(command.display)
+    expect((await admin(getSystemStatus)).display?.version).toBe(
+      original.version + 1
+    )
+    expect((await save()).serverError?.code).toBe('CONFLICT')
+  } finally {
+    await db.siteSetting.update({
+      where: { key: 'display' },
+      data: {
+        value: original.value!,
+        version: original.version,
+        updatedBy: original.updatedBy,
+        updatedAt: original.updatedAt
+      }
+    })
+    clearLocalSiteSettingsCache()
   }
 }

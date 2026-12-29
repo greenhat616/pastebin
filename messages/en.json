@@ -1,6 +1,13 @@
 {
   "admin": {
     "ops": {
+      "display": "Site display",
+      "displayUnavailable": "Display settings unavailable",
+      "blogUrl": "Blog link",
+      "defaultBlog": "Use default link",
+      "httpsOnly": "Enter a valid HTTPS link.",
+      "hitokoto": "Show a quote in the footer",
+      "saveDisplay": "Save changes",
       "select": "Select {id}",
       "limit": "Choose up to 50 eligible snippets on this page with the same status.",
       "chosen": "{count} selected",
@@ -9,6 +16,7 @@
       "restore": "Restore selected",
       "cleanup": "Clean expired snippets",
       "impact": {
+        "saveDisplay": "These changes apply to all visitors.",
         "remove": "All selected links, raw files and discussions will become unavailable. Any conflict cancels the entire batch.",
         "restore": "Eligible snippets return with their original expiration dates. Any conflict cancels the entire batch.",
         "cleanup": "Permanently delete up to 300 expired snippets in three batches, including their revisions, discussions and notifications. Unexpired snippets will be kept."
