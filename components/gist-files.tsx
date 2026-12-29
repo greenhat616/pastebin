@@ -34,10 +34,16 @@ import { HiOutlinePlus, HiOutlineTrash } from 'react-icons/hi2'
 export function FileJumpBar({
   files,
   prefix,
+  collapsed,
+  openCommentCounts,
+  onJump,
   children
 }: {
   files: { filename: string }[]
   prefix: string
+  collapsed?: ReadonlySet<number>
+  openCommentCounts?: ReadonlyMap<number, number>
+  onJump?: (index: number) => void
   children?: ReactNode
 }) {
   const t = useTranslations('components.code_form.files')
@@ -54,28 +60,52 @@ export function FileJumpBar({
         px="1"
         mx="-1"
       >
-        {files.map(({ filename }, i) => (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            rounded="full"
-            key={i}
-            maxW="52"
-            flexShrink="0"
-            fontFamily="mono"
-            title={filename}
-            onClick={() => {
-              const el = document.getElementById(prefix + i)
-              el?.focus({ preventScroll: true })
-              el?.scrollIntoView({ block: 'start' })
-            }}
-          >
-            <Text as="span" truncate>
-              {filename || t('name', { index: i + 1 })}
-            </Text>
-          </Button>
-        ))}
+        {files.map(({ filename }, i) => {
+          const isCollapsed = collapsed?.has(i) ?? false
+          const openCount = openCommentCounts?.get(i) ?? 0
+          return (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              rounded="full"
+              key={i}
+              maxW="52"
+              flexShrink="0"
+              fontFamily="mono"
+              title={filename}
+              borderStyle={isCollapsed ? 'dashed' : undefined}
+              color={isCollapsed ? 'fg.muted' : undefined}
+              bg={isCollapsed ? 'bg.subtle' : undefined}
+              data-collapsed={isCollapsed || undefined}
+              onClick={() => {
+                onJump?.(i)
+                const scroll = () => {
+                  const el = document.getElementById(prefix + i)
+                  el?.focus({ preventScroll: true })
+                  el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+                }
+                if (isCollapsed) requestAnimationFrame(scroll)
+                else scroll()
+              }}
+            >
+              {openCount > 0 && (
+                <Box
+                  as="span"
+                  w="1.5"
+                  h="1.5"
+                  rounded="full"
+                  bg="teal.solid"
+                  flexShrink="0"
+                  aria-hidden="true"
+                />
+              )}
+              <Text as="span" truncate>
+                {filename || t('name', { index: i + 1 })}
+              </Text>
+            </Button>
+          )
+        })}
       </Flex>
       {children}
     </Flex>

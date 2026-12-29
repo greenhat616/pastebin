@@ -2,10 +2,15 @@
 
 import { MOTION_MICRO } from '@/libs/motion'
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
-import { Box, Button, Flex, Text, useMediaQuery } from '@chakra-ui/react'
+import { Badge, Box, Button, Flex, Text, useMediaQuery } from '@chakra-ui/react'
 import { m } from 'motion/react'
 import { useTranslations } from 'next-intl'
-import { HiOutlineClipboardDocument, HiOutlineCheck } from 'react-icons/hi2'
+import {
+  HiChevronDown,
+  HiOutlineChatBubbleLeftRight,
+  HiOutlineCheck,
+  HiOutlineClipboardDocument
+} from 'react-icons/hi2'
 import styles from '../CodePreview.module.css'
 
 type Props = {
@@ -14,6 +19,9 @@ type Props = {
   rawHref?: string
   lines: number
   toggle?: React.ReactNode
+  collapsed?: boolean
+  onToggleCollapse?: () => void
+  openCommentCount?: number
   copied: boolean
   active: boolean
   onCopyClick: () => void
@@ -26,6 +34,9 @@ export default function ShikiHeader({
   lines,
   active,
   toggle,
+  collapsed = false,
+  onToggleCollapse,
+  openCommentCount = 0,
   copied,
   onCopyClick
 }: Props) {
@@ -34,29 +45,115 @@ export default function ShikiHeader({
     fallback: [false]
   })
   const show = !hover || active || copied
+  const langName = getDisplayNameByLanguageID(lang)
+  const displayName = filename || langName
+
   return (
     <Flex
       align="center"
       gap="2"
       minH="40px"
-      px="3"
+      px={{ base: '2.5', sm: '3' }}
       py="1.5"
-      borderBottomWidth="1px"
+      borderBottomWidth={collapsed ? '0' : '1px'}
       bg="bg.subtle"
       color="fg.muted"
       fontSize="xs"
     >
-      <Text
-        fontWeight="medium"
-        fontFamily="mono"
-        fontSize="13px"
-        me="auto"
-        truncate
-        title={filename}
-      >
-        {filename || getDisplayNameByLanguageID(lang)}
-      </Text>
+      {onToggleCollapse && (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          h="6"
+          w="6"
+          minW="6"
+          p="0"
+          color="fg.muted"
+          _hover={{ color: 'fg', bg: 'bg.muted' }}
+          aria-expanded={!collapsed}
+          aria-label={t(
+            collapsed ? 'folding.expand_file' : 'folding.collapse_file',
+            { name: displayName }
+          )}
+          title={t(
+            collapsed ? 'folding.expand_file' : 'folding.collapse_file',
+            { name: displayName }
+          )}
+          onClick={onToggleCollapse}
+        >
+          <Box
+            as="span"
+            display="inline-flex"
+            transition="transform 160ms ease"
+            transform={collapsed ? 'rotate(-90deg)' : undefined}
+          >
+            <HiChevronDown aria-hidden="true" />
+          </Box>
+        </Button>
+      )}
+
+      <Flex align="center" gap="2" minW="0" me="auto">
+        <Text
+          fontWeight="medium"
+          fontFamily="mono"
+          fontSize="13px"
+          color="fg"
+          truncate
+          title={filename}
+        >
+          {displayName}
+        </Text>
+        {filename && (
+          <Badge
+            size="sm"
+            variant="outline"
+            colorPalette="gray"
+            fontWeight="medium"
+            hideBelow="sm"
+            flexShrink="0"
+          >
+            {langName}
+          </Badge>
+        )}
+        {collapsed && show && (
+          <Text
+            as="span"
+            fontSize="xs"
+            fontFamily="mono"
+            color="fg.subtle"
+            flexShrink="0"
+            hideBelow="sm"
+          >
+            {t('lines', { count: lines })}
+          </Text>
+        )}
+        {openCommentCount > 0 && (
+          <Badge
+            size="sm"
+            variant="subtle"
+            colorPalette="teal"
+            flexShrink="0"
+            display="inline-flex"
+            alignItems="center"
+            gap="1"
+            title={t('folding.unresolved_comments', {
+              count: openCommentCount
+            })}
+          >
+            <HiOutlineChatBubbleLeftRight aria-hidden="true" />
+            <Box as="span" hideBelow="md">
+              {t('folding.unresolved_short', { count: openCommentCount })}
+            </Box>
+            <Box as="span" hideFrom="md">
+              {openCommentCount}
+            </Box>
+          </Badge>
+        )}
+      </Flex>
+
       {toggle}
+
       <Box
         display="grid"
         alignItems="center"
@@ -93,6 +190,7 @@ export default function ShikiHeader({
           </Button>
         </m.div>
       </Box>
+
       {rawHref && (
         <Button
           asChild

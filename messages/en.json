@@ -599,7 +599,23 @@
     },
     "lines": "{count, plural, one {# line} other {# lines}}",
     "file_count": "{count, plural, one {# file} other {# files}}",
-    "comment_file": "Comment on this file"
+    "comment_file": "Comment on this file",
+    "folding": {
+      "fold_all": "Collapse all",
+      "expand_all": "Expand all",
+      "collapse_file": "Collapse {name}",
+      "expand_file": "Expand {name}",
+      "collapsed_badge": "Collapsed",
+      "fold_block": "Fold lines {start}–{end}",
+      "expand_block": "Expand lines {start}–{end}",
+      "folded_lines": "{count, plural, one {# line folded} other {# lines folded}}",
+      "unresolved_comments": "{count, plural, one {# unresolved comment} other {# unresolved comments}}",
+      "unresolved_short": "{count} open",
+      "expand_remaining": "Expand remaining {count, plural, one {# line} other {# lines}}",
+      "collapse_long_file": "Collapse to first {count} lines",
+      "truncated_summary": "Showing first {shown} of {total} lines",
+      "truncated_hint": "Expand to search the full file with Ctrl+F"
+    }
   },
   "auth": {
     "type": {

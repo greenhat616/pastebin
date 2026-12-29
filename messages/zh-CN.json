@@ -599,7 +599,23 @@
     },
     "lines": "{count} 行",
     "file_count": "{count} 文件",
-    "comment_file": "针对此文件评论"
+    "comment_file": "针对此文件评论",
+    "folding": {
+      "fold_all": "全部折叠",
+      "expand_all": "全部展开",
+      "collapse_file": "折叠 {name}",
+      "expand_file": "展开 {name}",
+      "collapsed_badge": "已折叠",
+      "fold_block": "折叠第 {start}–{end} 行",
+      "expand_block": "展开第 {start}–{end} 行",
+      "folded_lines": "已折叠 {count} 行",
+      "unresolved_comments": "{count} 条未解决讨论",
+      "unresolved_short": "{count} 条未解决",
+      "expand_remaining": "展开剩余 {count} 行",
+      "collapse_long_file": "收起至前 {count} 行",
+      "truncated_summary": "当前仅渲染前 {shown} / {total} 行",
+      "truncated_hint": "展开后可使用浏览器 Ctrl+F 全文搜索"
+    }
   },
   "auth": {
     "type": {
