@@ -18,12 +18,20 @@ export function MailPanel(props: Props) {
   const t = useTranslations('admin.ops')
   const edit = useTranslations('admin.edit')
   const [enabled, toggle] = useState(props.enabled)
+  const [verification, setVerification] = useState(props.verification)
+  const strict = verification === 'required_write'
+  const activating = strict && props.verification !== 'required_write'
+  const [confirmed, setConfirmed] = useState(false)
+  const initialGrace = props.graceUntil?.slice(0, 16) ?? ''
+  const [grace, setGrace] = useState(initialGrace)
   const [reset, setReset] = useState(props.passwordReset)
   const [limit, setLimit] = useState(String(props.resetPerAddressHour))
   const [open, setOpen] = useState(false)
   const [busy, start] = useTransition()
   const [report, setReport] = useState('')
   const changed =
+    verification !== props.verification ||
+    (strict && grace !== initialGrace) ||
     enabled !== props.enabled ||
     reset !== props.passwordReset ||
     +limit !== props.resetPerAddressHour
@@ -33,6 +41,14 @@ export function MailPanel(props: Props) {
       requestId,
       expectedVersion: version,
       enabled,
+      verification,
+      inboxConfirmed: activating && confirmed,
+      graceUntil:
+        strict && grace
+          ? grace === initialGrace
+            ? props.graceUntil
+            : new Date(grace + 'Z').toISOString()
+          : null,
       passwordReset: reset,
       resetPerAddressHour: +limit
     })
@@ -121,6 +137,50 @@ export function MailPanel(props: Props) {
           disabled={!editable || !enabled || !ready || !reset}
         />
       </Flex>
+      <Flex as="label" gap="3" align="center" wrap="wrap">
+        {t('verification')}
+        <select
+          value={verification}
+          disabled={!editable}
+          onChange={(e) =>
+            setVerification(e.target.value as Props['verification'])
+          }
+        >
+          <option value="off">{t('verificationOff')}</option>
+          <option value="optional">{t('verificationOptional')}</option>
+          <option value="required_write" disabled={!enabled || !ready}>
+            {t('verificationRequired')}
+          </option>
+        </select>
+      </Flex>
+      {strict && (
+        <>
+          <Flex as="label" gap="3" align="center" wrap="wrap">
+            {t('graceUntil')}
+            <Input
+              type="datetime-local"
+              max="9999-12-31T23:59"
+              size="sm"
+              width="auto"
+              disabled={!editable}
+              value={grace}
+              onChange={(e) => setGrace(e.target.value)}
+            />
+          </Flex>
+          <Text color="fg.muted">{t('verificationNotice')}</Text>
+          {activating && (
+            <Flex as="label" gap="2" align="center">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={!editable || !verified}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              {verified ? t('inboxConfirmed') : t('mailUnverified')}
+            </Flex>
+          )}
+        </>
+      )}
       {editable && (
         <Flex gap="2" wrap="wrap">
           <Button
@@ -130,7 +190,12 @@ export function MailPanel(props: Props) {
             disabled={
               busy ||
               !changed ||
+              (activating && !confirmed) ||
               (enabled && !ready) ||
+              (strict &&
+                (!enabled ||
+                  (grace !== '' &&
+                    !Number.isFinite(Date.parse(grace + 'Z'))))) ||
               !Number.isInteger(+limit) ||
               +limit < 1 ||
               +limit > 20

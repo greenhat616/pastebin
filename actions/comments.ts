@@ -19,7 +19,7 @@ import {
   deleteInput
 } from '@/libs/comments/validation'
 import client from '@/libs/prisma/client'
-import { withActiveWriter } from '@/libs/dal/write-session'
+import { withActiveWriter, withPublisher } from '@/libs/dal/write-session'
 import {
   visibleCommentWhere,
   visiblePasteWhere
@@ -99,7 +99,7 @@ export const createCommentAction = builtin
       targetRevision
     } = input
     const userId = ctx.user.id
-    const id = await withActiveWriter(ctx.session, async (tx) => {
+    const id = await withPublisher(ctx.session, async (tx) => {
       const paste = await visible(tx, pasteId)
       const replay = async () => {
         const existing = await tx.comment.findFirst({
@@ -225,7 +225,7 @@ export const updateCommentAction = builtin
   .inputSchema(updateInput)
   .action(async ({ parsedInput: input, ctx }) => {
     const { pasteId, commentId, expectedVersion, content } = input
-    await withActiveWriter(ctx.session, async (tx) => {
+    await withPublisher(ctx.session, async (tx) => {
       const paste = await visible(tx, pasteId)
       const { mentions, excerpt } = await analyzeForWrite(
         tx,

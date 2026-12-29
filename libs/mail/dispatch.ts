@@ -25,7 +25,9 @@ async function deliver(
       deletedAt: null,
       ...(input.kind === 'test'
         ? { role: Role.Admin, emailVerified: true }
-        : {})
+        : input.kind === 'verify'
+          ? { emailVerified: false }
+          : {})
     },
     select: { id: true }
   })
@@ -33,7 +35,11 @@ async function deliver(
   signal.throwIfAborted()
   // The last database read before egress bypasses all three snapshot layers.
   const { value } = await readSettingFromPrimary('mail')
-  if (!value.enabled || (input.kind === 'reset' && !value.passwordReset))
+  if (
+    !value.enabled ||
+    (input.kind === 'reset' && !value.passwordReset) ||
+    (input.kind === 'verify' && value.verification === 'off')
+  )
     return 'DISABLED'
   signal.throwIfAborted()
   return provider.send(renderMessage(input), attemptId, signal)

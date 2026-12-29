@@ -246,3 +246,11 @@ describe('transactional mail', () => {
     expect(await send()).toBe('NETWORK')
   })
 })
+
+it('stops verification at the final primary check after the policy changes', async () => {
+  read.mockResolvedValue({ value: { enabled: true, verification: 'off' } })
+  expect((await dispatchMail({ ...reset, kind: 'verify' })).code).toBe(
+    'DISABLED'
+  )
+  expect(fetcher).not.toHaveBeenCalled()
+})

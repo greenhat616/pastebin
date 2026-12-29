@@ -6,6 +6,7 @@ import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
+import { Publishing } from '../_components/home/publishing'
 import { CreateSnippetForm } from '../_components/home/form'
 
 async function GistWorkbenchContent() {
@@ -21,16 +22,20 @@ async function GistWorkbenchContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <IntlClientProvider
-        locale={locale}
-        messages={pick(messages, 'components', 'home') as AbstractIntlMessages}
-      >
-        <CreateSnippetForm
-          nickname={viewer.name || undefined}
-          isAuthenticated
-          initialMode="gist"
-        />
-      </IntlClientProvider>
+      <Publishing>
+        <IntlClientProvider
+          locale={locale}
+          messages={
+            pick(messages, 'components', 'home') as AbstractIntlMessages
+          }
+        >
+          <CreateSnippetForm
+            nickname={viewer.name || undefined}
+            isAuthenticated
+            initialMode="gist"
+          />
+        </IntlClientProvider>
+      </Publishing>
     </div>
   )
 }

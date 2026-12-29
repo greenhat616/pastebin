@@ -23,7 +23,17 @@ export async function requireActiveSession() {
   const { id, email, name, avatar, website, bio, role, isSuspend } = record
   return {
     session,
-    user: { id, email, name, avatar, website, bio, role, isSuspend }
+    user: {
+      id,
+      email,
+      name,
+      avatar,
+      website,
+      bio,
+      role,
+      isSuspend,
+      emailVerified: record.emailVerified
+    }
   }
 }
 

@@ -11,6 +11,7 @@ import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkDashboard } from './dashboard-postgres'
 import { checkGovernance } from './admin-governance'
+import { checkVerification } from './admin-verification'
 import { checkMail } from './admin-mail'
 import { checkOperations } from './admin-operations'
 import {
@@ -147,6 +148,14 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         (fn) => run(member, fn),
         alice,
         post
+      )
+      await checkVerification(
+        (fn) => run(admin, fn),
+        (fn) => run(member, fn),
+        alice,
+        userId,
+        post,
+        member
       )
       await checkVisibility(alice, userId, marker)
       await run(admin, async () => {

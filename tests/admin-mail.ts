@@ -38,6 +38,8 @@ export async function checkMail(
       reason: 'Exercise mail',
       expectedVersion: original.version,
       enabled: true,
+      verification: 'optional' as const,
+      graceUntil: null,
       passwordReset: true,
       resetPerAddressHour: 3
     }

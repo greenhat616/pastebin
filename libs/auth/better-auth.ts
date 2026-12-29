@@ -2,6 +2,9 @@ import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
 import {
   sendPasswordResetEmail,
+  sendVerification,
+  reserveVerification,
+  afterVerification,
   allowReset,
   neutralReset,
   resetDeadline,
@@ -21,7 +24,11 @@ import {
 import { passkey } from '@better-auth/passkey'
 import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import {
+  APIError,
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx
+} from 'better-auth/api'
 import { deleteSessionCookie } from 'better-auth/cookies'
 import { nextCookies } from 'better-auth/next-js'
 import crypto from 'node:crypto'
@@ -156,7 +163,23 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
         }
       }
     },
+    emailVerification: {
+      sendOnSignUp: false,
+      sendOnSignIn: false,
+      autoSignInAfterVerification: false,
+      expiresIn: 1800,
+      async sendVerificationEmail(input, request) {
+        if (!(await sendVerification(input, request))) {
+          throw new APIError('SERVICE_UNAVAILABLE', {
+            code: 'MAIL_UNAVAILABLE',
+            message: 'Email unavailable.'
+          })
+        }
+      },
+      afterEmailVerification: afterVerification
+    },
     emailAndPassword: {
+      requireEmailVerification: false,
       enabled: true,
       autoSignIn: true,
       minPasswordLength: 1,
@@ -263,10 +286,53 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
             }
           }
         }
-        if (ctx.path === '/passkey/delete-passkey') {
-          const userId = ctx.context.session?.user?.id
-          if (userId) {
-            await assertCanDeletePasskey(userId)
+        if (
+          ctx.path === '/passkey/delete-passkey' ||
+          ctx.path === '/send-verification-email'
+        ) {
+          // before hooks run ahead of the endpoint's session middleware.
+          const session = await getAuthoritativeSessionFromCtx(ctx)
+          if (!session)
+            throw new APIError('UNAUTHORIZED', {
+              code: 'UNAUTHORIZED',
+              message: 'Sign in first.'
+            })
+          if (ctx.path === '/passkey/delete-passkey') {
+            await assertCanDeletePasskey(session.user.id)
+            return
+          }
+          const { user } = session
+          if (
+            user.emailVerified ||
+            typeof ctx.body?.email !== 'string' ||
+            ctx.body.email.toLowerCase() !== user.email.toLowerCase()
+          ) {
+            throw new APIError('FORBIDDEN', {
+              code: 'VERIFICATION_NOT_ALLOWED',
+              message: 'Verification not allowed.'
+            })
+          }
+          const admission = await reserveVerification(user.id)
+          if (admission === 'limited')
+            throw new APIError('TOO_MANY_REQUESTS', {
+              code: 'VERIFICATION_LIMITED',
+              message: 'Try again later.'
+            })
+          if (admission === 'disabled')
+            throw new APIError('FORBIDDEN', {
+              code: 'MAIL_UNAVAILABLE',
+              message: 'Email unavailable.'
+            })
+          return {
+            context: {
+              body: {
+                email: user.email,
+                callbackURL: new URL(
+                  '/dashboard/settings',
+                  authEnv.NEXT_PUBLIC_APP_URL
+                ).href
+              }
+            }
           }
         }
       }),

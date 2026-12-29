@@ -7,7 +7,7 @@ import { env } from '@/env.mjs'
 import { getSiteSettings } from '@/libs/dal/settings'
 import { healthCheck, providerId } from '@/libs/mail/config'
 import { dispatchMail } from '@/libs/mail/dispatch'
-import { takeQuota } from '@/libs/mail/limits'
+import { takeQuota, takeVerificationCooldown } from '@/libs/mail/limits'
 import client, { appTable } from '@/libs/prisma/client'
 
 export const neutralReset = {
@@ -54,36 +54,48 @@ export async function allowReset(email: unknown) {
   }
 }
 
+type AuthMail = { user: { id: string; email: string }; url: string }
+
+async function sendAuthMail(
+  kind: 'reset' | 'verify',
+  input: AuthMail,
+  request?: Request
+) {
+  const url = new URL(input.url)
+  const base = new URL(
+    env.BETTER_AUTH_URL ?? env.NEXTAUTH_URL ?? env.NEXT_PUBLIC_APP_URL
+  )
+  const callback = new URL(
+    kind === 'verify' ? '/dashboard/settings' : '/auth/password/reset',
+    env.NEXT_PUBLIC_APP_URL
+  )
+  if (
+    url.origin !== base.origin ||
+    (env.NODE_ENV === 'production' &&
+      (url.protocol !== 'https:' || callback.protocol !== 'https:'))
+  ) {
+    console.warn('[mail] invalid ' + kind + ' origin')
+    return
+  }
+  url.searchParams.set('callbackURL', callback.href)
+  const locale = await getLocale().catch(() =>
+    resolveLocaleFromAcceptLanguage(request?.headers.get('accept-language'))
+  )
+  return dispatchMail({
+    kind,
+    to: input.user.email,
+    userId: input.user.id,
+    url: url.href,
+    locale: locale === 'zh-CN' ? 'zh-CN' : 'en'
+  })
+}
 export async function sendPasswordResetEmail(
-  input: { user: { id: string; email: string }; url: string },
+  input: AuthMail,
   request?: Request
 ) {
   try {
-    const url = new URL(input.url)
-    const base = new URL(
-      env.BETTER_AUTH_URL ?? env.NEXTAUTH_URL ?? env.NEXT_PUBLIC_APP_URL
-    )
-    const callback = new URL('/auth/password/reset', env.NEXT_PUBLIC_APP_URL)
-    if (
-      url.origin !== base.origin ||
-      (env.NODE_ENV === 'production' &&
-        (url.protocol !== 'https:' || callback.protocol !== 'https:'))
-    ) {
-      console.warn('[mail] invalid reset origin')
-      return
-    }
-    url.searchParams.set('callbackURL', callback.href)
-    const locale = await getLocale().catch(() =>
-      resolveLocaleFromAcceptLanguage(request?.headers.get('accept-language'))
-    )
-    const result = await dispatchMail({
-      kind: 'reset',
-      to: input.user.email,
-      userId: input.user.id,
-      url: url.href,
-      locale: locale === 'zh-CN' ? 'zh-CN' : 'en'
-    })
-    if (result.code !== 'ACCEPTED' && result.code !== 'SIMULATED')
+    const result = await sendAuthMail('reset', input, request)
+    if (result && result.code !== 'ACCEPTED' && result.code !== 'SIMULATED')
       console.warn('[mail] reset', result)
   } catch {
     console.warn('[mail] reset unavailable')
@@ -98,4 +110,41 @@ export async function markPasswordSet({ user }: { user: { id: string } }) {
         || '{"hasPassword":true,"passwordGenerated":false}'::jsonb,
         updated_at = clock_timestamp() AT TIME ZONE 'UTC'
     WHERE id = ${user.id}`
+}
+
+export async function reserveVerification(userId: string) {
+  const {
+    mail: { value }
+  } = await getSiteSettings()
+  if (!value.enabled || value.verification === 'off' || !healthCheck().ready)
+    return 'disabled'
+  const allowed = await client.$transaction(
+    async (tx) =>
+      (await takeVerificationCooldown(tx, userId)) &&
+      (await takeQuota(
+        tx,
+        'verify.day',
+        userId,
+        value.limits.verifyPerDay,
+        86400
+      ))
+  )
+  return allowed ? 'allowed' : 'limited'
+}
+
+export async function sendVerification(input: AuthMail, request?: Request) {
+  const result = await sendAuthMail('verify', input, request)
+  return result?.code === 'ACCEPTED'
+}
+
+export async function afterVerification(user: { id: string; email: string }) {
+  await client.user.updateMany({
+    where: {
+      id: user.id,
+      email: user.email,
+      emailVerified: true,
+      emailVerifiedAt: null
+    },
+    data: { emailVerifiedAt: new Date() }
+  })
 }

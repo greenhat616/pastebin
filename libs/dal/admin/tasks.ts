@@ -14,7 +14,7 @@ export async function getSystemStatus() {
     () => true,
     () => false
   )
-  const [latest, jobs, display, mail, actor] = healthy
+  const [latest, jobs, display, mail] = healthy
     ? await Promise.all([
         client.adminAuditLog.findFirst({
           where: taskKey,
@@ -23,18 +23,16 @@ export async function getSystemStatus() {
         }),
         listPendingRequests().catch(() => null),
         readSettingFromPrimary('display').catch(() => null),
-        readSettingFromPrimary('mail').catch(() => null),
-        client.user.findUnique({
-          where: { id: user.id },
-          select: { emailVerified: true }
-        })
+        readSettingFromPrimary('mail').catch(() => null)
       ])
-    : [null, [], null, null, null]
+    : [null, [], null, null]
   return {
     healthy,
     mail: mail && {
       ...healthCheck(),
-      verified: actor?.emailVerified === true,
+      verified: user.emailVerified,
+      verification: mail.value.verification,
+      graceUntil: mail.value.graceUntil,
       version: mail.version,
       enabled: mail.value.enabled,
       passwordReset: mail.value.passwordReset,

@@ -7,7 +7,7 @@ import { healthCheck } from '@/libs/mail/config'
 import { dispatchMail } from '@/libs/mail/dispatch'
 import { takeQuota } from '@/libs/mail/limits'
 import client from '@/libs/prisma/client'
-import { settingRows } from '@/libs/settings/schema'
+import { mailSchema, settingRows } from '@/libs/settings/schema'
 import { evidence, govern, stale } from './governance'
 import { lockAdmin, lockRequest } from './locks'
 
@@ -15,6 +15,9 @@ export const mailCommand = z.strictObject({
   ...evidence,
   expectedVersion: z.int().positive(),
   enabled: z.boolean(),
+  verification: mailSchema.shape.verification,
+  graceUntil: z.iso.datetime().nullable(),
+  inboxConfirmed: z.boolean().optional(),
   passwordReset: z.boolean(),
   resetPerAddressHour: z.int().min(1).max(20)
 })
@@ -32,16 +35,60 @@ export function saveMailSettings(input: z.infer<typeof mailCommand>) {
     })
     if (!current) stale()
     const { value, version } = settingRows.mail.parse(current)
-    if (command.enabled && !healthCheck().ready)
+    const health = healthCheck()
+    if (command.enabled && !health.ready)
       throw new ActionError('VALIDATION_FAILED', 'admin.ops.mailUnavailable')
-    if (!command.enabled && value.verification === 'required_write')
+    const { verification, graceUntil } = command
+    const required = verification === 'required_write'
+    if (!command.enabled && required)
       throw new ActionError('CONFLICT', 'admin.ops.mailRequired')
+    const now = new Date()
+    if (
+      graceUntil &&
+      (!required ||
+        (graceUntil !== value.graceUntil &&
+          Date.parse(graceUntil) <= now.getTime()))
+    )
+      throw new ActionError('VALIDATION_FAILED', 'admin.ops.invalidGrace')
+    const activating = required && value.verification !== 'required_write'
+    const requiredSince = required
+      ? activating
+        ? now.toISOString()
+        : value.requiredSince
+      : null
+    if (activating) {
+      const tested = await tx.adminAuditLog.findFirst({
+        where: {
+          actorKind: 'admin',
+          actorId,
+          action: 'mail.test.result',
+          targetType: 'system',
+          targetId: 'mail',
+          afterState: { path: ['provider'], equals: health.provider }
+        },
+        orderBy: { id: 'desc' },
+        select: { afterState: true }
+      })
+      if (
+        !command.inboxConfirmed ||
+        !z.object({ code: z.literal('ACCEPTED') }).safeParse(tested?.afterState)
+          .success ||
+        !(await tx.user.findFirst({
+          where: { id: actorId, emailVerified: true },
+          select: { id: true }
+        }))
+      )
+        throw new ActionError('VALIDATION_FAILED', 'admin.ops.mailTestFirst')
+    }
     const { enabled, passwordReset, resetPerAddressHour } = command
     const result = await tx.siteSetting.updateMany({
       where,
       data: {
         value: {
           ...value,
+          verification,
+          requiredSince,
+          graceUntil,
           enabled,
           passwordReset,
           limits: { ...value.limits, resetPerAddressHour }
@@ -57,11 +104,20 @@ export function saveMailSettings(input: z.infer<typeof mailCommand>) {
       before: {
         version,
         enabled: value.enabled,
+        verification: value.verification,
+        requiredSince: value.requiredSince,
+        graceUntil: value.graceUntil,
         passwordReset: value.passwordReset,
         resetPerAddressHour: value.limits.resetPerAddressHour
       },
       after: {
         version: version + 1,
+        ...(activating
+          ? { inboxConfirmed: true, provider: health.provider }
+          : {}),
+        verification,
+        requiredSince,
+        graceUntil,
         enabled,
         passwordReset,
         resetPerAddressHour

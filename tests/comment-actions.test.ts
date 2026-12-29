@@ -251,3 +251,9 @@ it('limits resolve and reopen to live versioned line roots of the initiator or p
     resolvedById: null
   })
 })
+
+vi.mock('@/libs/dal/settings', () => ({
+  getSiteSettings: async () => ({
+    mail: { value: { verification: 'optional' } }
+  })
+}))

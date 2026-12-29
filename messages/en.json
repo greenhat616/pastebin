@@ -1,6 +1,15 @@
 {
   "admin": {
     "ops": {
+      "verification": "Email verification",
+      "verificationOff": "Off",
+      "verificationOptional": "Optional",
+      "verificationRequired": "Required to publish",
+      "graceUntil": "Grace period for existing accounts ends (UTC, optional)",
+      "verificationNotice": "Anonymous publishing will be disabled. Leave blank to apply immediately.",
+      "invalidGrace": "Choose a future date.",
+      "inboxConfirmed": "I received a test email from this deployment.",
+      "mailTestFirst": "Verify your email and send a successful test first.",
       "mail": "Email",
       "mailUnavailable": "Email unavailable",
       "mailRequired": "Turn off required verification first.",
@@ -389,6 +398,11 @@
     }
   },
   "home": {
+    "verifyFirst": "Verify your email to publish",
+    "signInFirst": "Sign in and verify your email to publish",
+    "verify": "Verify email",
+    "signIn": "Sign in",
+    "grace": "Verify your email before the grace period ends",
     "badge": "Code Sharing",
     "title": "Create & share code snippets",
     "subtitle": "Syntax highlighting, live preview, and custom expiration."
@@ -541,6 +555,13 @@
       }
     },
     "settings": {
+      "verified": "Verified",
+      "unverified": "Unverified",
+      "verifyFailed": "Verification email unavailable. Try again later.",
+      "verifyLimited": "Too many requests. Try again later.",
+      "verifySent": "Check your inbox for the verification link.",
+      "sendVerification": "Send verification email",
+      "resendVerification": "Resend",
       "heading": "Settings",
       "subtitle": "Profile, security, and preferences",
       "profiles": {
@@ -646,6 +667,8 @@
     }
   },
   "errors": {
+    "sign_in_to_publish": "Sign in and verify your email to publish.",
+    "verify_to_publish": "Verify your email in Settings to publish.",
     "unauthorized": "Authentication required",
     "forbidden": "Permission denied",
     "admin_conflict": "The account changed or this operation would leave no active administrator.",
