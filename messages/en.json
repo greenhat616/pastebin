@@ -1,6 +1,33 @@
 {
   "admin": {
     "ops": {
+      "captcha": "Human verification",
+      "captchaScene": "Action",
+      "required": "Require check",
+      "exemptVerified": "Skip for verified emails",
+      "exemptAdmin": "Skip for admins",
+      "captchaTest": "Run test",
+      "captchaUnavailable": "Verification unavailable",
+      "captchaTestFirst": "Run a successful test with the current settings first.",
+      "captchaPassed": "Verification passed",
+      "captchaFailed": "Verification failed. Try again later.",
+      "captchaPreview": "You can test and save settings now. Checks on these actions are not active yet.",
+      "saveCaptcha": "Save settings",
+      "scenes": {
+        "snippet_member": "Create snippet as member",
+        "gist_create": "Create Gist",
+        "gist_revision": "Revise Gist",
+        "comment_create": "Post comment",
+        "comment_reply": "Reply to comment",
+        "comment_edit": "Edit comment",
+        "snippet_guest": "Create anonymous snippet",
+        "login_password": "Password sign-in",
+        "signup_password": "Password sign-up",
+        "signup_passkey": "Passkey sign-up",
+        "reset_request": "Request password reset",
+        "reset_complete": "Reset password",
+        "verify_resend": "Resend verification"
+      },
       "verification": "Email verification",
       "verificationOff": "Off",
       "verificationOptional": "Optional",
@@ -38,6 +65,7 @@
       "restore": "Restore selected",
       "cleanup": "Clean expired snippets",
       "impact": {
+        "saveCaptcha": "Save these settings for all users.",
         "saveMail": "These settings apply to all users.",
         "saveDisplay": "These changes apply to all visitors.",
         "remove": "All selected links, raw files and discussions will become unavailable. Any conflict cancels the entire batch.",

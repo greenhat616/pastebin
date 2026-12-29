@@ -11,6 +11,7 @@ import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkDashboard } from './dashboard-postgres'
 import { checkGovernance } from './admin-governance'
+import { checkCaptcha } from './admin-captcha'
 import { checkVerification } from './admin-verification'
 import { checkMail } from './admin-mail'
 import { checkOperations } from './admin-operations'
@@ -53,6 +54,10 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/env.mjs', () => ({
   env: {
     NODE_ENV: 'test',
+    CAPTCHA_PROVIDER: 'turnstile',
+    CAPTCHA_ALLOWED_HOSTS: 'example.org,app.example.org',
+    TURNSTILE_SITE_KEY: crypto.randomUUID(),
+    TURNSTILE_SECRET_KEY: crypto.randomUUID(),
     ADMIN_CONSOLE_ENABLED: 'true',
     ADMIN_WRITES_ENABLED: 'true',
     EMAIL_FROM: 'Pesto <robot@example.org>',
@@ -156,6 +161,10 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         userId,
         post,
         member
+      )
+      await checkCaptcha(
+        (fn) => run(admin, fn),
+        (fn) => run(member, fn)
       )
       await checkVisibility(alice, userId, marker)
       await run(admin, async () => {

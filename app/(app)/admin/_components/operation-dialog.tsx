@@ -29,7 +29,13 @@ export function OperationDialog({
   close,
   execute
 }: {
-  operation: 'remove' | 'restore' | 'cleanup' | 'saveDisplay' | 'saveMail'
+  operation:
+    | 'remove'
+    | 'restore'
+    | 'cleanup'
+    | 'saveDisplay'
+    | 'saveMail'
+    | 'saveCaptcha'
   ids?: string[]
   close: () => void
   execute: (reason: string, requestId: string) => Promise<Outcome>
@@ -158,7 +164,8 @@ export function OperationDialog({
               issue.verify ||
               operation === 'restore' ||
               operation === 'saveDisplay' ||
-              operation === 'saveMail'
+              operation === 'saveMail' ||
+              operation === 'saveCaptcha'
                 ? 'teal'
                 : 'red'
             }

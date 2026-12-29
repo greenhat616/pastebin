@@ -12,7 +12,7 @@ export const mailSchema = z.strictObject({
   })
 })
 
-const contentAction = z.enum([
+export const contentAction = z.enum([
   'snippet_member',
   'gist_create',
   'gist_revision',
@@ -20,7 +20,7 @@ const contentAction = z.enum([
   'comment_reply',
   'comment_edit'
 ])
-const action = z.enum([
+export const captchaAction = z.enum([
   ...contentAction.options,
   'snippet_guest',
   'login_password',
@@ -32,11 +32,13 @@ const action = z.enum([
 ])
 
 export const captchaSchema = z.strictObject({
-  actions: z.record(action, z.boolean()),
+  actions: z.record(captchaAction, z.boolean()),
   exemptVerified: z.array(contentAction).max(contentAction.options.length),
   exemptAdmin: z.array(contentAction).max(contentAction.options.length)
 })
 
+export type CaptchaPolicy = z.infer<typeof captchaSchema>
+export type CaptchaAction = z.infer<typeof captchaAction>
 export const displaySchema = z.strictObject({
   blogUrl: z
     .string()
