@@ -354,6 +354,16 @@
           "admin": "Admin"
         }
       }
+    },
+    "footer": {
+      "hitokoto": {
+        "refresh": "Next quote",
+        "loading": "Loading quote"
+      },
+      "copyright": {
+        "prefix": "Freshly blended with",
+        "suffix": "& code"
+      }
     }
   },
   "home": {
