@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { Card, CardBody, Grid, Heading } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
@@ -7,6 +8,10 @@ import { Suspense } from 'react'
 import AppSettings from './_components/app-settings'
 import ProfilesLoading from './_components/profile-loading'
 import ProfileSection from './_components/profile-section'
+
+export function generateMetadata() {
+  return pageMetadata('settings')
+}
 
 export default async function SettingsPage() {
   const [locale, messages, t] = await Promise.all([

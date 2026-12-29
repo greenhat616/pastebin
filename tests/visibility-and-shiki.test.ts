@@ -112,7 +112,7 @@ vi.mock('@/app/(app)/v/[cuid]/_components/CodePreviewIntlProvider', () => ({
 }))
 
 import SnippetsPage from '@/app/(app)/dashboard/snippets/page'
-import ViewPage from '@/app/(app)/v/[cuid]/page'
+import ViewPage, { generateMetadata } from '@/app/(app)/v/[cuid]/page'
 import { GET as getRawPaste } from '@/app/(app)/v/[cuid]/raw/route'
 
 const FIXED_NOW = new Date('2026-12-28T12:00:00.000Z')
@@ -205,6 +205,13 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
           FIXED_NOW
         )
       ).toBe(false)
+    })
+
+    it('propagates database errors without rendering a fallback from stale data', async () => {
+      const props = { params: Promise.resolve({ cuid: 'db-error' }) }
+      mockPrisma.paste.findFirst.mockRejectedValueOnce(new Error('read failed'))
+      await expect(generateMetadata(props)).rejects.toThrow('read failed')
+      expect(mockCodeToHTMLWithTransformers).not.toHaveBeenCalled()
     })
 
     it('selects the exact filename, encodes inline UTF-8 and keeps unqualified Raw links', async () => {
@@ -328,6 +335,10 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
       const detailQueryArg = mockPrisma.paste.findFirst.mock.calls.find(
         (c) => c[0]?.include?.user
       )?.[0]
+      expect(detailQueryArg.where).toEqual({
+        id: 'active',
+        ...visiblePasteWhere(FIXED_NOW)
+      })
       expect(detailQueryArg.include.user.select).not.toHaveProperty('password')
 
       // Equal to expiry, after expiry, and soft-deleted: BOTH /raw and /v/[cuid] return 404
@@ -338,6 +349,14 @@ describe('P0-4 & P0-6: Paste Visibility, Shiki Split & UI Regression Tests', () 
         )
         expect(rawRes.status).toBe(404)
 
+        const meta = await generateMetadata({
+          params: Promise.resolve({ cuid })
+        })
+        expect(meta).toEqual({
+          title: { absolute: 'metadata.notFound.title · app.name' },
+          description: 'metadata.notFound.description',
+          robots: { index: false }
+        })
         await expect(
           ViewPage({ params: Promise.resolve({ cuid }) })
         ).rejects.toThrow('NEXT_NOT_FOUND')

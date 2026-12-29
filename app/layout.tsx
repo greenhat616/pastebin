@@ -1,3 +1,5 @@
+import { env } from '@/env.mjs'
+import { brandSuffix } from '@/libs/metadata'
 import React, { Suspense } from 'react'
 
 // Global CSS
@@ -22,7 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('app')
 
   return {
-    title: t('name'),
+    metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
+    title: { default: t('name'), template: '%s' + brandSuffix(t('name')) },
     description: t('description')
   }
 }

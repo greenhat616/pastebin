@@ -1,3 +1,4 @@
+import { noIndex } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { dashboardConfig } from '@/config/dashboard'
 import { getCurrentActiveUser } from '@/libs/dal/auth'
@@ -8,6 +9,8 @@ import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { Suspense } from 'react'
 import AsideNav from './_components/aside-nav'
+
+export const metadata = noIndex
 
 type DashboardLayoutProps = {
   children: React.ReactNode

@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { Stack } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
@@ -9,6 +10,10 @@ type Props = {
   params: Promise<{
     token: string
   }>
+}
+
+export function generateMetadata() {
+  return pageMetadata('reset')
 }
 
 export default async function ResetPasswordPage(props: Props) {

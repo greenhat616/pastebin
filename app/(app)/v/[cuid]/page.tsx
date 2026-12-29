@@ -7,15 +7,16 @@ import { PasteType } from '@/enums/paste'
 import { getCurrentSession } from '@/libs/dal/auth'
 import {
   getPasteRevisions,
+  getVisiblePasteById,
   getVisibleRenderedPaste,
   type CachedRenderedPaste
 } from '@/libs/dal/paste'
+import { pasteMetadata } from '@/libs/metadata'
 import { getDisplayNameByLanguageID } from '@/libs/shiki/languages'
 import { formatDateTime, formatRelativeTime } from '@/utils/formatter'
 import { Box, Flex, Heading, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { getLocale, getTimeZone, getTranslations } from 'next-intl/server'
-import { io } from 'next/cache'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import CodePreview from './_components/CodePreview'
@@ -27,6 +28,11 @@ import PasteDetailWorkbench, {
 type Props = {
   searchParams?: Promise<{ comment?: string }>
   params: Promise<{ cuid: string }>
+}
+
+export async function generateMetadata({ params }: Props) {
+  const { cuid } = await params
+  return pasteMetadata(await getVisiblePasteById(cuid))
 }
 
 function SnippetDetailHeader({
@@ -138,8 +144,6 @@ export default async function View(props: Props) {
     getLocale(),
     getCurrentSession()
   ])
-  // Expiration is checked against the request clock, including anonymous prefetches.
-  await io()
   const [timeZone, data] = await Promise.all([
     getTimeZone({ locale }),
     getVisibleRenderedPaste(cuid)

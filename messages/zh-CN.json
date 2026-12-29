@@ -1,4 +1,65 @@
 {
+  "metadata": {
+    "home": {
+      "title": "新建片段",
+      "description": "粘贴代码，预览语法高亮，设置有效期并生成分享链接。"
+    },
+    "gist": {
+      "title": "Gist 工作台",
+      "description": "将多个文件整理成一个 Gist，分享代码并跟踪版本变化。"
+    },
+    "about": {
+      "title": "关于",
+      "description": "了解代码片段分享工具 Pesto。"
+    },
+    "signin": {
+      "title": "登录",
+      "description": "登录 Pesto，管理你的片段和 Gist。"
+    },
+    "signup": {
+      "title": "注册",
+      "description": "创建 Pesto 账号，保存和管理代码片段。"
+    },
+    "forgot": {
+      "title": "忘记密码",
+      "description": "输入账号邮箱，获取密码重置链接。"
+    },
+    "reset": {
+      "title": "重置密码",
+      "description": "为你的 Pesto 账号设置新密码。"
+    },
+    "authError": {
+      "title": "认证失败",
+      "description": "身份验证未完成，请返回登录页重试。"
+    },
+    "overview": {
+      "title": "概览",
+      "description": "查看账号概览，前往片段、通知或设置。"
+    },
+    "snippets": {
+      "title": "我的片段",
+      "description": "查看和管理你发布的未过期片段与 Gist。"
+    },
+    "notifications": {
+      "title": "通知",
+      "description": "查看评论、回复和提及你的消息。"
+    },
+    "settings": {
+      "title": "设置",
+      "description": "管理个人资料、登录安全和站点偏好。"
+    },
+    "notFound": {
+      "title": "找不到页面",
+      "description": "此页面不存在或已不可用。"
+    },
+    "paste": {
+      "fileCount": "（共 {count} 个文件）",
+      "gist": "在 Pesto 上分享的 Gist，共 {count} 个文件。",
+      "snippet": "在 Pesto 上分享的 {language} 代码片段。",
+      "text": "在 Pesto 上分享的纯文本。",
+      "textLabel": "纯文本"
+    }
+  },
   "app": {
     "name": "Pesto",
     "description": "一个简单的粘贴板应用",

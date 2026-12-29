@@ -1,3 +1,4 @@
+import { noIndex } from '@/libs/metadata'
 import { getCurrentSession } from '@/libs/dal/auth'
 import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
@@ -7,6 +8,8 @@ import Content from './_components/layouts/content'
 import GoBackButton from './_components/layouts/go-back-button'
 import Logo from './_components/layouts/logo'
 import styles from './layout.module.css'
+
+export const metadata = noIndex
 
 type Props = {
   children: React.ReactNode

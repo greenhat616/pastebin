@@ -1,18 +1,9 @@
+import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { Stack } from '@chakra-ui/react'
 import { pick } from 'lodash-es'
-import { Metadata } from 'next'
 import { AbstractIntlMessages, useLocale, useMessages } from 'next-intl'
-import { getTranslations } from 'next-intl/server'
 import SignUpForm from './_components/form'
-
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations()
-
-  return {
-    title: `${t('auth.signup.title')} - ${t('app.name')}`
-  }
-}
 
 function SignUpIntlProvider({ children }: { children: React.ReactNode }) {
   const messages = useMessages()
@@ -28,6 +19,10 @@ function SignUpIntlProvider({ children }: { children: React.ReactNode }) {
       {children}
     </IntlClientProvider>
   )
+}
+
+export function generateMetadata() {
+  return pageMetadata('signup')
 }
 
 export default async function SignUpPage() {

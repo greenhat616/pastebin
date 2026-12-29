@@ -5,7 +5,7 @@ import { env } from '@/env.mjs'
 import type { ShikiDiffToken } from '@/libs/diff'
 import { codeToHTMLWithTransformers, tokenizeCodeLines } from '@/libs/shiki'
 import type { Content } from '@/libs/validation/paste'
-import { cacheLife, cacheTag, revalidateTag } from 'next/cache'
+import { cacheLife, cacheTag, io, revalidateTag } from 'next/cache'
 import { cache } from 'react'
 import 'server-only'
 
@@ -72,24 +72,15 @@ export type UserVisibleSnippetDTO = {
   expiredAt: Date | null
 }
 
-/**
- * Cached read path for Paste content + Shiki syntax highlighting.
- * Tagged with `paste-${cuid}` for instant invalidation on commit/revert/upgrade/delete.
- *
- * IMPORTANT: Callers must ALWAYS go through `getVisibleRenderedPaste()` so
- * `expiredAt > now` is enforced in the uncached request layer on every hit.
- */
-export async function getCachedRenderedPaste(
-  cuid: string
-): Promise<CachedRenderedPaste | null> {
-  'use cache'
-  cacheTag(pasteCacheTag(cuid))
-  cacheLife('hours')
-
+// Shared by generateMetadata and the page within one React server render.
+// Keep the clock and the visibility query outside all persistent cache scopes.
+export const getVisiblePasteById = cache(async (cuid: string) => {
+  await io()
+  const now = new Date()
   const paste = await client.paste.findFirst({
     where: {
       id: cuid,
-      deletedAt: null
+      ...visiblePasteWhere(now)
     },
     include: {
       user: {
@@ -97,23 +88,57 @@ export async function getCachedRenderedPaste(
       }
     }
   })
-  if (!paste) return null
+  if (!paste || !isPasteVisible(paste) || !Array.isArray(paste.content)) {
+    return null
+  }
+  const { user, content, ...record } = paste
+  const files = content as Content[]
+  if (!files[0]) return null
+  return {
+    ...record,
+    files,
+    syntax: files[0].syntax || paste.syntax,
+    authorAvatarUrl: buildUserAvatarUrl(user?.email, user?.avatar)
+  }
+})
 
-  const contents = (paste.content ?? []) as Content[]
-  const firstContent = contents[0]
-  if (!firstContent) return null
+async function highlightFile(
+  cuid: string,
+  content: string,
+  syntax: string,
+  format: 'tokens' | 'html'
+) {
+  'use cache'
+  cacheTag(pasteCacheTag(cuid))
+  cacheLife('hours')
+  if (format === 'tokens') {
+    return { tokens: await tokenizeCodeLines(content, syntax) }
+  }
+  return {
+    renderedHtml: await codeToHTMLWithTransformers(content, { lang: syntax })
+  }
+}
+
+export async function getVisibleRenderedPaste(
+  cuid: string
+): Promise<CachedRenderedPaste | null> {
+  const paste = await getVisiblePasteById(cuid)
+  if (!paste) return null
   const files = await Promise.all(
-    contents.map(async (file) => ({
+    paste.files.map(async (file) => ({
       ...file,
-      ...(file.filename && (env.COMMENTS_PROVIDER ?? 'builtin') === 'builtin'
-        ? { tokens: await tokenizeCodeLines(file.content, file.syntax) }
-        : {
-            renderedHtml: await codeToHTMLWithTransformers(file.content, {
-              lang: file.syntax
-            })
-          })
+      ...(await highlightFile(
+        cuid,
+        file.content,
+        file.syntax,
+        file.filename && (env.COMMENTS_PROVIDER ?? 'builtin') === 'builtin'
+          ? 'tokens'
+          : 'html'
+      ))
     }))
   )
+  // Highlighting can outlast a short TTL.
+  if (!isPasteVisible(paste)) return null
   return {
     id: paste.id,
     title: paste.title ?? '',
@@ -121,7 +146,7 @@ export async function getCachedRenderedPaste(
     excerpt: paste.excerpt ?? null,
     poster: paste.poster,
     type: paste.type,
-    syntax: firstContent.syntax || paste.syntax,
+    syntax: paste.syntax,
     currentVersion: paste.currentVersion ?? 1,
     userId: paste.userId ?? null,
     files,
@@ -129,32 +154,8 @@ export async function getCachedRenderedPaste(
     updatedAt: (paste.updatedAt ?? paste.createdAt).toISOString(),
     expiredAt: paste.expiredAt ? paste.expiredAt.toISOString() : null,
     deletedAt: paste.deletedAt ? paste.deletedAt.toISOString() : null,
-    authorAvatarUrl: buildUserAvatarUrl(paste.user?.email, paste.user?.avatar)
+    authorAvatarUrl: paste.authorAvatarUrl
   }
-}
-
-/**
- * Request-layer guard around `getCachedRenderedPaste()`:
- * Reads the cached paste & highlighted HTML, then strictly checks
- * `deletedAt === null` and `expiredAt > now` in real time so expired pastes
- * can never outlive their TTL via cache.
- */
-export async function getVisibleRenderedPaste(
-  cuid: string,
-  now: Date = new Date()
-): Promise<CachedRenderedPaste | null> {
-  const cached = await getCachedRenderedPaste(cuid)
-  if (!cached) return null
-
-  const visible = isPasteVisible(
-    {
-      deletedAt: cached.deletedAt ? new Date(cached.deletedAt) : null,
-      expiredAt: cached.expiredAt ? new Date(cached.expiredAt) : null
-    },
-    now
-  )
-  if (!visible) return null
-  return cached
 }
 
 /**
@@ -191,29 +192,6 @@ export const getPasteRevisions = cache(
     })
   }
 )
-
-/**
- * Fetches a single visible paste for `/v/[cuid]` with a safe author DTO
- * and server-computed `avatarUrl`.
- */
-export const getVisiblePasteById = cache(async (cuid: string) => {
-  const paste = await client.paste.findFirst({
-    where: {
-      id: cuid,
-      ...visiblePasteWhere()
-    },
-    include: {
-      user: {
-        select: SAFE_PASTE_AUTHOR_SELECT
-      }
-    }
-  })
-  if (!paste) return null
-  return {
-    ...paste,
-    authorAvatarUrl: buildUserAvatarUrl(paste.user?.email, paste.user?.avatar)
-  }
-})
 
 /**
  * Fetches a single visible paste for `/v/[cuid]/raw`.

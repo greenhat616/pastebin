@@ -8,7 +8,7 @@ import {
 } from '@/utils/formatter'
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockPrisma,
@@ -58,10 +58,12 @@ vi.mock('@/libs/dal/auth', () => ({
 }))
 vi.mock('@/libs/shiki', () => ({
   codeToHTML: vi.fn(async (code: string) => `<pre>${code}</pre>`),
+  tokenizeCodeLines: vi.fn(async (content: string) => [[{ content }]]),
   codeToHTMLWithTransformers: mockCodeToHTMLWithTransformers
 }))
 vi.mock('next/cache', () => ({
   cacheTag: mockCacheTag,
+  io: vi.fn().mockResolvedValue(undefined),
   cacheLife: mockCacheLife,
   revalidateTag: mockRevalidateTag,
   revalidatePath: mockRevalidatePath
@@ -166,7 +168,13 @@ describe('Phase 4: React Compiler, Native Intl, Tailwind v4 & Next 16 Cache Comp
   describe('Next 16 use cache & real-time expiration guard', () => {
     const fixedNow = new Date('2026-12-28T12:00:00.000Z')
 
-    it('tags cached paste renders with paste-${cuid} and enforces real-time expiredAt > now', async () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('tags cached highlights with paste-${cuid} and enforces real-time expiredAt > now', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(fixedNow)
       const expiresAt = new Date(fixedNow.getTime() + 60_000)
       mockPrisma.paste.findFirst.mockResolvedValue({
         id: 'cuid-123',
@@ -191,8 +199,8 @@ describe('Phase 4: React Compiler, Native Intl, Tailwind v4 & Next 16 Cache Comp
         }
       })
 
-      // Before expiry: returns cached rendered paste and tags cache
-      const before = await getVisibleRenderedPaste('cuid-123', fixedNow)
+      // Only the highlighted HTML is cached.
+      const before = await getVisibleRenderedPaste('cuid-123')
       expect(before).not.toBeNull()
       expect(before?.files[0].renderedHtml).toBe(
         '<pre><code>const answer = 42</code></pre>'
@@ -201,14 +209,42 @@ describe('Phase 4: React Compiler, Native Intl, Tailwind v4 & Next 16 Cache Comp
       expect(mockCacheLife).toHaveBeenCalledWith('hours')
 
       // Exact expiry & after expiry: request-layer guard returns null immediately
-      const atExactExpiry = await getVisibleRenderedPaste('cuid-123', expiresAt)
+      vi.setSystemTime(expiresAt)
+      const atExactExpiry = await getVisibleRenderedPaste('cuid-123')
       expect(atExactExpiry).toBeNull()
 
-      const afterExpiry = await getVisibleRenderedPaste(
-        'cuid-123',
-        new Date(expiresAt.getTime() + 1000)
+      vi.setSystemTime(new Date(expiresAt.getTime() + 1000))
+      expect(await getVisibleRenderedPaste('cuid-123')).toBeNull()
+      expect(mockCodeToHTMLWithTransformers).toHaveBeenCalledTimes(1)
+      vi.setSystemTime(fixedNow)
+      mockCodeToHTMLWithTransformers.mockImplementationOnce(async () => {
+        vi.setSystemTime(expiresAt)
+        return '<pre>late</pre>'
+      })
+      expect(await getVisibleRenderedPaste('cuid-123')).toBeNull()
+    })
+
+    it('keeps line-review tokens separate from HTML for identical code', async () => {
+      const file = { syntax: 'typescript', content: 'const x = 1' }
+      mockPrisma.paste.findFirst.mockResolvedValueOnce({
+        id: 'line-review',
+        type: PasteType.Gist,
+        createdAt: fixedNow,
+        expiredAt: null,
+        deletedAt: null,
+        content: [
+          { ...file, filename: 'x.ts' },
+          { ...file, filename: '' }
+        ]
+      })
+      const result = await getVisibleRenderedPaste('line-review')
+      expect(result?.files[0].tokens).toEqual([[{ content: file.content }]])
+      expect(result?.files[0].renderedHtml).toBeUndefined()
+      expect(result?.files[1].renderedHtml).toBe(
+        '<pre><code>const x = 1</code></pre>'
       )
-      expect(afterExpiry).toBeNull()
+      expect(result?.files[1].tokens).toBeUndefined()
+      expect(mockCacheTag).toHaveBeenCalledWith('paste-line-review')
     })
 
     it('immediately invalidates paste cache tag on invalidatePasteCache and deletePasteAction', async () => {

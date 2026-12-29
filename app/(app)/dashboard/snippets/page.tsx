@@ -1,3 +1,4 @@
+import { pageMetadata } from '@/libs/metadata'
 import { IntlClientProvider } from '@/components/server-provider'
 import { getCurrentSession } from '@/libs/dal/auth'
 import { getUserVisibleSnippets } from '@/libs/dal/paste'
@@ -13,6 +14,10 @@ import Header from '../_components/header'
 import Shell from '../_components/shell'
 import { AddButton } from './_components/button'
 import SnippetsBoard from './_components/snippets-board'
+
+export function generateMetadata() {
+  return pageMetadata('snippets')
+}
 
 export default async function SnippetsPage() {
   const [locale, messages, session, t] = await Promise.all([
