@@ -1,3 +1,4 @@
+import AnimatedLogo from '@/components/animated-logo'
 import { noIndex } from '@/libs/metadata'
 import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { sanitizeCallbackUrl } from '@/utils/url'
@@ -8,7 +9,6 @@ import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import Content from './_components/layouts/content'
 import GoBackButton from './_components/layouts/go-back-button'
-import Logo from './_components/layouts/logo'
 import styles from './layout.module.css'
 
 export const metadata = noIndex
@@ -42,7 +42,7 @@ export default function AuthLayout(props: Props) {
     <Box className={styles['auth-layout']}>
       <GoBack />
       <Box className={styles.main}>
-        <Logo className={styles.logo} emojiClassName={styles.inner} />
+        <AnimatedLogo className={styles.logo} emojiClassName={styles.inner} />
         <Content className={styles.container}>
           <Suspense>
             <AuthGuard>{props.children}</AuthGuard>
