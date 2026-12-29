@@ -102,7 +102,7 @@ function FileCard({
     <Card.Root
       variant="outline"
       bg="bg.panel"
-      rounded="lg"
+      rounded="xl"
       overflow="hidden"
       id={id}
       tabIndex={-1}
@@ -129,7 +129,7 @@ function FileCard({
       />
       <Box className={styles['code-preview']}>
         <LineNumbers lines={lines} />
-        <Box flex="1" minW="0" overflowX="auto" px="3.5" py="3">
+        <Box flex="1" minW="0" overflowX="auto" px="4" py="3.5">
           {'renderedHtml' in file ? (
             <Box dangerouslySetInnerHTML={{ __html: file.renderedHtml }} />
           ) : (
