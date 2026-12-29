@@ -2,6 +2,7 @@ import { StyleRegistry } from '@/components/ui/style-registry'
 import { getUnreadNotificationCount } from '@/libs/dal/notifications'
 import { IntlClientProvider } from '@/components/server-provider'
 import { getHeaderSessionDTO } from '@/libs/dal/auth'
+import { redirectIfSetupRequired } from '@/libs/dal/installation'
 import { pick } from 'lodash-es'
 import { AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
@@ -77,7 +78,8 @@ async function FooterSection() {
   )
 }
 
-export default function AppLayout({ children }: Props) {
+export default async function AppLayout({ children }: Props) {
+  await redirectIfSetupRequired()
   return (
     <StyleRegistry>
       <div className="min-h-screen flex flex-col bg-background text-foreground">

@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GET } from '@/app/api/installation/route'
+import {
+  needsSetup,
+  redirectIfSetupRequired,
+  resetInstallationCache
+} from '@/libs/dal/installation'
 import { proxy } from '@/proxy'
 import { NextRequest } from 'next/server'
 
 const { findFirst } = vi.hoisted(() => ({ findFirst: vi.fn() }))
+vi.mock('server-only', () => ({}))
 vi.mock('@/libs/prisma/client', () => ({
   default: { user: { findFirst } }
 }))
@@ -12,105 +17,103 @@ vi.mock('next/server', async (importOriginal) => ({
   connection: async () => {}
 }))
 
-describe('standalone proxy installation check', () => {
-  beforeEach(() => {
-    vi.stubEnv('PESTO_INSTALLATION_PROVIDER', 'http')
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://pesto.example')
-  })
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-  })
-
-  it('uses an uncached Node endpoint without forwarding request headers', async () => {
-    const fetchStatus = vi.fn(GET)
-    vi.stubGlobal('fetch', fetchStatus)
-    const req = new NextRequest('https://preview.example/en/admin', {
-      headers: { host: 'untrusted.example', cookie: 'private=value' }
-    })
-    findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: 'existing' })
-      .mockResolvedValueOnce(null)
-    const setup = await proxy(req)
-    expect(fetchStatus).toHaveBeenCalledWith(
-      new URL('https://pesto.example/api/installation'),
-      { cache: 'no-store', redirect: 'error' }
-    )
-    expect(setup.status).toBe(307)
-    expect(setup.cookies.get('NEXT_LOCALE')?.value).toBe('en')
-    expect(setup.headers.get('location')).toContain('/auth/signup')
-    expect(
-      (await fetchStatus.mock.results[0].value).headers.get('cache-control')
-    ).toContain('no-store')
-    const installed = await proxy(req)
-    expect(installed.headers.get('location')).toContain('/auth/signin')
-    const reopened = await proxy(req)
-    expect(reopened.headers.get('location')).toContain('/auth/signup')
-    expect(fetchStatus).toHaveBeenCalledTimes(3)
-  })
-
-  it('fails closed on errors or unexpected payloads', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(Response.json(true, { status: 500 }))
-        .mockResolvedValueOnce(Response.json('true'))
-    )
-    const req = new NextRequest('https://pesto.example/')
-    await expect(proxy(req)).rejects.toThrow('Installation check failed')
-    await expect(proxy(req)).rejects.toThrow('Invalid installation status')
-  })
+beforeEach(() => {
+  resetInstallationCache()
+  findFirst.mockReset().mockResolvedValue(null)
 })
 
-describe('first-run navigation', () => {
-  beforeEach(() => {
-    findFirst.mockReset().mockResolvedValue(null)
+describe('first-run navigation in Server Components', () => {
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('redirects only when there are no non-deleted users, preserving locale', async () => {
-    const req = new NextRequest('http://localhost/zh-CN/dashboard')
-    const res = await proxy(req)
-    expect(res.status).toBe(307)
-    expect(res.headers.get('location')).toBe('http://localhost/auth/signup')
-    expect(res.cookies.get('NEXT_LOCALE')?.value).toBe('zh-CN')
-    expect(res.headers.get('Cache-Control')).toContain('no-store')
+  it('redirects only until a non-deleted user exists', async () => {
+    await expect(redirectIfSetupRequired()).rejects.toMatchObject({
+      digest: 'NEXT_REDIRECT;replace;/auth/signup;307;'
+    })
     expect(findFirst).toHaveBeenCalledWith({
       where: { deletedAt: null },
       select: { id: true }
     })
-    findFirst.mockResolvedValue({ id: 'existing' })
-    const home = await proxy(new NextRequest('http://localhost/'))
-    expect(home.headers.get('location')).toBeNull()
+    findFirst.mockResolvedValueOnce({ id: 'existing' })
+    await expect(redirectIfSetupRequired()).resolves.toBeUndefined()
+    expect(findFirst).toHaveBeenCalledTimes(2)
+  })
+
+  it('caches only installed state for 60 seconds without extending it on reads', async () => {
+    vi.useFakeTimers()
+    findFirst.mockResolvedValueOnce({ id: 'existing' })
+    await expect(needsSetup()).resolves.toBe(false)
+    vi.advanceTimersByTime(59_999)
+    await expect(needsSetup()).resolves.toBe(false)
+    expect(findFirst).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    await expect(needsSetup()).resolves.toBe(true)
+    await expect(needsSetup()).resolves.toBe(true)
+    expect(findFirst).toHaveBeenCalledTimes(3)
+  })
+
+  it('can invalidate installed state before expiry', async () => {
+    findFirst.mockResolvedValueOnce({ id: 'existing' })
+    await expect(needsSetup()).resolves.toBe(false)
+    resetInstallationCache()
+    await expect(needsSetup()).resolves.toBe(true)
+    expect(findFirst).toHaveBeenCalledTimes(2)
   })
 
   it('does not treat database failures as a new installation', async () => {
     findFirst.mockRejectedValueOnce(new Error('unavailable'))
-    await expect(proxy(new NextRequest('http://localhost/'))).rejects.toThrow(
-      'unavailable'
-    )
+    await expect(redirectIfSetupRequired()).rejects.toThrow('unavailable')
+    await expect(needsSetup()).resolves.toBe(true)
+    expect(findFirst).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('stateless proxy routing', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it.each([
+    '/',
+    '/about',
+    '/auth/signin',
     '/auth/signup',
+    '/dashboard',
+    '/admin',
     '/api/auth/sign-up/email',
     '/api/task',
     '/_next/static/main.js',
     '/favicon.ico',
     '/v/abc/raw'
-  ])('keeps %s reachable even with a stale cookie', async (path) => {
+  ])('passes %s through with a stale cookie and no I/O', async (path) => {
     const req = new NextRequest('http://localhost' + path, {
       headers: { cookie: 'better-auth.session_token=stale' }
     })
     expect((await proxy(req)).headers.get('location')).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(findFirst).not.toHaveBeenCalled()
+  })
+
+  it('preserves the locale and sign-in callback before Node checks setup', async () => {
+    const res = await proxy(new NextRequest('http://localhost/zh-CN/dashboard'))
+    expect(res.status).toBe(307)
+    expect(res.headers.get('location')).toBe(
+      'http://localhost/auth/signin?callbackUrl=%2Fdashboard'
+    )
+    expect(res.cookies.get('NEXT_LOCALE')?.value).toBe('zh-CN')
+    expect(fetch).not.toHaveBeenCalled()
     expect(findFirst).not.toHaveBeenCalled()
   })
 
   it('does not redirect a POST to a signup form', async () => {
     const req = new NextRequest('http://localhost/', { method: 'POST' })
     expect((await proxy(req)).headers.get('location')).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
     expect(findFirst).not.toHaveBeenCalled()
   })
 })

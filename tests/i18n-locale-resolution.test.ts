@@ -9,8 +9,6 @@ const { mockCookieSet } = vi.hoisted(() => ({
   mockCookieSet: vi.fn()
 }))
 
-vi.mock('@/libs/dal/installation', () => ({ needsSetup: async () => false }))
-
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({
     set: mockCookieSet

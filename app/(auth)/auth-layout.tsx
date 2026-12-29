@@ -1,6 +1,7 @@
 import AnimatedLogo from '@/components/animated-logo'
 import { noIndex } from '@/libs/metadata'
 import { getCurrentActiveUser } from '@/libs/dal/auth'
+import { redirectIfSetupRequired } from '@/libs/dal/installation'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { headers } from 'next/headers'
 import { Box } from '@chakra-ui/react'
@@ -37,7 +38,14 @@ async function AuthGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-export default function AuthLayout(props: Props) {
+// Resolve the redirect before the auth shell starts streaming. Signup uses
+// the same shell directly so it can display the first-admin prompt.
+export async function InstalledAuthLayout(props: Props) {
+  await redirectIfSetupRequired()
+  return <AuthLayout {...props} />
+}
+
+export function AuthLayout(props: Props) {
   return (
     <Box className={styles['auth-layout']}>
       <GoBack />
