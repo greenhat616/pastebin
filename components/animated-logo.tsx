@@ -2,36 +2,8 @@
 import { classNames } from '@/utils/helper'
 import { AnimatePresence, m } from 'motion/react'
 import { usePathname } from 'next/navigation'
-import { useSyncExternalStore } from 'react'
-
-const emojis: ReadonlyArray<[string, string]> = [
-  ['face-with-tears-of-joy', '😂'],
-  ['grinning-squinting-face', '😆'],
-  ['face-with-symbols-on-mouth', '🤬'],
-  ['zany-face', '🤪'],
-  ['woozy-face', '🥴'],
-  ['beaming-face-with-smiling-eyes', '😁'],
-  ['clown-face', '🤡'],
-  ['exploding-head', '🤯'],
-  ['face-with-diagonal-mouth', '🫤'],
-  ['angry-face', '😠'],
-  ['face-holding-back-tears', '🥹'],
-  ['anxious-face-with-sweat', '😰'],
-  ['downcast-face-with-sweat', '😓'],
-  ['face-savoring-food', '😋'],
-  ['grinning-face-with-big-eyes', '😃'],
-  ['hot-face', '🥵'],
-  ['loudly-crying-face', '😭'],
-  ['lying-face', '🤥'],
-  ['ghost', '👻'],
-  ['grinning-face-with-sweat', '😅'],
-  ['knocked-out-face', '😵'],
-  ['face-with-raised-eyebrow', '🤨'],
-  ['face-with-rolling-eyes', '🙄'],
-  ['partying-face', '🥳'],
-  ['smirking-face', '😏'],
-  ['smiling-face-with-sunglasses', '😎']
-]
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
+import { fluentEmojiPresets } from './fluent-emoji-presets'
 
 const subscribeNoop = () => () => {}
 
@@ -40,23 +12,29 @@ function getEmojiIndexForPath(pathname: string): number {
   for (let i = 0; i < pathname.length; i++) {
     hash = (hash * 31 + pathname.charCodeAt(i)) >>> 0
   }
-  return hash % emojis.length
+  return hash % fluentEmojiPresets.length
 }
 
 export type AnimatedLogoProps = {
   className?: string
   emojiClassName?: string
+  renderLink?: (logo: ReactNode, next: () => void) => ReactNode
 }
 
 export default function AnimatedLogo(props: AnimatedLogoProps) {
   const pathname = usePathname() || '/'
+  return <PathLogo key={pathname} {...props} pathname={pathname} />
+}
+
+function PathLogo(props: AnimatedLogoProps & { pathname: string }) {
   const isClient = useSyncExternalStore(
     subscribeNoop,
     () => true,
     () => false
   )
-  const index = getEmojiIndexForPath(pathname)
-  const [label, symbol] = emojis[index] ?? emojis[0]
+  const [index, setIndex] = useState(() => getEmojiIndexForPath(props.pathname))
+  const next = () => setIndex((i) => (i + 1) % fluentEmojiPresets.length)
+  const slug = fluentEmojiPresets[index]
 
   const hasExplicitSize = /\b(!?w-|!?h-|!?size-)/.test(props.className ?? '')
   const hasExplicitTextSize =
@@ -64,9 +42,9 @@ export default function AnimatedLogo(props: AnimatedLogoProps) {
       props.emojiClassName ?? ''
     )
 
-  return (
+  const logo = (
     <AnimatePresence>
-      <m.div
+      <m.span
         key={index}
         initial={{ scale: 0 }}
         transition={{
@@ -86,17 +64,38 @@ export default function AnimatedLogo(props: AnimatedLogoProps) {
         {isClient && (
           <span
             role="img"
-            aria-label={label}
+            aria-label={slug}
             className={classNames(
               'inline-flex items-center justify-center w-full h-full leading-none select-none',
               !hasExplicitTextSize && 'text-3xl',
               props.emojiClassName
             )}
           >
-            {symbol}
+            {/* Local SVGs need neither resizing nor Next's image loader. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/fluent-emoji/${slug}.svg`}
+              alt=""
+              width={32}
+              height={32}
+              className="size-[1em] shrink-0"
+              draggable={false}
+            />
           </span>
         )}
-      </m.div>
+      </m.span>
     </AnimatePresence>
+  )
+
+  return props.renderLink ? (
+    props.renderLink(logo, next)
+  ) : (
+    <button
+      type="button"
+      className="block mx-auto cursor-pointer"
+      onClick={next}
+    >
+      {logo}
+    </button>
   )
 }

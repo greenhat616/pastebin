@@ -121,13 +121,16 @@ export function Header(props: Props) {
           </Box>
 
           <Box className={styles.main}>
-            <Link href="/" className={styles.brand}>
-              <AnimatedLogo
-                className={classNames(styles.logo, 'h-8 w-8')}
-                emojiClassName="text-2xl"
-              />
-              <span className={styles['brand-name']}>{t('app.name')}</span>
-            </Link>
+            <AnimatedLogo
+              className={classNames(styles.logo, 'h-8 w-8')}
+              emojiClassName="text-2xl"
+              renderLink={(logo, next) => (
+                <Link href="/" className={styles.brand} onClick={next}>
+                  {logo}
+                  <span className={styles['brand-name']}>{t('app.name')}</span>
+                </Link>
+              )}
+            />
             <Box className={styles['menu-container']}>
               <Box className={styles.menu}>
                 <Navigation platform="pc" />

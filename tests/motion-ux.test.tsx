@@ -5,6 +5,7 @@ import AsideNav from '@/app/(app)/dashboard/_components/aside-nav'
 import Snippet from '@/app/(app)/dashboard/snippets/_components/snippet'
 import ShikiHeader from '@/app/(app)/v/[cuid]/_components/shiki/Header'
 import AnimatedLogo from '@/components/animated-logo'
+import { fluentEmojiPresets } from '@/components/fluent-emoji-presets'
 import { Provider } from '@/components/ui/provider'
 import { dashboardConfig } from '@/config/dashboard'
 import { PasteType } from '@/enums/paste'
@@ -150,7 +151,67 @@ describe('Site-wide Motion UX system', () => {
     })
   })
 
-  describe('AnimatedLogo centering fix', () => {
+  describe('AnimatedLogo', () => {
+    it('ships 50 local Fluent SVGs with unique IDs and self-contained references', () => {
+      const dir = path.join(process.cwd(), 'public/fluent-emoji')
+      const files = fs.readdirSync(dir).filter((name) => name.endsWith('.svg'))
+      expect(new Set(fluentEmojiPresets).size).toBe(50)
+      expect(files.sort()).toEqual(
+        fluentEmojiPresets.map((slug) => `${slug}.svg`).sort()
+      )
+
+      const ids = new Set<string>()
+      for (const slug of fluentEmojiPresets) {
+        const svg = fs.readFileSync(path.join(dir, `${slug}.svg`), 'utf8')
+        const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
+        expect(doc.documentElement.localName, slug).toBe('svg')
+        expect(doc.documentElement.getAttribute('viewBox')).toBe('0 0 32 32')
+        expect(
+          doc.querySelector('path, circle, ellipse, rect'),
+          slug
+        ).toBeTruthy()
+        for (const { id } of doc.querySelectorAll('[id]')) {
+          expect(id.startsWith(`${slug}-`), id).toBe(true)
+          expect(ids.has(id), id).toBe(false)
+          ids.add(id)
+        }
+        for (const [, ref] of svg.matchAll(/(?:url\(|href=")([^")]+)/g)) {
+          expect(ref.startsWith('#'), ref).toBe(true)
+          expect(doc.getElementById(ref.slice(1)), ref).toBeTruthy()
+        }
+      }
+    })
+
+    it('cycles every preset independently and resets to the path hash on navigation', () => {
+      const logos = () => (
+        <Provider>
+          <AnimatedLogo />
+          <AnimatedLogo />
+        </Provider>
+      )
+      const { container, rerender } = render(logos())
+      const images = () =>
+        Array.from(container.querySelectorAll('img'), (img) =>
+          img.getAttribute('src')
+        )
+      const initial = '/fluent-emoji/pile-of-poo.svg'
+      expect(images()).toEqual([initial, initial])
+      const button = screen.getAllByRole('button')[0]
+      for (let i = 1; i <= 50; i++) {
+        fireEvent.click(button)
+        const slug = fluentEmojiPresets[(47 + i) % 50]
+        expect(images()).toEqual([`/fluent-emoji/${slug}.svg`, initial])
+      }
+      fireEvent.click(button)
+      mockPathname.value = '/auth/signin'
+      rerender(logos())
+      expect(images()[0]).not.toBe(initial)
+      expect(images()[0]).toBe(images()[1])
+      mockPathname.value = '/'
+      rerender(logos())
+      expect(images()).toEqual([initial, initial])
+    })
+
     it('uses centered 40x40 container and full-size inner emoji span by default', () => {
       const { container } = renderWithProviders(<AnimatedLogo />)
       const emoji = screen.getByRole('img')
