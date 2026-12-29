@@ -1,6 +1,7 @@
 import { beforeEach, it, expect, vi } from 'vitest'
 import {
   createCommentAction,
+  resolveCommentThreadAction,
   updateCommentAction,
   deleteCommentAction,
   listPasteMentionCandidatesAction
@@ -93,11 +94,21 @@ it('checks scoped mutation replays, validates the parent and inherits its root, 
   const anchor = {
     targetFileId: 'f',
     targetFilename: 'a.ts',
-    targetRevision: 2
+    targetRevision: 2,
+    lineStart: 2,
+    lineEnd: 3,
+    lineSide: null,
+    anchorSnippet: 'two\nthree'
   }
   db.comment.findFirst
     .mockResolvedValueOnce(null)
-    .mockResolvedValueOnce({ id: 42n, parentId: 1n, userId: 'bob', ...anchor })
+    .mockResolvedValueOnce({
+      id: 42n,
+      parentId: 1n,
+      userId: 'bob',
+      lineStart: 99
+    })
+    .mockResolvedValueOnce({ id: 1n, ...anchor })
   db.comment.createManyAndReturn.mockImplementation(({ data }) => [
     { ...data[0], id: 9007199254740993n }
   ])
@@ -144,4 +155,88 @@ it('restricts read and bulk read to live notifications of the authenticated reci
     id: 'n'
   })
   expect(db.notification.updateMany.mock.calls[1][0].where).toMatchObject(where)
+})
+it('validates the current revision and range and snapshots only eight authoritative lines', async () => {
+  const line = {
+    ...input,
+    targetRevision: 4,
+    targetFileId: 'file',
+    lineStart: 2,
+    lineEnd: 10,
+    anchorSnippet: 'fake'
+  }
+  db.paste.findFirst.mockResolvedValue({
+    userId: 'owner',
+    currentVersion: 4,
+    content: [
+      {
+        id: 'file',
+        filename: 'a.ts',
+        content: '1\r\n2\n3\n4\n5\n6\n7\n8\n9\n10'
+      }
+    ]
+  })
+  for (const patch of [
+    { lineStart: 0 },
+    { lineEnd: undefined },
+    { lineEnd: 1 },
+    { lineEnd: 53 },
+    { targetRevision: undefined },
+    { lineEnd: 11 },
+    { targetRevision: 3 }
+  ]) {
+    expect(
+      (await createCommentAction({ ...line, ...patch })).data
+    ).toBeUndefined()
+  }
+  expect(db.comment.createManyAndReturn).not.toHaveBeenCalled()
+  db.comment.createManyAndReturn.mockImplementation(({ data }) => [
+    { ...data[0], id: 1n }
+  ])
+  expect((await createCommentAction(line)).data?.id).toBe('1')
+  expect(db.comment.createManyAndReturn.mock.calls[0][0].data[0]).toMatchObject(
+    {
+      lineStart: 2,
+      lineEnd: 10,
+      anchorSnippet: '2\n3\n4\n5\n6\n7\n8\n9',
+      targetRevision: 4,
+      targetFilename: 'a.ts'
+    }
+  )
+})
+it('limits resolve and reopen to live versioned line roots of the initiator or paste owner', async () => {
+  db.comment.updateMany
+    .mockResolvedValueOnce({ count: 0 })
+    .mockResolvedValue({ count: 1 })
+  const request = { ...change, resolved: true }
+  expect((await resolveCommentThreadAction(request)).serverError?.code).toBe(
+    'CONFLICT'
+  )
+  expect(db.comment.updateMany.mock.calls[0][0]).toMatchObject({
+    where: {
+      id: 42n,
+      pasteId: 'p',
+      userId: 'me',
+      parentId: null,
+      lineStart: { not: null },
+      version: 2,
+      deletedAt: null
+    },
+    data: {
+      resolvedById: 'me',
+      resolvedAt: expect.any(Date),
+      version: { increment: 1 }
+    }
+  })
+  db.paste.findFirst.mockResolvedValue({ userId: 'me' })
+  expect(
+    (await resolveCommentThreadAction({ ...request, resolved: false })).data?.id
+  ).toBe('42')
+  expect(db.comment.updateMany.mock.calls[1][0].where).not.toHaveProperty(
+    'userId'
+  )
+  expect(db.comment.updateMany.mock.calls[1][0].data).toMatchObject({
+    resolvedAt: null,
+    resolvedById: null
+  })
 })

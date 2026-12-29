@@ -21,9 +21,12 @@ import {
 import { m, useReducedMotion } from 'motion/react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useEffectEvent, useState, useTransition } from 'react'
 import { HiOutlineChatBubbleLeftRight, HiOutlineLink } from 'react-icons/hi2'
 import BuiltinComposerLazy from './BuiltinComposerLazy'
+import { lineLabel } from '@/libs/comments/lines'
+import { useLineReview } from './LineReview'
+import { Snapshot } from './InlineThread'
 import styles from './markdown.module.css'
 
 interface Props {
@@ -43,6 +46,14 @@ export default function Discussion({
   signedIn
 }: Props) {
   const t = useTranslations('comments')
+  const review = useLineReview()
+  const publish = review?.publish
+  const jump = review?.jump
+  const [scope, setScope] = useState('all')
+  useEffect(() => {
+    publish?.({ items, signedIn })
+    return () => publish?.(undefined)
+  }, [items, signedIn, publish])
   const fmt = useFormatter()
   const router = useRouter()
   const [filter, setFilter] = useState('')
@@ -70,10 +81,19 @@ export default function Discussion({
     section?.addEventListener('comment-file', select)
     return () => section?.removeEventListener('comment-file', select)
   }, [])
+  // Revalidation must not reopen a thread the user just resolved.
+  const jumpToLine = useEffectEvent((id: string) => {
+    const item = items.find((c) => c.id === id)
+    if (!item?.lineStart || !findAnchorFile(item, files, revision) || !jump)
+      return false
+    jump(item)
+    return true
+  })
   useEffect(() => {
-    if (!target) return
+    if (!target || jumpToLine(target)) return
     const frame = requestAnimationFrame(() => {
       setFilter('')
+      setScope('all')
       setHighlight(target)
       requestAnimationFrame(() => {
         const el = document.getElementById('comment-' + target)
@@ -120,6 +140,47 @@ export default function Discussion({
   function anchor(c: CommentItem) {
     if (!c.targetFilename) return null
     const current = findAnchorFile(c, files, revision)
+    const thread = review?.threads.get(c.parentId ?? c.id)
+    if (thread) {
+      const label = thread.current
+        ? lineLabel(thread.current)
+        : t('outdated') +
+          ' · v' +
+          thread.revision +
+          ' ' +
+          lineLabel(thread.original)
+      const text = (thread.file?.filename ?? thread.filename) + ' · ' + label
+      return (
+        <>
+          {thread.file ? (
+            <Button
+              variant="subtle"
+              colorPalette="teal"
+              size="xs"
+              maxW="100%"
+              h="auto"
+              py="1"
+              whiteSpace="normal"
+              overflowWrap="anywhere"
+              fontFamily="mono"
+              onClick={() => jump?.(c)}
+            >
+              {text}
+            </Button>
+          ) : (
+            <Badge whiteSpace="normal">{text}</Badge>
+          )}
+          {thread.root?.resolved && (
+            <Badge colorPalette="teal">{t('resolved')}</Badge>
+          )}
+          {(!c.parentId || !thread.root) && (
+            <Box w="100%" minW="0">
+              <Snapshot thread={thread} compact={!!thread.current} />
+            </Box>
+          )}
+        </>
+      )
+    }
     const snapshot = { name: c.targetFilename, revision: c.targetRevision ?? 1 }
     return (
       <Badge
@@ -308,6 +369,12 @@ export default function Discussion({
     if (filter && findAnchorFile(item, files, revision)?.filename !== filter)
       continue
     const key = item.parentId ?? item.id
+    const lineThread = review?.threads.get(key)
+    if (
+      scope !== 'all' &&
+      (!lineThread || (scope === 'open' && lineThread.root?.resolved))
+    )
+      continue
     const thread = threads.get(key) ?? { replies: [] }
     if (item.parentId) thread.replies.push(item)
     else thread.root = item
@@ -366,6 +433,22 @@ export default function Discussion({
             {items.length}
           </Badge>
         </Flex>
+        {!!review?.threads.size && (
+          <Flex gap="1" wrap="wrap">
+            {(['all', 'inline', 'open'] as const).map((key) => (
+              <Button
+                key={key}
+                size="xs"
+                colorPalette="teal"
+                variant={scope === key ? 'subtle' : 'ghost'}
+                aria-pressed={scope === key}
+                onClick={() => setScope(key)}
+              >
+                {t(key)}
+              </Button>
+            ))}
+          </Flex>
+        )}
         {!!files.length && selector(filter, setFilter, t('filter'), t('all'))}
       </Flex>
       {!threads.size && (

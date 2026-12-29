@@ -124,6 +124,7 @@ it('marks only the selected notification and follows the decimal comment link', 
             pasteId: 'p',
             commentId: '9007199254740993',
             targetFilename: 'a.ts',
+            comment: { lineStart: 2, lineEnd: 4, targetRevision: 1 },
             title: 'Code',
             createdAt: '2026-12-29T00:00:00Z',
             excerpt: 'Hello'
@@ -133,6 +134,7 @@ it('marks only the selected notification and follows the decimal comment link', 
     />
   )
   const link = screen.getByRole('link', { name: /Hello/ })
+  expect(link).toHaveTextContent('a.ts · v1 L2–L4')
   expect(link).toHaveAttribute(
     'href',
     '/v/p?comment=9007199254740993#comment-9007199254740993'
@@ -140,4 +142,49 @@ it('marks only the selected notification and follows the decimal comment link', 
   fireEvent.click(link)
   await waitFor(() => expect(read).toHaveBeenCalledWith({ id: 'n' }))
   expect(push).toHaveBeenCalledWith(link.getAttribute('href'))
+})
+it('switches in both directions, retaining the exact source until a rich edit', async () => {
+  show(<Editor pasteId="p" initial="" revision={2} onDone={vi.fn()} />)
+  const plain = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: messages.comments.source })
+    )
+  const rich = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: messages.comments.rich })
+    )
+  const field = () =>
+    screen.getByRole('textbox', { name: messages.comments.source })
+  const editor = () =>
+    screen.getByRole('textbox', { name: messages.comments.write })
+  await screen.findByRole('textbox', { name: messages.comments.write })
+  plain()
+  rich()
+  expect(editor()).toBeVisible()
+  for (const value of [
+    '**hello**\n',
+    '* one\n* two\n\n',
+    '中文  \n下一行',
+    '`<button>`',
+    '~~~html\n<div>OK</div>\n~~~',
+    '- [x] done',
+    '|a|b|\n|-|-|\n|1|2|',
+    '__bold__'
+  ]) {
+    plain()
+    fireEvent.change(field(), { target: { value } })
+    rich()
+    expect(editor()).toBeVisible()
+    plain()
+    expect(field()).toHaveValue(value)
+    rich()
+  }
+  expect(editor().querySelector('strong')).toHaveTextContent('bold')
+  fireEvent.click(
+    screen.getByRole('button', { name: messages.comments.mention })
+  )
+  plain()
+  expect((field() as HTMLTextAreaElement).value).toContain('@')
+  rich()
+  expect(editor()).toHaveTextContent('@')
 })

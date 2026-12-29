@@ -20,7 +20,9 @@ function inactive(id: CommentProviderId): CommentProviderAdapter {
       supportsMentions: false,
       supportsNotifications: false,
       supportsMarkdownWysiwyg: false,
-      supportsFileAnchor: false
+      supportsFileAnchor: false,
+      supportsLineComments: false,
+      supportsResolveThread: false
     },
     resolvePublicConfig: () => null,
     renderSlot: () => null
@@ -39,7 +41,9 @@ const providers: Record<CommentProviderId, CommentProviderAdapter> = {
       supportsMentions: true,
       supportsNotifications: true,
       supportsMarkdownWysiwyg: true,
-      supportsFileAnchor: true
+      supportsFileAnchor: true,
+      supportsLineComments: true,
+      supportsResolveThread: true
     },
     resolvePublicConfig: () => ({}),
     async renderSlot(props) {

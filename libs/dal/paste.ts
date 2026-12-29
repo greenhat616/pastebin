@@ -1,7 +1,9 @@
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import client, { pasteTable } from '@/libs/prisma/client'
 import { isPasteVisible, visiblePasteWhere } from '@/libs/prisma/visibility'
-import { codeToHTMLWithTransformers } from '@/libs/shiki'
+import { env } from '@/env.mjs'
+import type { ShikiDiffToken } from '@/libs/diff'
+import { codeToHTMLWithTransformers, tokenizeCodeLines } from '@/libs/shiki'
 import type { Content } from '@/libs/validation/paste'
 import { cacheLife, cacheTag, revalidateTag } from 'next/cache'
 import { cache } from 'react'
@@ -18,7 +20,10 @@ export function pasteCacheTag(cuid: string): string {
   return `paste-${cuid}`
 }
 
-export type RenderedPasteFile = Content & { renderedHtml: string }
+export type RenderedPasteFile = Content & {
+  renderedHtml?: string
+  tokens?: ShikiDiffToken[][] | null
+}
 
 export type CachedRenderedPaste = {
   id: string
@@ -100,9 +105,13 @@ export async function getCachedRenderedPaste(
   const files = await Promise.all(
     contents.map(async (file) => ({
       ...file,
-      renderedHtml: await codeToHTMLWithTransformers(file.content, {
-        lang: file.syntax
-      })
+      ...(file.filename && (env.COMMENTS_PROVIDER ?? 'builtin') === 'builtin'
+        ? { tokens: await tokenizeCodeLines(file.content, file.syntax) }
+        : {
+            renderedHtml: await codeToHTMLWithTransformers(file.content, {
+              lang: file.syntax
+            })
+          })
     }))
   )
   return {

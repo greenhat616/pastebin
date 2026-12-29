@@ -9,6 +9,8 @@ export interface CommentCapabilities {
   readonly supportsNotifications: boolean
   readonly supportsMarkdownWysiwyg: boolean
   readonly supportsFileAnchor: boolean
+  readonly supportsLineComments: boolean
+  readonly supportsResolveThread: boolean
 }
 
 export interface CommentableFileSummary {
@@ -43,7 +45,20 @@ export interface FileAnchor {
   targetFilename: string | null
   targetRevision: number | null
 }
-export interface CommentItem extends FileAnchor {
+export interface LineRange {
+  lineStart: number
+  lineEnd: number
+}
+export interface CommentAnchor extends FileAnchor {
+  lineStart: number | null
+  lineEnd: number | null
+  lineSide: string | null
+  anchorSnippet: string | null
+}
+export interface CommentItem extends CommentAnchor {
+  snippetHtml?: string
+  resolved: boolean
+  canResolve: boolean
   id: string
   parentId: string | null
   replyName: string | null

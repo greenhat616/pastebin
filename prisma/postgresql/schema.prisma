@@ -28,6 +28,7 @@ model User {
   authenticators        Authenticator[]
   passkeys              Passkey[]
   comments              Comment[]          @relation("CommentAuthor")
+  resolvedComments      Comment[]          @relation("CommentResolver")
   repliedByComments     Comment[]          @relation("CommentReplyToUser")
   receivedNotifications Notification[]     @relation("NotificationRecipient")
   actedNotifications    Notification[]     @relation("NotificationActor")
@@ -183,6 +184,13 @@ model Comment {
   targetFileId     String?   @map("target_file_id")
   targetRevision   Int?      @map("target_revision")
   targetFilename   String?   @map("target_filename")
+  lineStart        Int?      @map("line_start")
+  lineEnd          Int?      @map("line_end")
+  lineSide         String?   @map("line_side")
+  anchorSnippet    String?   @db.Text @map("anchor_snippet")
+  resolvedAt       DateTime? @map("resolved_at")
+  resolvedById     String?   @map("resolved_by_id")
+  resolvedBy       User?     @relation("CommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
   mentions         String[]  @default([])
   editedAt         DateTime? @map("edited_at")
   deletedAt        DateTime? @map("deleted_at")
@@ -199,6 +207,7 @@ model Comment {
   notifications Notification[]
 
   @@unique([id, pasteId], map: "comments_id_paste_id_key")
+  @@index([pasteId, targetFileId, lineStart], map: "comments_paste_file_line_idx")
   @@index([pasteId, parentId, createdAt(sort: Asc)], map: "comments_paste_thread_idx")
   @@index([pasteId], map: "comments_paste_id_idx")
   @@index([userId], map: "comments_user_id_idx")

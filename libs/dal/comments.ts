@@ -8,6 +8,8 @@ import {
   SANITIZER_POLICY_VERSION
 } from '@/libs/comments/markdown'
 import { publicName } from '@/libs/comments/shared'
+import { codeToHTML } from '@/libs/shiki'
+import { detectSyntax } from '@/libs/shiki/languages'
 import type { CommentItem } from '@/libs/comments/types'
 
 // Cache only expensive Markdown conversion. Membership, visibility, profile and ownership stay live.
@@ -22,6 +24,13 @@ async function cachedBody(
   cacheTag(commentsTag(pasteId))
   cacheLife('hours')
   return renderComment(content)
+}
+
+async function cachedSnippet(pasteId: string, filename: string, code: string) {
+  'use cache'
+  cacheTag(commentsTag(pasteId))
+  cacheLife('hours')
+  return codeToHTML(code, { lang: detectSyntax(filename) })
 }
 
 export async function getPasteComments(
@@ -62,6 +71,27 @@ export async function getPasteComments(
       version: c.version,
       createdAt: c.createdAt.toISOString(),
       edited: !!c.editedAt,
+      lineStart: c.lineStart,
+      lineEnd: c.lineEnd,
+      lineSide: c.lineSide,
+      anchorSnippet: c.anchorSnippet,
+      snippetHtml:
+        !c.parentId &&
+        c.anchorSnippet &&
+        c.anchorSnippet.length <= 4096 &&
+        c.targetFilename
+          ? await cachedSnippet(
+              pasteId,
+              c.targetFilename,
+              c.anchorSnippet
+            ).catch(() => undefined)
+          : undefined,
+      resolved: !!c.resolvedAt,
+      canResolve:
+        !!viewer &&
+        !c.parentId &&
+        !!c.lineStart &&
+        (viewer === c.userId || viewer === paste.userId),
       targetFilename: c.targetFilename,
       targetFileId: c.targetFileId,
       targetRevision: c.targetRevision

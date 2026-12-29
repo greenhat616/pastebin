@@ -1,5 +1,6 @@
 import type { CommentableFileSummary, FileAnchor } from './types'
 
+export const MAX_LINE_SPAN = 50
 export const MAX_COMMENT_LENGTH = 10000
 
 export function publicName(user: { id: string; name: string | null }) {

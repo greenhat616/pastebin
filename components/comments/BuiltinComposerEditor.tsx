@@ -9,6 +9,7 @@ import { toaster } from '@/components/ui/toaster'
 import { emoji, mentionToken, MAX_COMMENT_LENGTH } from '@/libs/comments/shared'
 import type {
   Candidate,
+  LineRange,
   CommentableFileSummary,
   CommentItem
 } from '@/libs/comments/types'
@@ -55,6 +56,7 @@ interface Props {
   replyId?: string
   edit?: CommentItem
   file?: CommentableFileSummary
+  lines?: LineRange
   revision: number
   onDone: () => void
 }
@@ -69,17 +71,24 @@ export function mentionRange(before: string, to: number): Range | null {
   return match ? { query: match[1], from: to - match[1].length - 1, to } : null
 }
 
-// Avoid interpreting arbitrary HTML in the browser. Be conservative even for
-// harmless syntax changes: only switch surfaces on an exact round trip.
+// Markdown serializers normalize delimiters, list markers and blank lines.
+// Keep the original source until a rich edit. Inspect tokens before parsing so
+// HTML never reaches the DOM parser and code samples can still contain tags.
 export function loadMarkdown(editor: Editor, source: string) {
-  if (/<\/?[a-z!]/i.test(source)) return false
+  if (editor.getMarkdown() === source) return true
   try {
-    editor.commands.setContent(source, {
+    const parser = editor.markdown?.instance
+    if (!parser) return false
+    let unsupported = false
+    parser.walkTokens(parser.lexer(source), (token) => {
+      if (token.type === 'html' || token.type === 'image') unsupported = true
+    })
+    if (unsupported) return false
+    return editor.commands.setContent(source, {
       contentType: 'markdown',
       emitUpdate: false,
       errorOnInvalidContent: true
     })
-    return editor.getMarkdown() === source
   } catch {
     return false
   }
@@ -91,6 +100,7 @@ export default function BuiltinComposerEditor({
   replyId,
   edit,
   file,
+  lines,
   revision,
   onDone
 }: Props) {
@@ -116,7 +126,6 @@ export default function BuiltinComposerEditor({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
-        heading: false,
         underline: false,
         link: { openOnClick: false, autolink: false }
       }),
@@ -250,8 +259,7 @@ export default function BuiltinComposerEditor({
     if (!editor || source === next || composing.current) return
     setRange(null)
     setEmoji(false)
-    if (next) setContent(editor.getMarkdown())
-    else if (!loadMarkdown(editor, content)) {
+    if (!next && !loadMarkdown(editor, content)) {
       setFallback(true)
       return
     }
@@ -273,7 +281,7 @@ export default function BuiltinComposerEditor({
       content,
       mentionedUserIds: mentionedUserIds.slice(0, 10)
     }
-    const key = JSON.stringify([body, replyId, file, revision])
+    const key = JSON.stringify([body, replyId, file, revision, lines])
     if (mutation.current?.key !== key)
       mutation.current = { key, id: crypto.randomUUID() }
     const clientMutationId = mutation.current.id
@@ -287,6 +295,7 @@ export default function BuiltinComposerEditor({
             })
           : await createCommentAction({
               ...body,
+              ...lines,
               replyToCommentId: replyId,
               clientMutationId,
               targetFileId: file?.fileId,
@@ -488,7 +497,7 @@ export default function BuiltinComposerEditor({
             ))}
           </Flex>
         )}
-        {source ? (
+        {source && (
           <Textarea
             ref={textarea}
             aria-label={t('source')}
@@ -498,7 +507,7 @@ export default function BuiltinComposerEditor({
             border="none"
             bg="transparent"
             _focusVisible={{ outline: 'none', boxShadow: 'none' }}
-            minH="9rem"
+            minH={lines || replyId ? '5rem' : '9rem'}
             fontFamily="mono"
             fontSize="sm"
             p="3"
@@ -510,11 +519,14 @@ export default function BuiltinComposerEditor({
             }}
             onSelect={(e) => detectPlain(e.currentTarget)}
           />
-        ) : (
-          <Box className={styles.body}>
-            <EditorContent editor={editor} />
-          </Box>
         )}
+        <Box
+          hidden={source}
+          className={styles.body}
+          data-compact={lines || replyId ? '' : undefined}
+        >
+          <EditorContent editor={editor} />
+        </Box>
         {expanded && (
           <Stack
             gap="1"
