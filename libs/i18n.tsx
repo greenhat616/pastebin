@@ -1,5 +1,5 @@
 import { env } from '@/env.mjs'
-import { routing } from '@/libs/navigation'
+import { routing } from '@/libs/routing'
 import { hasLocale } from 'next-intl'
 import { getRequestConfig } from 'next-intl/server'
 import type React from 'react'
