@@ -76,11 +76,16 @@ run `node scripts/check-bootstrap.mjs` without other traffic.
 ### EdgeOne deployment
 
 Set `NEXT_PUBLIC_APP_URL` at build time to the reachable origin of **this
-deployment**, including for previews. In standalone builds the proxy checks
+deployment**, including for previews. In EdgeOne and other non-Vercel
+standalone builds the proxy checks
 first-run status with an uncached request to `/api/installation` on that origin.
 The endpoint returns only a boolean and keeps Prisma in the Node.js function.
 Allow that request through any access controls without requiring browser
-cookies. Other builds query the database directly.
+cookies. Vercel's Next.js 16 proxy runs in Node.js and queries the database
+directly. Both providers implement `InstallationStatusProvider` in
+`libs/installation-status.ts`. Select providers at build time so Node-only
+dependencies stay out of the edge bundle. Keep these reads uncached so first
+registration and deletion of the last user take effect immediately.
 
 Run `node scripts/check-standalone.mjs` after building with
 `NEXT_PRIVATE_STANDALONE=true`. It rebundles the proxy with OpenNext and

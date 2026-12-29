@@ -40,6 +40,10 @@ function checkSize(label, bytes, limitMiB) {
 const middleware = await compileMiddleware({ distDir: '.next' })
 if (!middleware) throw new Error('Missing Next.js proxy')
 checkSize('EdgeOne middleware', Buffer.byteLength(middleware.code), 4)
+// A small database driver can fit the byte budget but still require Node APIs.
+if (/node_modules\/(?:pg|@prisma\/[^/]+)\//.test(middleware.code)) {
+  throw new Error('EdgeOne middleware must not bundle pg or Prisma')
+}
 checkSize('Next.js standalone', directoryBytes('.next/standalone'), 128)
 
 // Also check the complete packages when running after `edgeone makers build`.

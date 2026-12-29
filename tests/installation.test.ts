@@ -14,7 +14,7 @@ vi.mock('next/server', async (importOriginal) => ({
 
 describe('standalone proxy installation check', () => {
   beforeEach(() => {
-    vi.stubEnv('PESTO_EDGE_PROXY', '1')
+    vi.stubEnv('PESTO_INSTALLATION_PROVIDER', 'http')
     vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://pesto.example')
   })
 
@@ -32,6 +32,7 @@ describe('standalone proxy installation check', () => {
     findFirst
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'existing' })
+      .mockResolvedValueOnce(null)
     const setup = await proxy(req)
     expect(fetchStatus).toHaveBeenCalledWith(
       new URL('https://pesto.example/api/installation'),
@@ -45,7 +46,9 @@ describe('standalone proxy installation check', () => {
     ).toContain('no-store')
     const installed = await proxy(req)
     expect(installed.headers.get('location')).toContain('/auth/signin')
-    expect(fetchStatus).toHaveBeenCalledTimes(2)
+    const reopened = await proxy(req)
+    expect(reopened.headers.get('location')).toContain('/auth/signup')
+    expect(fetchStatus).toHaveBeenCalledTimes(3)
   })
 
   it('fails closed on errors or unexpected payloads', async () => {

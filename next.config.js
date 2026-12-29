@@ -18,7 +18,11 @@ const nextConfig = {
   // OpenNext requests standalone output, then rebundles proxy.js for the edge.
   // Inline this decision so the Node-only import is removed before that step.
   env: {
-    PESTO_EDGE_PROXY: process.env.NEXT_PRIVATE_STANDALONE === 'true' ? '1' : '0'
+    PESTO_INSTALLATION_PROVIDER:
+      process.env.NEXT_PRIVATE_STANDALONE === 'true' &&
+      process.env.VERCEL !== '1'
+        ? 'http'
+        : 'node'
   },
   reactStrictMode: true,
   reactCompiler: true,
