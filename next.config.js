@@ -1,3 +1,4 @@
+const path = require('node:path')
 const withRspack =
   process.env.NEXT_RSPACK === 'true' || process.env.TURBOPACK === 'auto'
     ? require('next-rspack')
@@ -19,7 +20,23 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   skipTrailingSlashRedirect: true,
-  serverExternalPackages: ['@node-rs/argon2', 'shiki'],
+  serverExternalPackages: ['@node-rs/argon2', '@prisma/adapter-pg', 'shiki'],
+  webpack(config, { dev, nextRuntime }) {
+    // Next 16.5 ignores .next/server/chunks/** during route tracing. Rspack
+    // emits the only imports of pg and Prisma's query compiler there.
+    if (
+      !dev &&
+      nextRuntime === 'nodejs' &&
+      process.env.NEXT_RSPACK === 'true' &&
+      path.basename(config.output.path) === 'chunks'
+    ) {
+      config.output.path = path.join(
+        path.dirname(config.output.path),
+        'ssr-chunks'
+      )
+    }
+    return config
+  },
   outputFileTracingExcludes: {
     '**': [
       // Build-time bundler (next-rspack / @rspack) traced via next-server dev/build paths
@@ -76,4 +93,5 @@ const nextConfig = {
   }
 }
 
-module.exports = withRspack(withBundleAnalyzer(withNextIntl(nextConfig)))
+// Let Rspack clear TURBOPACK=auto before next-intl chooses its config alias.
+module.exports = withNextIntl(withRspack(withBundleAnalyzer(nextConfig)))

@@ -45,6 +45,7 @@ jobs:
 
       - name: Build
         env:
+          NEXT_PRIVATE_STANDALONE: 'true'
           DB_ADAPTER: postgresql
           NEXT_PUBLIC_APP_URL: http://localhost:3000
           NEXTAUTH_URL: http://localhost:3000
@@ -54,3 +55,6 @@ jobs:
           AUTH_GOOGLE_ID: ci-placeholder-google-id
           AUTH_GOOGLE_SECRET: ci-placeholder-google-secret
         run: pnpm build
+
+      - name: Check standalone database dependencies
+        run: node scripts/check-standalone.mjs
