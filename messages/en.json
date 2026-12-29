@@ -49,7 +49,36 @@
     "snippets": {
       "heading": "Snippets",
       "subtitle": "View unexpired snippets you posted.",
-      "empty": "No snippets found."
+      "empty": "No snippets found.",
+      "create_button": "Create snippet",
+      "filters": {
+        "all": "All",
+        "quick": "Quick Paste",
+        "gist": "Gist"
+      },
+      "search_placeholder": "Search title, description, slug, or excerpt...",
+      "no_matches": "No snippets match your filter.",
+      "untitled": "Untitled #{id}",
+      "no_description": "No description provided.",
+      "quick_badge": "Quick",
+      "gist_badge": "Gist",
+      "posted_on": "Posted {time}",
+      "expires": "Expires {time}",
+      "never_expires": "Never expires",
+      "actions": {
+        "upgrade": "Upgrade to Gist",
+        "upgrading": "Upgrading...",
+        "delete": "Delete",
+        "deleting": "Deleting..."
+      },
+      "toast": {
+        "created_title": "Snippet created",
+        "created_desc": "Your snippet has been created successfully ({id}).",
+        "upgraded_title": "Upgraded to Gist",
+        "upgraded_desc": "Baseline v1 revision is now ready.",
+        "deleted_title": "Snippet deleted",
+        "failed_title": "Action failed"
+      }
     },
     "notifications": {
       "heading": "Notifications",
@@ -271,10 +300,49 @@
         "content": {
           "required": "Content is required",
           "too_long": "Content is too long (maximum is 65535 characters)"
+        },
+        "title": {
+          "too_long": "Title is too long (maximum is 120 characters)"
+        },
+        "description": {
+          "too_long": "Description is too long (maximum is 500 characters)"
+        },
+        "commit_message": {
+          "too_long": "Commit message is too long (maximum is 200 characters)"
         }
+      },
+      "mode": {
+        "quick": "Quick Paste",
+        "gist": "Gist Mode",
+        "hint": "Draft stays intact when switching modes",
+        "preserved": "Draft preserved ({count} chars)"
       },
       "form": {
         "submitting": "Submitting...",
+        "metadata": {
+          "add": "Add title / description (optional)",
+          "hide": "Hide title / description"
+        },
+        "title": {
+          "label": "Title",
+          "gist_label": "Gist Title",
+          "placeholder": "Title (optional), e.g. Nginx reverse proxy config",
+          "gist_placeholder": "e.g. Prisma 7 cache guard helper"
+        },
+        "description": {
+          "label": "Description",
+          "placeholder": "Short description (optional) for easier lookup"
+        },
+        "commit_message": {
+          "label": "Commit Message",
+          "placeholder": "Initial commit"
+        },
+        "draft": {
+          "saved": "Draft saved · {time}",
+          "restored": "Draft restored · {time}",
+          "clear": "Clear",
+          "cleared_title": "Local draft cleared"
+        },
         "poster": {
           "label": "Poster",
           "placeholder": "Enter your nickname",
@@ -310,6 +378,7 @@
         "hint": "Powered by Shiki syntax highlighting with live preview",
         "actions": {
           "submit": "Submit",
+          "create_gist": "Create Gist (v1)",
           "preview": "Preview",
           "back_to_edit": "Back to Edit",
           "edit": "Edit",
@@ -320,12 +389,55 @@
     }
   },
   "code-preview": {
+    "untitled": "Untitled snippet #{id}",
+    "untitled_gist": "Untitled Gist",
+    "gist_badge": "Gist",
     "info": {
       "poster": "Poster",
       "syntax": "Syntax",
       "expiration": "Expiration: {expiration}",
       "expiration_never": "Never",
-      "posted_at": "Posted at {time}"
+      "posted_at": "Posted at {time}",
+      "updated_at": "Updated {time}"
+    },
+    "actions": {
+      "raw": "Raw",
+      "share": "Copy link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "upgrade_to_gist": "Upgrade to Gist"
+    },
+    "tabs": {
+      "code": "Code",
+      "revisions": "Revisions",
+      "edit": "Edit & Commit"
+    },
+    "snapshot": {
+      "viewing": "Viewing historical snapshot v{version} ({hash}) · Latest is v{latest}",
+      "back_to_latest": "Back to latest",
+      "rollback": "Rollback to this version"
+    },
+    "revisions": {
+      "latest_tag": "Latest",
+      "view_snapshot": "View snapshot",
+      "rollback": "Rollback",
+      "rolling_back": "Rolling back...",
+      "empty_title": "No revision history yet",
+      "empty_desc": "Upgrade this snippet to a Gist to start tracking revisions and diffs.",
+      "no_diff": "No line changes in this revision."
+    },
+    "edit": {
+      "title_label": "Title",
+      "title_placeholder": "Enter snippet title",
+      "description_label": "Description",
+      "description_placeholder": "Describe what this snippet does (optional)",
+      "syntax_label": "Syntax",
+      "content_label": "Code Content",
+      "commit_message_label": "Commit Message",
+      "commit_message_placeholder": "Describe your changes, e.g. fix edge case",
+      "submit": "Commit v{version}",
+      "submitting": "Committing...",
+      "unchanged": "Unchanged"
     },
     "feedback": {
       "copy": {
@@ -347,6 +459,27 @@
           "title": "Failed to copy share link to clipboard",
           "description": "Cause: {error}."
         }
+      },
+      "commit_success": {
+        "title": "Committed v{version}",
+        "description": "Saved revision {hash}."
+      },
+      "commit_fail": {
+        "title": "Failed to commit revision"
+      },
+      "rollback_success": {
+        "title": "Rolled back to v{target}",
+        "description": "Created non-destructive revision v{version} ({hash})."
+      },
+      "rollback_fail": {
+        "title": "Failed to rollback"
+      },
+      "upgrade_success": {
+        "title": "Upgraded to Gist",
+        "description": "Baseline v1 revision created."
+      },
+      "upgrade_fail": {
+        "title": "Failed to upgrade"
       }
     }
   },

@@ -12,7 +12,7 @@ const items = [
   { key: 'about', href: '/about' },
   {
     key: 'github',
-    href: 'https://github.com/greenhat616/pastebin'
+    href: 'https://github.com/greenhat616/pesto'
   }
 ]
 

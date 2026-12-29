@@ -1,13 +1,30 @@
 'use client'
 
 import {
+  createGistAction,
   renderPastePreviewAction,
   submitPasteNormalAction
 } from '@/actions/paste'
-import { MOTION_ENTER, MOTION_MICRO } from '@/libs/motion'
+import {
+  clearDraft,
+  DRAFT_DEBOUNCE_MS,
+  formatDraftTime,
+  hasMeaningfulDraft,
+  readDraft,
+  writeDraft,
+  type WorkbenchMode
+} from '@/libs/draft'
+import { MOTION_ENTER, MOTION_MICRO, MOTION_SPRING } from '@/libs/motion'
 import { getShikiAllSupportedLanguages } from '@/libs/shiki/languages'
 import { getFieldError } from '@/libs/validation/messages'
-import { CreateNormalSnippetClientFormSchema } from '@/libs/validation/paste'
+import {
+  CreateGistFormSchema,
+  CreateNormalSnippetClientFormSchema,
+  MAX_COMMIT_MESSAGE_LENGTH,
+  MAX_CONTENT_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_TITLE_LENGTH
+} from '@/libs/validation/paste'
 import { classNames } from '@/utils/helper'
 import {
   Box,
@@ -35,18 +52,26 @@ import {
   useState
 } from 'react'
 import {
+  HiOutlineBolt,
   HiOutlineCheck,
   HiOutlineClipboardDocument,
+  HiOutlineCodeBracketSquare,
   HiOutlineEye,
-  HiOutlinePencil
+  HiOutlineMinus,
+  HiOutlinePencil,
+  HiOutlinePlus
 } from 'react-icons/hi2'
 import styles from './form.module.css'
 import { Button } from './ui/button'
 import { Field } from './ui/field'
+import { Tag } from './ui/tag'
 import { toaster } from './ui/toaster'
 
 type Props = {
   defaultNickname?: string
+  isAuthenticated?: boolean
+  initialMode?: WorkbenchMode
+  enableDraftPersistence?: boolean
   className?: string
   variant?: 'card' | 'plain'
   onSuccess?: (pasteID: string) => void // If it exists, it prevents auto redirect and calls onSuccess instead.
@@ -57,7 +82,11 @@ type SelectOption<T> = {
   value: T
 }
 
-const MAX_CONTENT_LENGTH = 65535
+type DraftStatus = {
+  kind: 'saved' | 'restored'
+  savedAt: number
+} | null
+
 const syntaxes = getShikiAllSupportedLanguages()
 
 function buildSelectStyles<T>(): ChakraStylesConfig<SelectOption<T>, false> {
@@ -114,8 +143,35 @@ function buildSelectStyles<T>(): ChakraStylesConfig<SelectOption<T>, false> {
 }
 
 export function CreateNormalSnippet(props: Props) {
-  const { variant = 'card' } = props
+  const {
+    variant = 'card',
+    isAuthenticated = false,
+    initialMode = 'quick',
+    enableDraftPersistence = variant === 'card'
+  } = props
   const t = useTranslations()
+
+  const resolvedInitialMode: WorkbenchMode =
+    isAuthenticated && initialMode === 'gist' ? 'gist' : 'quick'
+
+  const [mode, setMode] = useState<WorkbenchMode>(resolvedInitialMode)
+  const [inlineMetaOpen, setInlineMetaOpen] = useState(false)
+  const [modeFeedback, setModeFeedback] = useState<string | null>(null)
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>(null)
+  const [isPreview, setPreview] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const modeFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  )
+  const draftHydratedRef = useRef(false)
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const userTouchedExpirationRef = useRef(false)
+
+  const [previewState, setPreviewState] = useState<{
+    key: string
+    html: string
+  }>({ key: '', html: '' })
 
   const syntaxOptions = useMemo<SelectOption<string>[]>(
     () => [
@@ -168,71 +224,149 @@ export function CreateNormalSnippet(props: Props) {
   const syntaxSelectStyles = useMemo(() => buildSelectStyles<string>(), [])
   const expirationSelectStyles = useMemo(() => buildSelectStyles<number>(), [])
 
-  const [isPreview, setPreview] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const [previewState, setPreviewState] = useState<{
-    key: string
-    html: string
-  }>({ key: '', html: '' })
-
-  const { executeAsync, isPending, result } = useAction(
-    submitPasteNormalAction,
-    {
-      onSuccess({ data }) {
-        if (props.onSuccess && data?.id) {
-          props.onSuccess(data.id)
-        }
-      },
-      onError({ error }) {
-        const message =
-          error.serverError?.message ??
-          (error.validationErrors
-            ? t('components.code_form.feedback.validation_failed')
-            : 'Unknown error')
-        toaster.create({
-          title: t('components.code_form.feedback.fail.title'),
-          description: t('components.code_form.feedback.fail.description', {
-            error: message
-          }),
-          type: 'error'
-        })
-      }
+  const clearPersistedDraft = useCallback(() => {
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current)
+      draftTimerRef.current = null
     }
+    if (enableDraftPersistence) {
+      clearDraft()
+    }
+    setDraftStatus(null)
+  }, [enableDraftPersistence])
+
+  const handleActionError = useCallback(
+    ({
+      error
+    }: {
+      error: {
+        serverError?: { message?: string }
+        validationErrors?: unknown
+      }
+    }) => {
+      const message =
+        error.serverError?.message ??
+        (error.validationErrors
+          ? t('components.code_form.feedback.validation_failed')
+          : 'Unknown error')
+      toaster.create({
+        title: t('components.code_form.feedback.fail.title'),
+        description: t('components.code_form.feedback.fail.description', {
+          error: message
+        }),
+        type: 'error'
+      })
+    },
+    [t]
   )
+
+  const {
+    executeAsync: executeNormalAsync,
+    isPending: isNormalPending,
+    result: normalResult
+  } = useAction(submitPasteNormalAction, {
+    onSuccess({ data }) {
+      clearPersistedDraft()
+      if (props.onSuccess && data?.id) {
+        props.onSuccess(data.id)
+      }
+    },
+    onNavigation() {
+      clearPersistedDraft()
+    },
+    onError: handleActionError
+  })
+
+  const {
+    executeAsync: executeGistAsync,
+    isPending: isGistPending,
+    result: gistResult
+  } = useAction(createGistAction, {
+    onSuccess({ data }) {
+      clearPersistedDraft()
+      if (props.onSuccess && data?.id) {
+        props.onSuccess(data.id)
+      }
+    },
+    onNavigation() {
+      clearPersistedDraft()
+    },
+    onError: handleActionError
+  })
+
+  const isPending = isNormalPending || isGistPending
+  const isGistMode = isAuthenticated && mode === 'gist'
 
   const form = useForm({
     defaultValues: {
       poster: props.defaultNickname || '',
+      title: '',
+      description: '',
       syntax: 'text',
-      expiration: 60 * 30,
+      expiration: resolvedInitialMode === 'gist' ? -1 : 60 * 30,
       content: '',
+      commitMessage: '',
       redirect: !props.onSuccess
     },
     validators: {
-      onSubmit: CreateNormalSnippetClientFormSchema
+      onSubmit: ({ value }) => {
+        const schema = isGistMode
+          ? CreateGistFormSchema
+          : CreateNormalSnippetClientFormSchema
+        const parsed = schema.safeParse(value)
+        if (parsed.success) return undefined
+
+        const fieldErrors: Record<string, string> = {}
+        for (const issue of parsed.error.issues) {
+          const fieldName = String(issue.path[0] ?? '')
+          if (fieldName && !fieldErrors[fieldName]) {
+            fieldErrors[fieldName] = issue.message
+          }
+        }
+        return { fields: fieldErrors }
+      }
     },
     onSubmit: async ({ value }) => {
-      await executeAsync({
+      if (isGistMode) {
+        await executeGistAsync({
+          poster: value.poster.trim() || undefined,
+          title: value.title.trim() || undefined,
+          description: value.description.trim() || undefined,
+          syntax: value.syntax,
+          expiration: value.expiration,
+          content: value.content,
+          commitMessage: value.commitMessage.trim() || undefined,
+          redirect: !props.onSuccess
+        })
+        return
+      }
+
+      const trimmedTitle = value.title.trim()
+      const trimmedDescription = value.description.trim()
+      await executeNormalAsync({
         poster: value.poster,
         syntax: value.syntax,
         expiration: value.expiration,
         content: value.content,
-        redirect: !props.onSuccess
+        redirect: !props.onSuccess,
+        ...(trimmedTitle ? { title: trimmedTitle } : {}),
+        ...(trimmedDescription ? { description: trimmedDescription } : {})
       })
     }
   })
 
-  const serverFieldErrors = result.validationErrors?.fieldErrors
+  const serverFieldErrors = (isGistMode ? gistResult : normalResult)
+    .validationErrors?.fieldErrors as
+    Record<string, string[] | undefined> | undefined
+
   const contentRef = useRef<HTMLTextAreaElement>(null)
+  const titleInputRef = useRef<HTMLInputElement>(null)
   const previewSeqRef = useRef(0)
 
-  const currentContent = useStore(form.store, (state) => state.values.content)
+  const formValues = useStore(form.store, (state) => state.values)
+  const currentContent = formValues.content
   const deferredContent = useDeferredValue(currentContent)
-  const currentSyntax = useStore(
-    form.store,
-    (state) => state.values.syntax || 'text'
-  )
+  const currentSyntax = formValues.syntax || 'text'
 
   const currentSyntaxLabel = useMemo(() => {
     const matched = syntaxOptions.find((o) => o.value === currentSyntax)
@@ -249,9 +383,84 @@ export function CreateNormalSnippet(props: Props) {
   const contentPreview =
     previewState.key === previewKey ? previewState.html : 'Rendering...'
 
+  // Hydrate persisted draft from localStorage on mount (SSR-safe, async frame to avoid cascading effect render)
+  useEffect(() => {
+    if (!enableDraftPersistence) {
+      draftHydratedRef.current = true
+      return
+    }
+    const frameId = requestAnimationFrame(() => {
+      const stored = readDraft()
+      if (stored && hasMeaningfulDraft(stored)) {
+        if (stored.poster) form.setFieldValue('poster', stored.poster)
+        if (stored.title) form.setFieldValue('title', stored.title)
+        if (stored.description)
+          form.setFieldValue('description', stored.description)
+        if (stored.syntax) form.setFieldValue('syntax', stored.syntax)
+        form.setFieldValue('expiration', stored.expiration)
+        if (stored.commitMessage)
+          form.setFieldValue('commitMessage', stored.commitMessage)
+        if (stored.content) form.setFieldValue('content', stored.content)
+
+        if (stored.title || stored.description) {
+          setInlineMetaOpen(true)
+        }
+        if (
+          isAuthenticated &&
+          props.initialMode === undefined &&
+          stored.mode === 'gist'
+        ) {
+          setMode('gist')
+        }
+        setDraftStatus({ kind: 'restored', savedAt: stored.savedAt })
+      }
+      draftHydratedRef.current = true
+    })
+    return () => cancelAnimationFrame(frameId)
+  }, [enableDraftPersistence, form, isAuthenticated, props.initialMode])
+
+  // Debounced localStorage draft persistence (300ms)
+  useEffect(() => {
+    if (!enableDraftPersistence || !draftHydratedRef.current) return
+
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current)
+      draftTimerRef.current = null
+    }
+
+    if (!hasMeaningfulDraft(formValues)) {
+      return
+    }
+
+    draftTimerRef.current = setTimeout(() => {
+      const saved = writeDraft({
+        mode: isGistMode ? 'gist' : 'quick',
+        poster: formValues.poster,
+        title: formValues.title,
+        description: formValues.description,
+        syntax: formValues.syntax,
+        expiration: formValues.expiration,
+        commitMessage: formValues.commitMessage,
+        content: formValues.content
+      })
+      if (saved) {
+        setDraftStatus({ kind: 'saved', savedAt: saved.savedAt })
+      }
+    }, DRAFT_DEBOUNCE_MS)
+
+    return () => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current)
+      }
+    }
+  }, [enableDraftPersistence, formValues, isGistMode])
+
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      if (modeFeedbackTimerRef.current)
+        clearTimeout(modeFeedbackTimerRef.current)
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current)
     }
   }, [])
 
@@ -287,6 +496,65 @@ export function CreateNormalSnippet(props: Props) {
       })
   }, [isPreview, deferredContent, currentSyntax])
 
+  const handleModeChange = useCallback(
+    (nextMode: WorkbenchMode) => {
+      if (!isAuthenticated || nextMode === mode) return
+      setMode(nextMode)
+
+      if (!userTouchedExpirationRef.current) {
+        if (nextMode === 'gist' && formValues.expiration === 60 * 30) {
+          form.setFieldValue('expiration', -1)
+        } else if (nextMode === 'quick' && formValues.expiration === -1) {
+          form.setFieldValue('expiration', 60 * 30)
+        }
+      }
+
+      if (
+        nextMode === 'quick' &&
+        (formValues.title.trim() || formValues.description.trim())
+      ) {
+        setInlineMetaOpen(true)
+      }
+
+      if (formValues.content.length > 0) {
+        setModeFeedback(
+          t('components.code_form.mode.preserved', {
+            count: formValues.content.length
+          })
+        )
+        if (modeFeedbackTimerRef.current) {
+          clearTimeout(modeFeedbackTimerRef.current)
+        }
+        modeFeedbackTimerRef.current = setTimeout(
+          () => setModeFeedback(null),
+          1800
+        )
+      }
+    },
+    [
+      form,
+      formValues.content.length,
+      formValues.description,
+      formValues.expiration,
+      formValues.title,
+      isAuthenticated,
+      mode,
+      t
+    ]
+  )
+
+  const handleClearDraft = useCallback(() => {
+    clearPersistedDraft()
+    form.setFieldValue('title', '')
+    form.setFieldValue('description', '')
+    form.setFieldValue('commitMessage', '')
+    form.setFieldValue('content', '')
+    toaster.create({
+      title: t('components.code_form.form.draft.cleared_title'),
+      type: 'info'
+    })
+  }, [clearPersistedDraft, form, t])
+
   const handleCopyPreview = useCallback(async () => {
     if (!currentContent) return
     try {
@@ -310,126 +578,537 @@ export function CreateNormalSnippet(props: Props) {
         void form.handleSubmit()
       }}
     >
-      <SimpleGrid
-        columns={{ base: 1, md: 3 }}
-        gap="4"
-        p={isCard ? { base: 4, sm: 6 } : 0}
-      >
-        <form.Field name="poster">
-          {(field) => {
-            const errorText = getFieldError(
-              field.state.meta.errors,
-              serverFieldErrors?.poster,
-              t
-            )
-            return (
-              <Field
-                w="100%"
-                invalid={!!errorText}
-                label={t('components.code_form.form.poster.label')}
-                errorText={errorText}
-                helperText={t('components.code_form.form.poster.helper_text')}
-              >
-                <Input
-                  name={field.name}
-                  type="text"
-                  h="10"
-                  bg="bg.canvas"
-                  borderColor="border"
-                  rounded="lg"
-                  _hover={{ borderColor: 'border.emphasized' }}
-                  _focusVisible={{
-                    borderColor: 'teal.solid',
-                    boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
-                  }}
-                  placeholder={t(
-                    'components.code_form.form.poster.placeholder'
+      {/* Authenticated-only Dual-Mode Switcher (hidden completely for guests) */}
+      {isAuthenticated && (
+        <Flex
+          align="center"
+          justify="space-between"
+          wrap="wrap"
+          gap="3"
+          px={isCard ? { base: 4, sm: 6 } : 0}
+          py={isCard ? 3 : 2}
+          mb={isCard ? 0 : 4}
+          bg={isCard ? 'bg.subtle' : 'transparent'}
+          borderBottomWidth="1px"
+          borderColor="border"
+          data-testid="workbench-mode-bar"
+        >
+          <Flex
+            role="tablist"
+            aria-label="Workbench mode"
+            display="inline-flex"
+            align="center"
+            gap="1"
+            p="1"
+            rounded="lg"
+            bg="bg.canvas"
+            borderWidth="1px"
+            borderColor="border"
+          >
+            {(
+              [
+                {
+                  id: 'quick' as const,
+                  label: t('components.code_form.mode.quick'),
+                  icon: <HiOutlineBolt className="h-3.5 w-3.5" aria-hidden />
+                },
+                {
+                  id: 'gist' as const,
+                  label: t('components.code_form.mode.gist'),
+                  icon: (
+                    <HiOutlineCodeBracketSquare
+                      className="h-3.5 w-3.5"
+                      aria-hidden
+                    />
+                  )
+                }
+              ] as const
+            ).map((item) => {
+              const active = mode === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`mode-tab-${item.id}`}
+                  onClick={() => handleModeChange(item.id)}
+                  className={classNames(
+                    'relative inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors',
+                    active
+                      ? item.id === 'gist'
+                        ? 'text-teal-600 dark:text-teal-300 font-semibold'
+                        : 'text-foreground font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
                   )}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                />
-              </Field>
-            )
-          }}
-        </form.Field>
+                >
+                  {active && (
+                    <m.span
+                      layoutId="workbench-mode-pill"
+                      aria-hidden="true"
+                      transition={MOTION_SPRING}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: 'var(--chakra-radii-md)',
+                        backgroundColor:
+                          item.id === 'gist'
+                            ? 'var(--chakra-colors-teal-subtle)'
+                            : 'var(--chakra-colors-bg-panel)',
+                        border:
+                          item.id === 'gist'
+                            ? '1px solid var(--chakra-colors-teal-muted)'
+                            : '1px solid var(--chakra-colors-border)',
+                        pointerEvents: 'none'
+                      }}
+                    />
+                  )}
+                  <span className="relative z-[1] inline-flex items-center gap-1.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </Flex>
 
-        <form.Field name="syntax">
-          {(field) => {
-            const errorText = getFieldError(
-              field.state.meta.errors,
-              serverFieldErrors?.syntax,
-              t
-            )
-            return (
-              <Field
-                w="100%"
-                invalid={!!errorText}
-                label={t('components.code_form.form.syntax.label')}
-                errorText={errorText}
-              >
-                <Select<SelectOption<string>, false>
-                  instanceId="syntax"
-                  name={field.name}
-                  className="w-full cursor-text"
-                  chakraStyles={syntaxSelectStyles}
-                  options={syntaxOptions}
-                  placeholder={t(
-                    'components.code_form.form.syntax.placeholder'
-                  )}
-                  value={
-                    syntaxOptions.find((o) => o.value === field.state.value) ??
-                    null
-                  }
-                  onChange={(option) => {
-                    field.handleChange(option ? option.value : '')
-                  }}
-                />
-              </Field>
-            )
-          }}
-        </form.Field>
+          <Text
+            fontSize="xs"
+            color={modeFeedback ? 'teal.fg' : 'fg.subtle'}
+            transition="color 150ms ease"
+            data-testid="mode-switch-feedback"
+          >
+            {modeFeedback ?? t('components.code_form.mode.hint')}
+          </Text>
+        </Flex>
+      )}
 
-        <form.Field name="expiration">
-          {(field) => {
-            const errorText = getFieldError(
-              field.state.meta.errors,
-              serverFieldErrors?.expiration,
-              t
-            )
-            return (
-              <Field
-                w="100%"
-                invalid={!!errorText}
-                label={t('components.code_form.form.expiration.label')}
-                errorText={errorText}
-                helperText={t(
-                  'components.code_form.form.expiration.helper_text'
-                )}
-              >
-                <Select<SelectOption<number>, false>
-                  instanceId="expiration"
-                  name={field.name}
-                  className="w-full cursor-text"
-                  chakraStyles={expirationSelectStyles}
-                  options={expirationOptions}
-                  placeholder={t(
-                    'components.code_form.form.expiration.placeholder'
-                  )}
-                  value={
-                    expirationOptions.find(
-                      (o) => o.value === field.state.value
-                    ) ?? null
+      {/* TOP METADATA SECTION */}
+      {isGistMode ? (
+        <Box
+          p={isCard ? { base: 4, sm: 6 } : 0}
+          data-testid="gist-metadata-section"
+        >
+          <SimpleGrid columns={{ base: 1, md: 2 }} gap="4">
+            <form.Field name="title">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.title,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.title.gist_label')}
+                    errorText={errorText}
+                  >
+                    <Input
+                      name={field.name}
+                      type="text"
+                      maxLength={MAX_TITLE_LENGTH}
+                      h="10"
+                      bg="bg.canvas"
+                      borderColor="border"
+                      rounded="lg"
+                      _hover={{ borderColor: 'border.emphasized' }}
+                      _focusVisible={{
+                        borderColor: 'teal.solid',
+                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                      }}
+                      placeholder={t(
+                        'components.code_form.form.title.gist_placeholder'
+                      )}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+
+            <form.Field name="description">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.description,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.description.label')}
+                    errorText={errorText}
+                  >
+                    <Input
+                      name={field.name}
+                      type="text"
+                      maxLength={MAX_DESCRIPTION_LENGTH}
+                      h="10"
+                      bg="bg.canvas"
+                      borderColor="border"
+                      rounded="lg"
+                      _hover={{ borderColor: 'border.emphasized' }}
+                      _focusVisible={{
+                        borderColor: 'teal.solid',
+                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                      }}
+                      placeholder={t(
+                        'components.code_form.form.description.placeholder'
+                      )}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+          </SimpleGrid>
+
+          <SimpleGrid columns={{ base: 1, md: 2 }} gap="4" mt="4">
+            <form.Field name="syntax">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.syntax,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.syntax.label')}
+                    errorText={errorText}
+                  >
+                    <Select<SelectOption<string>, false>
+                      instanceId="gist-syntax"
+                      name={field.name}
+                      className="w-full cursor-text"
+                      chakraStyles={syntaxSelectStyles}
+                      options={syntaxOptions}
+                      placeholder={t(
+                        'components.code_form.form.syntax.placeholder'
+                      )}
+                      value={
+                        syntaxOptions.find(
+                          (o) => o.value === field.state.value
+                        ) ?? null
+                      }
+                      onChange={(option) => {
+                        field.handleChange(option ? option.value : '')
+                      }}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+
+            <form.Field name="expiration">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.expiration,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.expiration.label')}
+                    errorText={errorText}
+                  >
+                    <Select<SelectOption<number>, false>
+                      instanceId="gist-expiration"
+                      name={field.name}
+                      className="w-full cursor-text"
+                      chakraStyles={expirationSelectStyles}
+                      options={expirationOptions}
+                      placeholder={t(
+                        'components.code_form.form.expiration.placeholder'
+                      )}
+                      value={
+                        expirationOptions.find(
+                          (o) => o.value === field.state.value
+                        ) ?? null
+                      }
+                      onChange={(option) => {
+                        userTouchedExpirationRef.current = true
+                        field.handleChange(option ? option.value : -1)
+                      }}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+          </SimpleGrid>
+        </Box>
+      ) : (
+        <Box
+          p={isCard ? { base: 4, sm: 6 } : 0}
+          data-testid="quick-metadata-section"
+        >
+          <SimpleGrid columns={{ base: 1, md: 3 }} gap="4">
+            <form.Field name="poster">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.poster,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.poster.label')}
+                    errorText={errorText}
+                    helperText={t(
+                      'components.code_form.form.poster.helper_text'
+                    )}
+                  >
+                    <Input
+                      name={field.name}
+                      type="text"
+                      h="10"
+                      bg="bg.canvas"
+                      borderColor="border"
+                      rounded="lg"
+                      _hover={{ borderColor: 'border.emphasized' }}
+                      _focusVisible={{
+                        borderColor: 'teal.solid',
+                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                      }}
+                      placeholder={t(
+                        'components.code_form.form.poster.placeholder'
+                      )}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+
+            <form.Field name="syntax">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.syntax,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.syntax.label')}
+                    errorText={errorText}
+                  >
+                    <Select<SelectOption<string>, false>
+                      instanceId="syntax"
+                      name={field.name}
+                      className="w-full cursor-text"
+                      chakraStyles={syntaxSelectStyles}
+                      options={syntaxOptions}
+                      placeholder={t(
+                        'components.code_form.form.syntax.placeholder'
+                      )}
+                      value={
+                        syntaxOptions.find(
+                          (o) => o.value === field.state.value
+                        ) ?? null
+                      }
+                      onChange={(option) => {
+                        field.handleChange(option ? option.value : '')
+                      }}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+
+            <form.Field name="expiration">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.expiration,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.expiration.label')}
+                    errorText={errorText}
+                    helperText={t(
+                      'components.code_form.form.expiration.helper_text'
+                    )}
+                  >
+                    <Select<SelectOption<number>, false>
+                      instanceId="expiration"
+                      name={field.name}
+                      className="w-full cursor-text"
+                      chakraStyles={expirationSelectStyles}
+                      options={expirationOptions}
+                      placeholder={t(
+                        'components.code_form.form.expiration.placeholder'
+                      )}
+                      value={
+                        expirationOptions.find(
+                          (o) => o.value === field.state.value
+                        ) ?? null
+                      }
+                      onChange={(option) => {
+                        userTouchedExpirationRef.current = true
+                        field.handleChange(option ? option.value : -1)
+                      }}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+          </SimpleGrid>
+
+          {/* Quiet optional inline Title / Description disclosure */}
+          <Box mt="3.5" pt="3" borderTopWidth="1px" borderStyle="dashed">
+            <button
+              type="button"
+              aria-expanded={inlineMetaOpen}
+              data-testid="toggle-inline-metadata"
+              onClick={() => {
+                setInlineMetaOpen((prev) => {
+                  const next = !prev
+                  if (next) {
+                    requestAnimationFrame(() => titleInputRef.current?.focus())
                   }
-                  onChange={(option) => {
-                    field.handleChange(option ? option.value : -1)
-                  }}
-                />
-              </Field>
-            )
-          }}
-        </form.Field>
-      </SimpleGrid>
+                  return next
+                })
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 -ml-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              {inlineMetaOpen ? (
+                <HiOutlineMinus className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <HiOutlinePlus className="h-3.5 w-3.5" aria-hidden />
+              )}
+              <span>
+                {inlineMetaOpen
+                  ? t('components.code_form.form.metadata.hide')
+                  : t('components.code_form.form.metadata.add')}
+              </span>
+            </button>
+
+            <AnimatePresence initial={false}>
+              {inlineMetaOpen && (
+                <m.div
+                  key="inline-metadata-drawer"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={MOTION_ENTER}
+                  style={{ overflow: 'hidden' }}
+                >
+                  <SimpleGrid columns={{ base: 1, md: 2 }} gap="3" pt="3">
+                    <form.Field name="title">
+                      {(field) => {
+                        const errorText = getFieldError(
+                          field.state.meta.errors,
+                          serverFieldErrors?.title,
+                          t
+                        )
+                        return (
+                          <Field
+                            w="100%"
+                            invalid={!!errorText}
+                            errorText={errorText}
+                          >
+                            <Input
+                              ref={titleInputRef}
+                              name={field.name}
+                              type="text"
+                              size="sm"
+                              h="9"
+                              maxLength={MAX_TITLE_LENGTH}
+                              bg="bg.canvas"
+                              borderColor="border"
+                              rounded="lg"
+                              _hover={{ borderColor: 'border.emphasized' }}
+                              _focusVisible={{
+                                borderColor: 'teal.solid',
+                                boxShadow:
+                                  '0 0 0 1px var(--chakra-colors-teal-solid)'
+                              }}
+                              placeholder={t(
+                                'components.code_form.form.title.placeholder'
+                              )}
+                              aria-label={t(
+                                'components.code_form.form.title.label'
+                              )}
+                              value={field.state.value}
+                              onBlur={field.handleBlur}
+                              onChange={(e) =>
+                                field.handleChange(e.target.value)
+                              }
+                            />
+                          </Field>
+                        )
+                      }}
+                    </form.Field>
+
+                    <form.Field name="description">
+                      {(field) => {
+                        const errorText = getFieldError(
+                          field.state.meta.errors,
+                          serverFieldErrors?.description,
+                          t
+                        )
+                        return (
+                          <Field
+                            w="100%"
+                            invalid={!!errorText}
+                            errorText={errorText}
+                          >
+                            <Input
+                              name={field.name}
+                              type="text"
+                              size="sm"
+                              h="9"
+                              maxLength={MAX_DESCRIPTION_LENGTH}
+                              bg="bg.canvas"
+                              borderColor="border"
+                              rounded="lg"
+                              _hover={{ borderColor: 'border.emphasized' }}
+                              _focusVisible={{
+                                borderColor: 'teal.solid',
+                                boxShadow:
+                                  '0 0 0 1px var(--chakra-colors-teal-solid)'
+                              }}
+                              placeholder={t(
+                                'components.code_form.form.description.placeholder'
+                              )}
+                              aria-label={t(
+                                'components.code_form.form.description.label'
+                              )}
+                              value={field.state.value}
+                              onBlur={field.handleBlur}
+                              onChange={(e) =>
+                                field.handleChange(e.target.value)
+                              }
+                            />
+                          </Field>
+                        )
+                      }}
+                    </form.Field>
+                  </SimpleGrid>
+                </m.div>
+              )}
+            </AnimatePresence>
+          </Box>
+        </Box>
+      )}
 
       {isCard && <Separator borderColor="border" />}
 
@@ -683,10 +1362,73 @@ export function CreateNormalSnippet(props: Props) {
         </form.Field>
       </Box>
 
+      {/* Gist Mode Commit Message Strip */}
+      {isGistMode && (
+        <Flex
+          align="flex-end"
+          gap="3"
+          px={isCard ? { base: 4, sm: 6 } : 0}
+          py="3.5"
+          mt={isCard ? 0 : 4}
+          borderTopWidth="1px"
+          borderColor="border"
+          bg={isCard ? 'bg.subtle' : 'transparent'}
+          data-testid="gist-commit-box"
+        >
+          <Box flex="1">
+            <form.Field name="commitMessage">
+              {(field) => {
+                const errorText = getFieldError(
+                  field.state.meta.errors,
+                  serverFieldErrors?.commitMessage,
+                  t
+                )
+                return (
+                  <Field
+                    w="100%"
+                    invalid={!!errorText}
+                    label={t('components.code_form.form.commit_message.label')}
+                    errorText={errorText}
+                  >
+                    <Input
+                      name={field.name}
+                      type="text"
+                      maxLength={MAX_COMMIT_MESSAGE_LENGTH}
+                      h="9"
+                      bg="bg.canvas"
+                      borderColor="border"
+                      rounded="lg"
+                      _hover={{ borderColor: 'border.emphasized' }}
+                      _focusVisible={{
+                        borderColor: 'teal.solid',
+                        boxShadow: '0 0 0 1px var(--chakra-colors-teal-solid)'
+                      }}
+                      placeholder={t(
+                        'components.code_form.form.commit_message.placeholder'
+                      )}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </Field>
+                )
+              }}
+            </form.Field>
+          </Box>
+          <Box pb="1.5">
+            <Tag colorPalette="teal" size="sm" fontFamily="mono">
+              v1
+            </Tag>
+          </Box>
+        </Flex>
+      )}
+
+      {/* Ultra-clean footer: whisper-quiet draft status + clear ONLY when draft exists */}
       <Flex
-        justify="flex-end"
+        justify="space-between"
         align="center"
-        gap="2.5"
+        wrap="wrap"
+        gap="3"
         px={isCard ? { base: 4, sm: 6 } : 0}
         py={isCard ? 4 : 0}
         mt={isCard ? 0 : 4}
@@ -694,50 +1436,91 @@ export function CreateNormalSnippet(props: Props) {
         borderColor="border"
         bg={isCard ? 'bg.panel' : 'transparent'}
       >
-        <Button
-          type="button"
-          variant="outline"
-          colorPalette={isPreview ? 'teal' : 'gray'}
-          rounded="lg"
-          onClick={() => {
-            setPreview((s) => {
-              const next = !s
-              if (!next) {
-                requestAnimationFrame(() => contentRef.current?.focus())
-              }
-              return next
-            })
-          }}
-        >
-          {isPreview ? (
-            <HiOutlinePencil className="h-4 w-4" aria-hidden />
-          ) : (
-            <HiOutlineEye className="h-4 w-4" aria-hidden />
-          )}
-          {isPreview
-            ? t('components.code_form.form.actions.back_to_edit')
-            : t('components.code_form.form.actions.preview')}
-        </Button>
-
-        <form.Subscribe selector={(state) => state.isSubmitting}>
-          {(isSubmitting) => {
-            const loading = isSubmitting || isPending
-            return (
-              <Button
-                colorPalette="teal"
-                variant="solid"
-                rounded="lg"
-                px="5"
-                type="submit"
-                loading={loading}
-                disabled={loading}
-                loadingText={t('components.code_form.form.submitting')}
+        <Flex align="center" gap="2" minH="5">
+          {enableDraftPersistence && draftStatus && (
+            <Flex
+              align="center"
+              gap="2"
+              fontSize="xs"
+              color="fg.subtle"
+              data-testid="draft-status-bar"
+            >
+              <Box
+                w="1.5"
+                h="1.5"
+                rounded="full"
+                bg="teal.solid"
+                flexShrink={0}
+              />
+              <Text as="span">
+                {draftStatus.kind === 'restored'
+                  ? t('components.code_form.form.draft.restored', {
+                      time: formatDraftTime(draftStatus.savedAt)
+                    })
+                  : t('components.code_form.form.draft.saved', {
+                      time: formatDraftTime(draftStatus.savedAt)
+                    })}
+              </Text>
+              <button
+                type="button"
+                data-testid="clear-draft-button"
+                onClick={handleClearDraft}
+                className="text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
               >
-                {t('components.code_form.form.actions.submit')}
-              </Button>
-            )
-          }}
-        </form.Subscribe>
+                {t('components.code_form.form.draft.clear')}
+              </button>
+            </Flex>
+          )}
+        </Flex>
+
+        <Flex align="center" gap="2.5">
+          <Button
+            type="button"
+            variant="outline"
+            colorPalette={isPreview ? 'teal' : 'gray'}
+            rounded="lg"
+            onClick={() => {
+              setPreview((s) => {
+                const next = !s
+                if (!next) {
+                  requestAnimationFrame(() => contentRef.current?.focus())
+                }
+                return next
+              })
+            }}
+          >
+            {isPreview ? (
+              <HiOutlinePencil className="h-4 w-4" aria-hidden />
+            ) : (
+              <HiOutlineEye className="h-4 w-4" aria-hidden />
+            )}
+            {isPreview
+              ? t('components.code_form.form.actions.back_to_edit')
+              : t('components.code_form.form.actions.preview')}
+          </Button>
+
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => {
+              const loading = isSubmitting || isPending
+              return (
+                <Button
+                  colorPalette="teal"
+                  variant="solid"
+                  rounded="lg"
+                  px="5"
+                  type="submit"
+                  loading={loading}
+                  disabled={loading}
+                  loadingText={t('components.code_form.form.submitting')}
+                >
+                  {isGistMode
+                    ? t('components.code_form.form.actions.create_gist')
+                    : t('components.code_form.form.actions.submit')}
+                </Button>
+              )
+            }}
+          </form.Subscribe>
+        </Flex>
       </Flex>
     </form>
   )

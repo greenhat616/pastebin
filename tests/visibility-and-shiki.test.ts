@@ -68,6 +68,7 @@ vi.mock('next-intl', () => ({
 }))
 vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'en'),
+  getMessages: vi.fn(async () => ({})),
   getTimeZone: vi.fn(async () => 'UTC'),
   getTranslations: vi.fn(async () => (k: string) => k)
 }))
@@ -91,9 +92,22 @@ vi.mock('@/app/[locale]/(app)/dashboard/snippets/_components/button', () => ({
 vi.mock('@/app/[locale]/(app)/dashboard/snippets/_components/snippet', () => ({
   default: () => null
 }))
+vi.mock(
+  '@/app/[locale]/(app)/dashboard/snippets/_components/snippets-board',
+  () => ({
+    default: () => null
+  })
+)
 vi.mock('@/app/[locale]/(app)/v/[cuid]/_components/CodePreview', () => ({
   default: () => null
 }))
+vi.mock(
+  '@/app/[locale]/(app)/v/[cuid]/_components/PasteDetailWorkbench',
+  () => ({
+    default: () => null,
+    DetailHeaderActions: () => null
+  })
+)
 vi.mock(
   '@/app/[locale]/(app)/v/[cuid]/_components/CodePreviewIntlProvider',
   () => ({

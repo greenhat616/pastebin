@@ -1,0 +1,504 @@
+// @vitest-environment jsdom
+
+import SnippetsBoard from '@/app/[locale]/(app)/dashboard/snippets/_components/snippets-board'
+import PasteDetailWorkbench from '@/app/[locale]/(app)/v/[cuid]/_components/PasteDetailWorkbench'
+import { CreateNormalSnippet } from '@/components/form'
+import { Provider } from '@/components/ui/provider'
+import { PasteType } from '@/enums/paste'
+import type {
+  CachedRenderedPaste,
+  PasteRevisionDTO,
+  UserVisibleSnippetDTO
+} from '@/libs/dal/paste'
+import { computeLineDiff } from '@/libs/diff'
+import {
+  clearDraft,
+  DRAFT_STORAGE_KEY,
+  DRAFT_TTL_MS,
+  readDraft,
+  writeDraft
+} from '@/libs/draft'
+import enMessages from '@/messages/en.json'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import React from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  mockSubmitPasteNormalAction,
+  mockCreateGistAction,
+  mockRenderPastePreviewAction,
+  mockCommitPasteRevisionAction,
+  mockRevertPasteRevisionAction,
+  mockUpgradePasteToGistAction,
+  mockDeletePasteAction,
+  mockRouterRefresh
+} = vi.hoisted(() => ({
+  mockSubmitPasteNormalAction: vi.fn(),
+  mockCreateGistAction: vi.fn(),
+  mockRenderPastePreviewAction: vi.fn(),
+  mockCommitPasteRevisionAction: vi.fn(),
+  mockRevertPasteRevisionAction: vi.fn(),
+  mockUpgradePasteToGistAction: vi.fn(),
+  mockDeletePasteAction: vi.fn(),
+  mockRouterRefresh: vi.fn()
+}))
+
+vi.mock('@/actions/paste', () => ({
+  submitPasteNormalAction: mockSubmitPasteNormalAction,
+  createGistAction: mockCreateGistAction,
+  renderPastePreviewAction: mockRenderPastePreviewAction,
+  commitPasteRevisionAction: mockCommitPasteRevisionAction,
+  revertPasteRevisionAction: mockRevertPasteRevisionAction,
+  upgradePasteToGistAction: mockUpgradePasteToGistAction,
+  deletePasteAction: mockDeletePasteAction
+}))
+
+vi.mock('@/libs/navigation', () => ({
+  Link: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string
+    children: React.ReactNode
+    className?: string
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+  usePathname: () => '/',
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: mockRouterRefresh
+  })
+}))
+
+function renderWithProviders(ui: React.ReactElement) {
+  return render(
+    <Provider defaultTheme="dark" enableSystem={false}>
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        {ui}
+      </NextIntlClientProvider>
+    </Provider>
+  )
+}
+
+describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippets', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    mockRenderPastePreviewAction.mockResolvedValue({
+      data: { html: '<pre><code>highlighted</code></pre>' }
+    })
+    mockSubmitPasteNormalAction.mockResolvedValue({
+      data: { id: 'paste_quick_1' }
+    })
+    mockCreateGistAction.mockResolvedValue({
+      data: { id: 'paste_gist_1' }
+    })
+    mockCommitPasteRevisionAction.mockResolvedValue({
+      data: { id: 'gist_1', version: 3, shortHash: 'ef9012' }
+    })
+    mockRevertPasteRevisionAction.mockResolvedValue({
+      data: { id: 'gist_1', version: 3, shortHash: 'aa1122' }
+    })
+    mockUpgradePasteToGistAction.mockResolvedValue({
+      data: { id: 'norm_1', type: PasteType.Gist, currentVersion: 1 }
+    })
+    mockDeletePasteAction.mockResolvedValue({
+      data: { id: 'norm_1' }
+    })
+  })
+
+  describe('libs/diff (LCS Unified Diff)', () => {
+    it('computes accurate additions, deletions, and context rows', () => {
+      const diff = computeLineDiff(
+        'line 1\nline 2\nline 3',
+        'line 1\nline 2 modified\nline 3\nline 4'
+      )
+      expect(diff.added).toBe(2)
+      expect(diff.removed).toBe(1)
+      expect(diff.rows.map((r) => r.type)).toEqual([
+        'ctx',
+        'del',
+        'add',
+        'ctx',
+        'add'
+      ])
+    })
+
+    it('handles empty inputs and identical texts cleanly', () => {
+      expect(computeLineDiff('', '')).toEqual({
+        rows: [],
+        added: 0,
+        removed: 0
+      })
+
+      const init = computeLineDiff('', 'a\nb')
+      expect(init.added).toBe(2)
+      expect(init.removed).toBe(0)
+
+      const same = computeLineDiff('same\ntext', 'same\r\ntext')
+      expect(same.added).toBe(0)
+      expect(same.removed).toBe(0)
+      expect(same.rows).toHaveLength(2)
+    })
+  })
+
+  describe('libs/draft (localStorage 24h TTL)', () => {
+    it('persists, reads, expires after 24h TTL, and clears safely', () => {
+      const t0 = 1_700_000_000_000
+      const saved = writeDraft(
+        {
+          mode: 'gist',
+          poster: 'Alice',
+          title: 'My Draft',
+          description: 'Desc',
+          syntax: 'typescript',
+          expiration: -1,
+          commitMessage: 'init',
+          content: 'const x = 1'
+        },
+        t0
+      )
+      expect(saved?.expiresAt).toBe(t0 + DRAFT_TTL_MS)
+
+      const hydrated = readDraft(t0 + 1000)
+      expect(hydrated?.title).toBe('My Draft')
+      expect(hydrated?.content).toBe('const x = 1')
+
+      // Expired draft is automatically purged
+      const expired = readDraft(t0 + DRAFT_TTL_MS + 1)
+      expect(expired).toBeNull()
+      expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull()
+
+      // Corrupted JSON is purged gracefully
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, '{bad json')
+      expect(readDraft()).toBeNull()
+      expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toBeNull()
+
+      writeDraft(
+        {
+          mode: 'quick',
+          poster: 'Bob',
+          title: '',
+          description: '',
+          syntax: 'text',
+          expiration: 1800,
+          commitMessage: '',
+          content: 'abc'
+        },
+        t0
+      )
+      clearDraft()
+      expect(readDraft(t0)).toBeNull()
+    })
+  })
+
+  describe('Homepage Dual-Mode Workbench', () => {
+    it('hides mode switcher completely for guests and allows optional inline title/description', async () => {
+      const onSuccess = vi.fn()
+      renderWithProviders(
+        <CreateNormalSnippet
+          defaultNickname="GuestUser"
+          isAuthenticated={false}
+          onSuccess={onSuccess}
+        />
+      )
+
+      expect(screen.queryByTestId('workbench-mode-bar')).not.toBeInTheDocument()
+
+      // Inline optional metadata disclosure
+      fireEvent.click(screen.getByTestId('toggle-inline-metadata'))
+      const titleInput = screen.getByLabelText('Title')
+      const descInput = screen.getByLabelText('Description')
+      fireEvent.change(titleInput, { target: { value: 'Quick Config' } })
+      fireEvent.change(descInput, { target: { value: 'Nginx snippet' } })
+
+      const textarea = screen.getByPlaceholderText(
+        'Enter your code, snippet, or text here...'
+      )
+      fireEvent.change(textarea, { target: { value: 'server { listen 80; }' } })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+
+      await waitFor(() => {
+        expect(mockSubmitPasteNormalAction).toHaveBeenCalledWith({
+          poster: 'GuestUser',
+          title: 'Quick Config',
+          description: 'Nginx snippet',
+          syntax: 'text',
+          expiration: 1800,
+          content: 'server { listen 80; }',
+          redirect: false
+        })
+      })
+    })
+
+    it('shows Quick/Gist mode switcher for logged-in users, preserves draft across switches, and submits Gist', async () => {
+      const onSuccess = vi.fn()
+      renderWithProviders(
+        <CreateNormalSnippet
+          defaultNickname="Alice"
+          isAuthenticated
+          onSuccess={onSuccess}
+        />
+      )
+
+      expect(screen.getByTestId('workbench-mode-bar')).toBeInTheDocument()
+
+      const textarea = screen.getByPlaceholderText(
+        'Enter your code, snippet, or text here...'
+      )
+      fireEvent.change(textarea, {
+        target: { value: 'export const version = 1' }
+      })
+
+      // Switch to Gist mode — typed code must stay intact
+      fireEvent.click(screen.getByTestId('mode-tab-gist'))
+      expect(screen.getByTestId('gist-metadata-section')).toBeInTheDocument()
+      expect(screen.getByTestId('gist-commit-box')).toBeInTheDocument()
+      expect(textarea).toHaveValue('export const version = 1')
+
+      fireEvent.change(
+        screen.getByPlaceholderText('e.g. Prisma 7 cache guard helper'),
+        { target: { value: 'Versioned Helper' } }
+      )
+      fireEvent.change(screen.getByPlaceholderText('Initial commit'), {
+        target: { value: 'feat: initial helper' }
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Create Gist (v1)' }))
+
+      await waitFor(() => {
+        expect(mockCreateGistAction).toHaveBeenCalledWith({
+          poster: 'Alice',
+          title: 'Versioned Helper',
+          description: undefined,
+          syntax: 'text',
+          expiration: -1,
+          content: 'export const version = 1',
+          commitMessage: 'feat: initial helper',
+          redirect: false
+        })
+      })
+      expect(onSuccess).toHaveBeenCalledWith('paste_gist_1')
+    })
+
+    it('restores saved localStorage draft on mount and clears it when Clear is clicked', async () => {
+      writeDraft({
+        mode: 'quick',
+        poster: 'RestoredUser',
+        title: 'Saved Title',
+        description: 'Saved Desc',
+        syntax: 'text',
+        expiration: 1800,
+        commitMessage: '',
+        content: 'restored code line'
+      })
+
+      renderWithProviders(<CreateNormalSnippet isAuthenticated={false} />)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('draft-status-bar')).toBeInTheDocument()
+      })
+      expect(
+        screen.getByPlaceholderText('Enter your code, snippet, or text here...')
+      ).toHaveValue('restored code line')
+
+      fireEvent.click(screen.getByTestId('clear-draft-button'))
+
+      expect(screen.queryByTestId('draft-status-bar')).not.toBeInTheDocument()
+      expect(
+        screen.getByPlaceholderText('Enter your code, snippet, or text here...')
+      ).toHaveValue('')
+      expect(readDraft()).toBeNull()
+    })
+  })
+
+  describe('Detail Page PasteDetailWorkbench (Revisions, Diff, Edit & Commit)', () => {
+    const samplePaste: CachedRenderedPaste = {
+      id: 'gist_1',
+      title: 'Cache Guard',
+      description: 'TTL checker',
+      excerpt: 'const v = 2',
+      poster: 'Alice',
+      type: PasteType.Gist,
+      syntax: 'typescript',
+      currentVersion: 2,
+      userId: 'user-1',
+      rawContent: 'const v = 2\nexport default v',
+      renderedHtml: '<pre><code>const v = 2</code></pre>',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      expiredAt: null,
+      deletedAt: null,
+      authorAvatarUrl: 'https://example.com/a.png'
+    }
+
+    const sampleRevisions: PasteRevisionDTO[] = [
+      {
+        id: 'rev_2',
+        pasteId: 'gist_1',
+        version: 2,
+        shortHash: 'b2c3d4',
+        message: 'feat: export default',
+        title: 'Cache Guard',
+        description: 'TTL checker',
+        syntax: 'typescript',
+        content: 'const v = 2\nexport default v',
+        authorId: 'user-1',
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: 'rev_1',
+        pasteId: 'gist_1',
+        version: 1,
+        shortHash: 'a1b2c3',
+        message: 'Initial commit',
+        title: 'Cache Guard',
+        description: 'TTL checker',
+        syntax: 'typescript',
+        content: 'const v = 1',
+        authorId: 'user-1',
+        createdAt: new Date(Date.now() - 60_000).toISOString()
+      }
+    ]
+
+    it('allows owner to inspect revisions diff, rollback older version, and commit new revision', async () => {
+      renderWithProviders(
+        <PasteDetailWorkbench
+          paste={samplePaste}
+          revisions={sampleRevisions}
+          isOwner
+          locale="en"
+        >
+          <div data-testid="ssr-code-slot">SSR Code</div>
+        </PasteDetailWorkbench>
+      )
+
+      expect(screen.getByTestId('ssr-code-slot')).toBeInTheDocument()
+      expect(screen.getByTestId('detail-tab-revisions')).toBeInTheDocument()
+      expect(screen.getByTestId('detail-tab-edit')).toBeInTheDocument()
+
+      // Switch to Revisions tab
+      fireEvent.click(screen.getByTestId('detail-tab-revisions'))
+      expect(screen.getByTestId('unified-diff-panel')).toBeInTheDocument()
+
+      // Select older v1 revision and trigger rollback
+      fireEvent.click(screen.getByTestId('revision-item-v1'))
+      const rollbackBtn = screen.getByTestId('rollback-revision-button')
+      expect(rollbackBtn).not.toBeDisabled()
+      fireEvent.click(rollbackBtn)
+
+      await waitFor(() => {
+        expect(mockRevertPasteRevisionAction).toHaveBeenCalledWith({
+          pasteId: 'gist_1',
+          targetVersion: 1
+        })
+        expect(mockRouterRefresh).toHaveBeenCalled()
+      })
+
+      // Switch to Edit & Commit tab and commit v3
+      fireEvent.click(screen.getByTestId('detail-tab-edit'))
+      const commitBtn = await screen.findByTestId('commit-revision-button')
+      expect(commitBtn).toHaveTextContent('Commit v3')
+      fireEvent.click(commitBtn)
+
+      await waitFor(() => {
+        expect(mockCommitPasteRevisionAction).toHaveBeenCalledWith(
+          expect.objectContaining({
+            pasteId: 'gist_1',
+            title: 'Cache Guard',
+            syntax: 'typescript'
+          })
+        )
+      })
+    })
+
+    it('hides Edit & Commit tab and Rollback button for non-owners', () => {
+      renderWithProviders(
+        <PasteDetailWorkbench
+          paste={samplePaste}
+          revisions={sampleRevisions}
+          isOwner={false}
+          locale="en"
+        >
+          <div>SSR Code</div>
+        </PasteDetailWorkbench>
+      )
+
+      expect(screen.queryByTestId('detail-tab-edit')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('detail-tab-revisions'))
+      expect(
+        screen.queryByTestId('rollback-revision-button')
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Dashboard SnippetsBoard (Filters, Search, Excerpt & Upgrade)', () => {
+    const items: UserVisibleSnippetDTO[] = [
+      {
+        id: 'norm_12345678',
+        title: '',
+        description: null,
+        excerpt: 'SELECT * FROM users LIMIT 10;',
+        syntax: 'sql',
+        type: PasteType.Normal,
+        currentVersion: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiredAt: new Date(Date.now() + 3600_000)
+      },
+      {
+        id: 'gist_87654321',
+        title: 'Prisma Cache Guard',
+        description: 'Checks real-time TTL before returning cached paste',
+        excerpt: 'export async function getVisibleRenderedPaste()',
+        syntax: 'typescript',
+        type: PasteType.Gist,
+        currentVersion: 3,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiredAt: null
+      }
+    ]
+
+    it('filters by Quick Paste / Gist, searches across metadata & excerpt, and upgrades Normal to Gist', async () => {
+      renderWithProviders(
+        <SnippetsBoard initialSnippets={items} locale="en" timeZone="UTC" />
+      )
+
+      expect(screen.getByText('Untitled #norm_123')).toBeInTheDocument()
+      expect(
+        screen.getByTestId('snippet-excerpt-norm_12345678')
+      ).toHaveTextContent('SELECT * FROM users LIMIT 10;')
+      expect(screen.getByText('Prisma Cache Guard')).toBeInTheDocument()
+      expect(screen.getByText('v3')).toBeInTheDocument()
+
+      // Filter to Gist only
+      fireEvent.click(screen.getByTestId('snippets-filter-gist'))
+      expect(screen.queryByText('Untitled #norm_123')).not.toBeInTheDocument()
+      expect(screen.getByText('Prisma Cache Guard')).toBeInTheDocument()
+
+      // Back to All and search by excerpt text
+      fireEvent.click(screen.getByTestId('snippets-filter-all'))
+      fireEvent.change(screen.getByTestId('snippets-search-input'), {
+        target: { value: 'SELECT * FROM' }
+      })
+      expect(screen.getByText('Untitled #norm_123')).toBeInTheDocument()
+      expect(screen.queryByText('Prisma Cache Guard')).not.toBeInTheDocument()
+
+      // Upgrade Normal paste to Gist
+      fireEvent.click(screen.getByTestId('upgrade-snippet-norm_12345678'))
+      await waitFor(() => {
+        expect(mockUpgradePasteToGistAction).toHaveBeenCalledWith({
+          pasteId: 'norm_12345678'
+        })
+      })
+    })
+  })
+})

@@ -14,6 +14,7 @@ export const pathnames = {
   '/auth/password/reset': '/auth/password/reset',
   '/auth/password/reset/[token]': '/auth/password/reset/[token]',
   '/': '/',
+  '/gist': '/gist',
   '/about': '/about',
   '/v/[uuid]': '/v/[uuid]',
   '/dashboard': '/dashboard',

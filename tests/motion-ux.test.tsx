@@ -55,6 +55,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname.value
 }))
 
+vi.mock('@/actions/paste', () => ({
+  upgradePasteToGistAction: vi.fn(),
+  deletePasteAction: vi.fn()
+}))
+
 function renderWithProviders(ui: React.ReactElement) {
   return render(
     <Provider defaultTheme="light" enableSystem={false}>
@@ -242,9 +247,11 @@ describe('Site-wide Motion UX system', () => {
         id: 'snip_1',
         title: 'Hello World',
         description: 'Sample snippet',
+        excerpt: 'console.log("hi")',
         content: 'console.log("hi")',
         type: PasteType.Normal,
         syntax: 'typescript',
+        currentVersion: 1,
         poster: 'alice',
         userId: 'user_1',
         createdAt: new Date(),

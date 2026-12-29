@@ -49,7 +49,36 @@
     "snippets": {
       "heading": "片段",
       "subtitle": "查看您发布的未过期代码片段。",
-      "empty": "暂无代码片段。"
+      "empty": "暂无代码片段。",
+      "create_button": "新建片段",
+      "filters": {
+        "all": "全部",
+        "quick": "极简剪贴",
+        "gist": "Gist 版本"
+      },
+      "search_placeholder": "搜索标题、描述、ID 或代码摘要...",
+      "no_matches": "没有符合条件的片段。",
+      "untitled": "未命名 #{id}",
+      "no_description": "暂无描述",
+      "quick_badge": "极简",
+      "gist_badge": "Gist",
+      "posted_on": "发布于 {time}",
+      "expires": "{time}过期",
+      "never_expires": "永不过期",
+      "actions": {
+        "upgrade": "升级为 Gist",
+        "upgrading": "升级中...",
+        "delete": "删除",
+        "deleting": "删除中..."
+      },
+      "toast": {
+        "created_title": "片段已创建",
+        "created_desc": "您的片段已成功创建（{id}）。",
+        "upgraded_title": "已升级为 Gist",
+        "upgraded_desc": "已生成初始基线版本 v1。",
+        "deleted_title": "片段已删除",
+        "failed_title": "操作失败"
+      }
     },
     "notifications": {
       "heading": "通知",
@@ -271,10 +300,49 @@
         "content": {
           "required": "内容是必填项",
           "too_long": "内容太长（最多 65535 个字符）"
+        },
+        "title": {
+          "too_long": "标题太长（最多 120 个字符）"
+        },
+        "description": {
+          "too_long": "描述太长（最多 500 个字符）"
+        },
+        "commit_message": {
+          "too_long": "提交说明太长（最多 200 个字符）"
         }
+      },
+      "mode": {
+        "quick": "极简模式",
+        "gist": "Gist 模式",
+        "hint": "切换模式自动保留草稿",
+        "preserved": "已无损保留草稿（{count} 字符）"
       },
       "form": {
         "submitting": "提交中...",
+        "metadata": {
+          "add": "添加标题 / 描述（可选）",
+          "hide": "收起标题 / 描述"
+        },
+        "title": {
+          "label": "标题",
+          "gist_label": "Gist 标题",
+          "placeholder": "标题（可选），例如：Nginx 反向代理配置",
+          "gist_placeholder": "例如：Prisma 7 缓存守卫与过期校验封装"
+        },
+        "description": {
+          "label": "描述",
+          "placeholder": "简短描述（可选），便于在片段列表中检索"
+        },
+        "commit_message": {
+          "label": "提交说明 (Commit Message)",
+          "placeholder": "Initial commit"
+        },
+        "draft": {
+          "saved": "草稿已保存 · {time}",
+          "restored": "已恢复本地草稿 · {time}",
+          "clear": "清空",
+          "cleared_title": "已清空本地草稿"
+        },
         "poster": {
           "label": "昵称",
           "placeholder": "输入您的昵称",
@@ -310,6 +378,7 @@
         "hint": "支持 Shiki 语法高亮与实时预览",
         "actions": {
           "submit": "提交",
+          "create_gist": "创建 Gist (v1)",
           "preview": "预览",
           "back_to_edit": "返回编辑",
           "edit": "编辑",
@@ -320,12 +389,55 @@
     }
   },
   "code-preview": {
+    "untitled": "未命名剪贴 #{id}",
+    "untitled_gist": "未命名 Gist",
+    "gist_badge": "Gist",
     "info": {
       "poster": "作者",
       "syntax": "语法",
       "expiration": "失效于：{expiration}",
       "expiration_never": "从不",
-      "posted_at": "发布于：{time}"
+      "posted_at": "发布于：{time}",
+      "updated_at": "最新提交：{time}"
+    },
+    "actions": {
+      "raw": "Raw",
+      "share": "复制分享链接",
+      "copy": "复制",
+      "copied": "已复制",
+      "upgrade_to_gist": "升级为 Gist"
+    },
+    "tabs": {
+      "code": "代码",
+      "revisions": "提交历史",
+      "edit": "编辑并提交"
+    },
+    "snapshot": {
+      "viewing": "正在查看历史快照 v{version}（{hash}）· 最新版本为 v{latest}",
+      "back_to_latest": "返回最新版",
+      "rollback": "回滚到此版本"
+    },
+    "revisions": {
+      "latest_tag": "最新",
+      "view_snapshot": "查看此版本",
+      "rollback": "回滚到此版本",
+      "rolling_back": "回滚中...",
+      "empty_title": "暂无版本历史",
+      "empty_desc": "将该片段升级为 Gist 即可开始记录版本历史与 Unified Diff。",
+      "no_diff": "此版本无行级变更。"
+    },
+    "edit": {
+      "title_label": "标题",
+      "title_placeholder": "输入片段标题",
+      "description_label": "描述",
+      "description_placeholder": "说明片段用途、运行环境或注意事项（可选）",
+      "syntax_label": "语法",
+      "content_label": "代码内容",
+      "commit_message_label": "提交说明 (Commit Message)",
+      "commit_message_placeholder": "描述本次变更，例如：fix: 补充空内容边界保护",
+      "submit": "提交新版本 (v{version})",
+      "submitting": "提交中...",
+      "unchanged": "未修改"
     },
     "feedback": {
       "copy": {
@@ -347,6 +459,27 @@
           "title": "无法复制分享链接",
           "description": "原因: {error}。"
         }
+      },
+      "commit_success": {
+        "title": "已提交新版本 v{version}",
+        "description": "已保存提交 {hash}。"
+      },
+      "commit_fail": {
+        "title": "提交版本失败"
+      },
+      "rollback_success": {
+        "title": "已回滚至 v{target}",
+        "description": "已生成非破坏性新版本 v{version}（{hash}）。"
+      },
+      "rollback_fail": {
+        "title": "回滚失败"
+      },
+      "upgrade_success": {
+        "title": "已升级为 Gist",
+        "description": "已生成初始基线版本 v1。"
+      },
+      "upgrade_fail": {
+        "title": "升级失败"
       }
     }
   },

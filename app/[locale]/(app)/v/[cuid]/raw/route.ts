@@ -11,26 +11,24 @@ export async function GET(
   if (!cuid) return new Response('Not Found', { status: 404 })
   const result = await getVisibleRawPasteById(cuid)
   if (!result) return new Response('Not Found', { status: 404 })
+
+  const contents = (result.content as Array<Content>) ?? []
+
   switch (result.type) {
     case PasteType.Gist: {
       const filename = req.nextUrl.searchParams.get('filename')
-      if (!filename)
-        return new Response(
-          `Not supported operation. You might want to view /v/${cuid}?filename=example.txt?`,
-          { status: 400 }
-        )
-      const content = (result.content as Array<Content>).find(
-        (content) => content.filename === filename
-      ) as Content | undefined
-      if (!content) return new Response('Not Found', { status: 404 })
-      return new Response(content.content, {
+      const matched = filename
+        ? contents.find((item) => item.filename === filename)
+        : contents[0]
+      if (!matched) return new Response('Not Found', { status: 404 })
+      return new Response(matched.content, {
         headers: {
           'Content-Type': 'text/plain; charset=utf-8'
         }
       })
     }
     case PasteType.Normal: {
-      const firstContent = (result.content as Array<Content>)[0]
+      const firstContent = contents[0]
       if (!firstContent) return new Response('Not Found', { status: 404 })
       return new Response(firstContent.content, {
         headers: {
@@ -40,7 +38,7 @@ export async function GET(
     }
     default:
       return new Response(
-        `Not Supported paste type. Maybe you want to view /v/${cuid}/raw/filename`,
+        `Not Supported paste type. Maybe you want to view /v/${cuid}/raw?filename=example.txt`,
         { status: 400 }
       )
   }
