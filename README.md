@@ -140,6 +140,33 @@ remain available. Emergency mail shutdown leaves this rule in place. Switch
 back to `optional` and disable delivery together if the sender is unavailable.
 Allow up to 60 seconds for a policy change to reach other instances.
 
+### Human verification
+
+This release adds Turnstile testing and policy storage in **Admin → System**.
+The 13 settings are staged for the upcoming authentication and publishing
+integrations. Saving them alone does not protect those endpoints yet.
+
+Set `CAPTCHA_PROVIDER=turnstile`, `TURNSTILE_SITE_KEY`,
+`TURNSTILE_SECRET_KEY` and `CAPTCHA_ALLOWED_HOSTS` on the server. Use a
+comma-separated list of exact hostnames without schemes, ports or wildcards.
+Keep the same configuration across instances. The default provider is
+`none`. The optional `CAPTCHA_BINDING_SECRET` and `CAPTCHA_RATE_SECRET`
+overrides must each contain at least 32 bytes. Otherwise the server derives
+separate keys from the authentication secret. `CAPTCHA_REQUIRED_ACTIONS`
+can pin comma-separated action names from `libs/settings/schema.ts` except
+`login_password`, which requires an audited test.
+
+Run the test on a configured hostname with a fresh admin session. Allow
+`https://challenges.cloudflare.com` in the script and frame policies if using
+CSP. Use a real key pair for this check. [Cloudflare test responses](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+omit the action and challenge binding. Production rejects dummy keys.
+Only a successful check by the same administrator for the current provider
+configuration and policy version can enable password sign-in checks.
+
+Challenges expire in five minutes. Each token gets one attempt. Timeouts
+after 2.5 seconds, provider errors and mismatched responses reject the attempt.
+The expiry job removes old challenges and rate counters.
+
 ### EdgeOne deployment
 
 Run `node scripts/check-standalone.mjs` after building with

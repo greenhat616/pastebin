@@ -46,6 +46,23 @@ export const env = createEnv({
     AUTH_GITHUB_SECRET: z.string().min(1).optional(),
     AUTH_GOOGLE_ID: z.string().min(1).optional(),
     AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
+    CAPTCHA_PROVIDER: z.enum(['turnstile', 'none']).optional(),
+    CAPTCHA_ALLOWED_HOSTS: z.string().optional(),
+    // Password sign-in can only be enabled by the audited admin test flow.
+    CAPTCHA_REQUIRED_ACTIONS: z
+      .string()
+      .refine(
+        (value) =>
+          !value
+            .split(',')
+            .some((action) => action.trim() === 'login_password'),
+        'Enable login_password in Admin after a successful test'
+      )
+      .optional(),
+    CAPTCHA_BINDING_SECRET: z.string().optional(),
+    CAPTCHA_RATE_SECRET: z.string().optional(),
+    TURNSTILE_SITE_KEY: z.string().optional(),
+    TURNSTILE_SECRET_KEY: z.string().optional(),
     MAIL_PROVIDER: z
       .enum(['resend', 'aliyun', 'ses', 'mailgun', 'none', 'log'])
       .optional(),
@@ -112,6 +129,13 @@ export const env = createEnv({
     AUTH_GITHUB_SECRET: process.env.AUTH_GITHUB_SECRET,
     AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID,
     AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
+    CAPTCHA_PROVIDER: process.env.CAPTCHA_PROVIDER,
+    CAPTCHA_ALLOWED_HOSTS: process.env.CAPTCHA_ALLOWED_HOSTS,
+    CAPTCHA_REQUIRED_ACTIONS: process.env.CAPTCHA_REQUIRED_ACTIONS,
+    CAPTCHA_BINDING_SECRET: process.env.CAPTCHA_BINDING_SECRET,
+    CAPTCHA_RATE_SECRET: process.env.CAPTCHA_RATE_SECRET,
+    TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
+    TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
     MAIL_PROVIDER: process.env.MAIL_PROVIDER,
     MAIL_FORCE_OFF: process.env.MAIL_FORCE_OFF,
     ALIYUN_DM_REGION: process.env.ALIYUN_DM_REGION,

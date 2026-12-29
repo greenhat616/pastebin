@@ -36,6 +36,8 @@ export function appTable(
     | 'comments'
     | 'announcements'
     | 'admin_audit_logs'
+    | 'captcha_challenges'
+    | 'site_settings'
     | 'action_rate_buckets'
 ) {
   return Prisma.raw(

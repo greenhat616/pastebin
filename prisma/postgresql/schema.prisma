@@ -381,3 +381,21 @@ model ActionRateBucket {
   @@index([expiresAt], map: "action_rate_buckets_expiry_idx")
   @@map("action_rate_buckets")
 }
+
+model CaptchaChallenge {
+  id            String    @id @db.Uuid
+  action        String
+  bindingDigest String    @map("binding_digest")
+  provider      String
+  generation    String
+  policyVersion Int       @map("policy_version")
+  tokenDigest   String?   @map("token_digest")
+  state         String    @default("issued")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  expiresAt     DateTime  @map("expires_at")
+  consumedAt    DateTime? @map("consumed_at")
+
+  @@unique([provider, tokenDigest], map: "captcha_challenges_token_idx", where: raw("token_digest IS NOT NULL"))
+  @@index([expiresAt], map: "captcha_challenges_expiry_idx")
+  @@map("captcha_challenges")
+}

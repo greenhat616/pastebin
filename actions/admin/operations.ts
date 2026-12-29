@@ -13,6 +13,14 @@ import {
   sendTestMail,
   testCommand
 } from '@/libs/services/admin/mail'
+import {
+  captchaCommand,
+  startCommand,
+  finishCommand,
+  saveCaptcha,
+  startCaptchaTest,
+  finishCaptchaTest
+} from '@/libs/services/admin/captcha'
 import { z } from 'zod'
 
 export const batchPastesAction = adminActionClient
@@ -55,3 +63,16 @@ export const sendTestMailAction = adminActionClient
   .action(async ({ parsedInput }) =>
     sendTestMail(parsedInput, await getLocale())
   )
+
+export const saveCaptchaSettingsAction = adminActionClient
+  .metadata({ actionName: 'saveCaptchaSettings' })
+  .inputSchema(captchaCommand)
+  .action(({ parsedInput }) => saveCaptcha(parsedInput))
+export const startCaptchaTestAction = adminActionClient
+  .metadata({ actionName: 'startCaptchaTest' })
+  .inputSchema(startCommand)
+  .action(({ ctx, parsedInput }) => startCaptchaTest(ctx.session, parsedInput))
+export const finishCaptchaTestAction = adminActionClient
+  .metadata({ actionName: 'finishCaptchaTest' })
+  .inputSchema(finishCommand)
+  .action(({ ctx, parsedInput }) => finishCaptchaTest(ctx.session, parsedInput))

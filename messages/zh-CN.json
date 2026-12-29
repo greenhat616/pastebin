@@ -1,6 +1,33 @@
 {
   "admin": {
     "ops": {
+      "captcha": "人机验证",
+      "captchaScene": "操作",
+      "required": "需要验证",
+      "exemptVerified": "已验证邮箱免验",
+      "exemptAdmin": "管理员免验",
+      "captchaTest": "测试验证",
+      "captchaUnavailable": "人机验证暂不可用",
+      "captchaTestFirst": "请先通过当前配置的验证测试",
+      "captchaPassed": "验证通过",
+      "captchaFailed": "验证失败，请稍后重试",
+      "captchaPreview": "目前仅可测试和保存设置，各项操作尚未启用验证。",
+      "saveCaptcha": "保存设置",
+      "scenes": {
+        "snippet_member": "登录后新建片段",
+        "gist_create": "新建 Gist",
+        "gist_revision": "修订 Gist",
+        "comment_create": "发表评论",
+        "comment_reply": "回复评论",
+        "comment_edit": "编辑评论",
+        "snippet_guest": "匿名新建片段",
+        "login_password": "密码登录",
+        "signup_password": "密码注册",
+        "signup_passkey": "通行密钥注册",
+        "reset_request": "申请重置密码",
+        "reset_complete": "重置密码",
+        "verify_resend": "重发验证邮件"
+      },
       "verification": "邮箱验证",
       "verificationOff": "关闭",
       "verificationOptional": "可选",
@@ -38,6 +65,7 @@
       "restore": "批量恢复",
       "cleanup": "清理过期片段",
       "impact": {
+        "saveCaptcha": "保存后，所有用户将共用这些设置。",
         "saveMail": "修改将对所有用户生效。",
         "saveDisplay": "修改将对所有访客生效。",
         "remove": "选中片段的链接、原文和讨论将不可见。任一记录有冲突，整批取消。",

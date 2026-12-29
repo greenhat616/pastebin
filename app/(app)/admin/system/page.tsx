@@ -14,6 +14,7 @@ import {
 import { getMessages } from 'next-intl/server'
 import { guardAdminPage } from '../_components/guard'
 import { Page, panel, presentation } from '../_components/ui'
+import { CaptchaPanel } from './captcha'
 import { MailPanel } from './mail'
 import { resolveHitokotoApiUrl } from '@/libs/hitokoto'
 import { CleanupButton, RetryPanel, DisplayPanel } from './operations'
@@ -21,8 +22,16 @@ import { CleanupButton, RetryPanel, DisplayPanel } from './operations'
 export const generateMetadata = () => adminMetadata('system')
 export default async function System() {
   await guardAdminPage()
-  const { healthy, oauth, comments, cleanup, requests, display, mail } =
-    await getSystemStatus()
+  const {
+    healthy,
+    oauth,
+    comments,
+    cleanup,
+    requests,
+    display,
+    mail,
+    captcha
+  } = await getSystemStatus()
   const { t, date, status, locale } = await presentation()
   const { admin } = await getMessages()
   const editable = healthy && writesEnabled('system')
@@ -120,6 +129,15 @@ export default async function System() {
           />
         ) : (
           <Text color="fg.warning">{t('ops.mailUnavailable')}</Text>
+        )}
+        {captcha ? (
+          <CaptchaPanel
+            key={'captcha-' + captcha.version}
+            {...captcha}
+            editable={editable}
+          />
+        ) : (
+          <Text color="fg.warning">{t('ops.captchaUnavailable')}</Text>
         )}
         {display ? (
           <DisplayPanel

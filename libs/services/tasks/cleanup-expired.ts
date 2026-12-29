@@ -77,7 +77,11 @@ async function batch(
     { acquired: boolean }[]
   >`SELECT pg_try_advisory_xact_lock(1346720596,2) AS acquired`
   if (!lock.acquired) return null
-  // Bound cleanup even if the only expired rows are rate-limit buckets.
+  // Bound cleanup even when there are no expired pastes.
+  const challenges = await tx.captchaChallenge.deleteMany({
+    where: { expiresAt: { lte: cutoff } },
+    limit: 1000
+  })
   const buckets = await tx.actionRateBucket.deleteMany({
     where: { expiresAt: { lte: cutoff } },
     limit: 1000
@@ -94,11 +98,18 @@ async function batch(
   const ids = rows.map((r) => r.id)
   const more =
     buckets.count === 1000 ||
+    challenges.count === 1000 ||
     !!(await tx.paste.findFirst({
       where: { expiredAt: { lte: cutoff } },
       select: { id: true }
     }))
-  if (!ids.length) return { count: 0, more, job: null, buckets: buckets.count }
+  if (!ids.length)
+    return {
+      count: 0,
+      more,
+      job: null,
+      auxiliary: buckets.count + challenges.count
+    }
   await tx.adminAuditLog.createMany({
     data: ids.map((targetId) => ({
       ...identity,
@@ -115,7 +126,12 @@ async function batch(
     { area: 'cleanup', pasteIds: ids },
     index
   )
-  return { count: ids.length, more, job, buckets: buckets.count }
+  return {
+    count: ids.length,
+    more,
+    job,
+    auxiliary: buckets.count + challenges.count
+  }
 }
 
 // Only the authenticated task route and admin action construct these inputs.
@@ -159,7 +175,7 @@ export async function cleanupExpired(manual?: Manual, budgetMs = 8000) {
         result.code = null
         break
       }
-      if (!part.count && !part.buckets) {
+      if (!part.count && !part.auxiliary) {
         result.code = 'LOCKED'
         break
       }
