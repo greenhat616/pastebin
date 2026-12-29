@@ -122,6 +122,24 @@ a per-address hourly limit. Requests use a common response delay that covers
 the synchronous 2.5-second delivery budget. Reset links expire after 15 minutes.
 Disabling mail blocks new sends but does not revoke links already issued.
 
+### Email verification
+
+The migration changes the previous inactive verification default to
+`optional` without enabling delivery. With sending enabled, signed-in users
+can request a 30-minute link in **Dashboard → Settings**. The default limits
+are one request per minute and five per UTC day. Select `off` to stop new
+verification requests. Both modes preserve anonymous pastes.
+
+Upgrade all instances before selecting `required_write` in **Admin → System**.
+First verify your own address, send a test and confirm it arrived. This mode
+disables anonymous publishing and requires verification to create or revise
+pastes and Gists, or to post or edit comments. An optional UTC deadline gives
+accounts created before activation time to verify. Changing that deadline
+preserves the original cutoff. Signing in, reading, deleting and signing out
+remain available. Emergency mail shutdown leaves this rule in place. Switch
+back to `optional` and disable delivery together if the sender is unavailable.
+Allow up to 60 seconds for a policy change to reach other instances.
+
 ### EdgeOne deployment
 
 Run `node scripts/check-standalone.mjs` after building with

@@ -5,6 +5,7 @@ import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages } from 'next-intl/server'
 import { Suspense } from 'react'
+import { Publishing } from './_components/home/publishing'
 import { CreateSnippetForm } from './_components/home/form'
 
 async function HomeContent() {
@@ -16,15 +17,19 @@ async function HomeContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <IntlClientProvider
-        locale={locale}
-        messages={pick(messages, 'components', 'home') as AbstractIntlMessages}
-      >
-        <CreateSnippetForm
-          nickname={viewer ? viewer.name || undefined : undefined}
-          isAuthenticated={Boolean(viewer?.id)}
-        />
-      </IntlClientProvider>
+      <Publishing>
+        <IntlClientProvider
+          locale={locale}
+          messages={
+            pick(messages, 'components', 'home') as AbstractIntlMessages
+          }
+        >
+          <CreateSnippetForm
+            nickname={viewer ? viewer.name || undefined : undefined}
+            isAuthenticated={Boolean(viewer?.id)}
+          />
+        </IntlClientProvider>
+      </Publishing>
     </div>
   )
 }

@@ -10,6 +10,8 @@ export const SESSION_FRESH_AGE_MS = 15 * 60 * 1000 // 15 minutes
 export const ACTIVE_USER_SELECT = {
   id: true,
   email: true,
+  emailVerified: true,
+  createdAt: true,
   name: true,
   avatar: true,
   website: true,
@@ -22,6 +24,8 @@ export const ACTIVE_USER_SELECT = {
 export type ActiveUserRecord = {
   id: string
   email: string
+  emailVerified: boolean
+  createdAt: Date
   name: string | null
   avatar: string | null
   website: string | null
@@ -31,7 +35,10 @@ export type ActiveUserRecord = {
   deletedAt: Date | null
 }
 
-export type ActiveUserDTO = Omit<ActiveUserRecord, 'deletedAt'> & {
+export type ActiveUserDTO = Omit<
+  ActiveUserRecord,
+  'deletedAt' | 'createdAt' | 'emailVerified'
+> & {
   avatarUrl: string
 }
 

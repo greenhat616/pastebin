@@ -1,6 +1,15 @@
 {
   "admin": {
     "ops": {
+      "verification": "邮箱验证",
+      "verificationOff": "关闭",
+      "verificationOptional": "可选",
+      "verificationRequired": "发布前必须验证",
+      "graceUntil": "老账号宽限至（UTC，可选）",
+      "verificationNotice": "将关闭匿名发布。留空则立即生效。",
+      "invalidGrace": "请选择未来的时间",
+      "inboxConfirmed": "已收到本站当前部署发出的测试邮件",
+      "mailTestFirst": "请先验证邮箱并成功发送测试邮件",
       "mail": "邮件",
       "mailUnavailable": "邮件暂不可用",
       "mailRequired": "请先关闭强制邮箱验证",
@@ -389,6 +398,11 @@
     }
   },
   "home": {
+    "verifyFirst": "验证邮箱后即可发布",
+    "signInFirst": "请先登录并验证邮箱",
+    "verify": "验证邮箱",
+    "signIn": "登录",
+    "grace": "请在宽限期结束前验证邮箱",
     "badge": "代码分享",
     "title": "创建并分享代码片段",
     "subtitle": "语法高亮、实时预览与自定义有效期，粘贴即分享。"
@@ -541,6 +555,13 @@
       }
     },
     "settings": {
+      "verified": "已验证",
+      "unverified": "未验证",
+      "verifyFailed": "验证邮件暂时无法发送",
+      "verifyLimited": "发送过于频繁，请稍后再试",
+      "verifySent": "验证邮件已发送，请查收",
+      "sendVerification": "发送验证邮件",
+      "resendVerification": "重新发送",
       "heading": "设置",
       "subtitle": "账号资料、安全与偏好",
       "profiles": {
@@ -646,6 +667,8 @@
     }
   },
   "errors": {
+    "sign_in_to_publish": "请先登录并验证邮箱",
+    "verify_to_publish": "请先在设置中验证邮箱",
     "unauthorized": "请先登录",
     "forbidden": "无操作权限",
     "admin_conflict": "账号状态已变更，或无法移除最后一位管理员",

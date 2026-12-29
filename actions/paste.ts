@@ -2,7 +2,7 @@
 
 import { PasteType } from '@/enums/paste'
 import { optionalPasteWriter } from '@/libs/dal/paste-writer'
-import { withActiveWriter } from '@/libs/dal/write-session'
+import { withActiveWriter, withPublisher } from '@/libs/dal/write-session'
 import type { Prisma } from '@/generated/prisma/client'
 import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache, searchExtraFilenames } from '@/libs/dal/paste'
@@ -145,9 +145,7 @@ export const submitPasteNormalAction = publicActionClient
         }
       })
 
-    const newPaste = writer
-      ? await withActiveWriter(writer.session, create)
-      : await create(client)
+    const newPaste = await withPublisher(writer?.session ?? null, create)
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
@@ -175,7 +173,7 @@ export const createGistAction = authActionClient
         ? null
         : new Date(Date.now() + parsedInput.expiration * 1000)
 
-    const newPaste = await withActiveWriter(ctx.session, async (tx) => {
+    const newPaste = await withPublisher(ctx.session, async (tx) => {
       const created = await tx.paste.create({
         data: {
           title,
@@ -266,7 +264,7 @@ export const commitPasteRevisionAction = authActionClient
       (existing.content ?? []) as Content[]
     )
     const excerpt = computeExcerpt(content[0].content)
-    const result = await withActiveWriter(ctx.session, async (tx) => {
+    const result = await withPublisher(ctx.session, async (tx) => {
       const existingRevisions = await tx.pasteRevision.findMany({
         where: { pasteId: existing.id },
         orderBy: { version: 'desc' },
@@ -405,7 +403,7 @@ export const revertPasteRevisionAction = authActionClient
     const targetText = targetFirst?.content ?? ''
     const excerpt = computeExcerpt(targetText)
     const nextContent = target.content as Content[]
-    const result = await withActiveWriter(ctx.session, async (tx) => {
+    const result = await withPublisher(ctx.session, async (tx) => {
       const latest = await tx.pasteRevision.findFirst({
         where: { pasteId: existing.id },
         orderBy: { version: 'desc' },
@@ -517,7 +515,7 @@ export const upgradePasteToGistAction = authActionClient
         filename: file.filename || defaultFilename(file.syntax, i + 1)
       })
     )
-    const result = await withActiveWriter(ctx.session, async (tx) => {
+    const result = await withPublisher(ctx.session, async (tx) => {
       const existingRev = await tx.pasteRevision.findFirst({
         where: { pasteId: existing.id },
         orderBy: { version: 'desc' },

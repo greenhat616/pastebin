@@ -5,7 +5,10 @@ import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
-import { getCurrentActiveUser } from '@/libs/dal/auth'
+import { getSiteSettings } from '@/libs/dal/settings'
+import { healthCheck } from '@/libs/mail/config'
+import { EmailVerification } from './_components/email-verification'
+import { getCurrentUserAuthRecord, getCurrentActiveUser } from '@/libs/dal/auth'
 import { getSafeUserProfileDTO } from '@/libs/dal/user'
 import { weatherConfig } from '@/libs/weather/config'
 import AppSettings from './_components/app-settings'
@@ -16,6 +19,28 @@ export function generateMetadata() {
   return pageMetadata('settings')
 }
 
+async function EmailStatus() {
+  const user = await getCurrentUserAuthRecord()
+  if (!user || user.isSuspend || user.deletedAt) return null
+  const {
+    mail: { value }
+  } = await getSiteSettings()
+  const available =
+    value.enabled && value.verification !== 'off' && healthCheck().ready
+  if (
+    !user.emailVerified &&
+    !available &&
+    value.verification !== 'required_write'
+  )
+    return null
+  return (
+    <EmailVerification
+      email={user.email}
+      verified={user.emailVerified}
+      available={available}
+    />
+  )
+}
 async function Preferences() {
   const user = await getCurrentActiveUser()
   const profile = user && (await getSafeUserProfileDTO(user.id))
@@ -48,6 +73,9 @@ export default async function SettingsPage() {
       <Grid gap={6}>
         <Suspense fallback={<ProfilesLoading />}>
           <ProfileSection />
+        </Suspense>
+        <Suspense>
+          <EmailStatus />
         </Suspense>
         <Card.Root
           variant="outline"
