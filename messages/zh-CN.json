@@ -671,6 +671,7 @@
     },
     "signup": {
       "title": "注册",
+      "firstAdmin": "首次安装：创建管理员账号",
       "form": {
         "placeholder": {
           "email": "邮箱",

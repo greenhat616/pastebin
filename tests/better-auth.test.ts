@@ -20,6 +20,7 @@ const { base64 } = passkeyRequire('@better-auth/utils/base64') as {
 const { mockPrisma, mockEnv, mockFetch } = vi.hoisted(() => ({
   mockPrisma: {
     user: {
+      findFirst: vi.fn(async () => ({ id: 'existing' })),
       findUnique: vi.fn(),
       create: vi.fn()
     },
@@ -139,6 +140,19 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
   })
 
   describe('Better Auth configuration: suspended account blocking & anti-lockout', () => {
+    it('does not accept an incoming admin role at registration', async () => {
+      const { user, databaseHooks } = betterAuthInstance.options
+      expect(user?.additionalFields?.role.input).toBe(false)
+      const before = databaseHooks?.user?.create?.before
+      const result = await before!({
+        role: Role.Admin,
+        isSuspend: true
+      } as never)
+      expect(result).toMatchObject({
+        data: { role: Role.User, isSuspend: false }
+      })
+    })
+
     it('configures Pesto brand name, allowUnlinkingAll: false, and blocks suspended/deleted users in session.create.before hook', async () => {
       expect(betterAuthInstance.options.appName).toBe('Pesto')
       expect(
@@ -385,7 +399,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
   })
 
   describe('proxy.ts lightweight Better Auth cookie routing', () => {
-    it('redirects unauthenticated requests on protected routes to /auth/signin with callbackUrl', () => {
+    it('redirects unauthenticated requests on protected routes to /auth/signin with callbackUrl', async () => {
       for (const [route, expectedCallback, expectedCookie] of [
         ['/dashboard', '/dashboard', null],
         ['/zh-CN/dashboard/settings', '/dashboard/settings', 'zh-CN'],
@@ -393,7 +407,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
         ['/me', '/me', null]
       ] as const) {
         const req = new NextRequest(`http://localhost:3000${route}`)
-        const res = proxy(req)
+        const res = await proxy(req)
         expect(res.status).toBe(307)
         const location = new URL(res.headers.get('location')!)
         expect(location.pathname).toBe('/auth/signin')
@@ -404,7 +418,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       }
     })
 
-    it('redirects authenticated requests on /auth/signin to sanitized callbackUrl and allows /dashboard', () => {
+    it('redirects authenticated requests on /auth/signin to sanitized callbackUrl and allows /dashboard', async () => {
       const signedInAuthReq = new NextRequest(
         'http://localhost:3000/en/auth/signin?callbackUrl=https://evil.com/steal',
         {
@@ -413,7 +427,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
           }
         }
       )
-      const authRedirect = proxy(signedInAuthReq)
+      const authRedirect = await proxy(signedInAuthReq)
       expect(authRedirect.status).toBe(307)
       expect(new URL(authRedirect.headers.get('location')!).pathname).toBe('/')
       expect(authRedirect.cookies.get('NEXT_LOCALE')?.value).toBe('en')
@@ -426,7 +440,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
           }
         }
       )
-      const dashRes = proxy(signedInDashReq)
+      const dashRes = await proxy(signedInDashReq)
       expect(dashRes.headers.get('location')).toBeNull()
 
       const legacyDashReq = new NextRequest(
@@ -437,7 +451,7 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
           }
         }
       )
-      const legacyDashRes = proxy(legacyDashReq)
+      const legacyDashRes = await proxy(legacyDashReq)
       expect(legacyDashRes.status).toBe(307)
       expect(new URL(legacyDashRes.headers.get('location')!).pathname).toBe(
         '/dashboard/settings'

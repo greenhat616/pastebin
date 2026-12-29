@@ -1,5 +1,6 @@
 import { noIndex } from '@/libs/metadata'
 import { getCurrentSession } from '@/libs/dal/auth'
+import { needsSetup } from '@/libs/dal/installation'
 import { Box } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
 import { redirect } from 'next/navigation'
@@ -27,7 +28,8 @@ function GoBack() {
 
 async function AuthGuard({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession()
-  if (session) {
+  // A stale cookie from an earlier installation must not bounce setup home.
+  if (session && !(await needsSetup())) {
     redirect('/')
   }
   return <>{children}</>

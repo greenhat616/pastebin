@@ -1,5 +1,4 @@
 import { ResponseCode } from '@/enums/response'
-import { Role } from '@/enums/user'
 import { env } from '@/env.mjs'
 import { invalidatePasteCommentsCache } from '@/libs/comments/cache'
 import { invalidatePasteCache } from '@/libs/dal/paste'
@@ -53,31 +52,7 @@ async function isAuthorizedPostRequest(
 
 async function executeScheduledTask() {
   try {
-    // 1. Check if the first user is admin, if not, grant admin role to it.
-    const firstUser = await client.user.findFirst({
-      where: {
-        deletedAt: null
-      },
-      orderBy: {
-        createdAt: 'asc'
-      },
-      select: {
-        id: true,
-        role: true
-      }
-    })
-    if (firstUser && firstUser.role !== Role.Admin) {
-      await client.user.update({
-        where: {
-          id: firstUser.id
-        },
-        data: {
-          role: Role.Admin
-        }
-      })
-    }
-
-    // 2. Physically delete expired pastes (and their comments first due to RESTRICT FK)
+    // Include soft-deleted pastes and clean up comments first.
     const expiredPastes = await client.paste.findMany({
       where: {
         expiredAt: {
