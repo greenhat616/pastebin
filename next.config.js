@@ -19,9 +19,51 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   skipTrailingSlashRedirect: true,
-  serverExternalPackages: ['@node-rs/argon2'],
+  serverExternalPackages: ['@node-rs/argon2', 'shiki'],
+  outputFileTracingExcludes: {
+    '**': [
+      // Build-time bundler (next-rspack / @rspack) traced via next-server dev/build paths
+      '**/node_modules/next-rspack',
+      '**/node_modules/next-rspack/**/*',
+      '**/node_modules/@next/rspack-*',
+      '**/node_modules/@next/rspack-*/**/*',
+      '**/node_modules/@rspack/*',
+      '**/node_modules/@rspack/**/*',
+      // Build-time React Compiler & Babel plugins
+      '**/node_modules/babel-plugin-react-compiler',
+      '**/node_modules/babel-plugin-react-compiler/**/*',
+      '**/node_modules/@babel/*',
+      '**/node_modules/@babel/**/*',
+      // Build-time compilers / CLI tooling
+      '**/node_modules/@swc/core*',
+      '**/node_modules/@swc/core*/**/*',
+      '**/node_modules/esbuild*',
+      '**/node_modules/esbuild*/**/*',
+      '**/node_modules/typescript',
+      '**/node_modules/typescript/**/*',
+      '**/node_modules/prisma',
+      '**/node_modules/prisma/**/*',
+      '**/node_modules/@prisma/engines',
+      '**/node_modules/@prisma/engines/**/*',
+      // Build-time PostCSS / browserslist data
+      '**/node_modules/caniuse-lite',
+      '**/node_modules/caniuse-lite/**/*',
+      '**/node_modules/baseline-browser-mapping',
+      '**/node_modules/baseline-browser-mapping/**/*',
+      // Image optimization (next/image is unused; Vercel & EdgeOne handle images externally)
+      '**/node_modules/sharp',
+      '**/node_modules/sharp/**/*',
+      '**/node_modules/@img/sharp*',
+      '**/node_modules/@img/sharp*/**/*',
+      '**/node_modules/@img/colour',
+      '**/node_modules/@img/colour/**/*',
+      // Unused Shiki themes (only 'nord' and 'min-light' are used) & TypeScript decls
+      '**/node_modules/@shikijs/themes/dist/!(nord|min-light).*',
+      '**/*.d.mts'
+    ]
+  },
   experimental: {
-    optimizePackageImports: ['shiki', '@chakra-ui/react']
+    optimizePackageImports: ['@chakra-ui/react']
   },
   images: {
     remotePatterns: [
