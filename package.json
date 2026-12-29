@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "pastebin-prisma generate --env production && next build",
+    "build": "pastebin-prisma generate --env production && node scripts/generate-edgeone-config.mjs && next build",
     "db:gen": "pastebin-prisma generate --env development",
     "db:gen:prod": "pastebin-prisma generate --env production",
     "db:migrate": "pastebin-prisma migrate --env development",
@@ -15,7 +15,7 @@
     "db:studio": "pastebin-prisma studio --env development",
     "db:validate": "pastebin-prisma validate",
     "dev": "next dev -p 6754",
-    "postinstall": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('node_modules/.bin/husky')){cp.execSync('husky',{stdio:'inherit'})}if(fs.existsSync('node_modules/.bin/prisma')&&fs.existsSync('node_modules/.bin/pastebin-prisma')){cp.execSync('npm run db:gen:prod',{stdio:'inherit'})}\"",
+    "postinstall": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');if(fs.existsSync('node_modules/.bin/husky')){cp.execSync('husky',{stdio:'inherit'})}if(fs.existsSync('node_modules/.bin/prisma')&&fs.existsSync('node_modules/.bin/pastebin-prisma')){cp.execSync('npm run db:gen:prod',{stdio:'inherit'})}if(fs.existsSync('scripts/generate-edgeone-config.mjs')){cp.execFileSync(process.execPath,['scripts/generate-edgeone-config.mjs'],{stdio:'inherit'})}\"",
     "test": "vitest run",
     "lint": "run-p lint:*",
     "lint:prettier": "prettier --check \"**/*.{css,html,json,md,mts,ts,tsx,yaml,yml}\"",

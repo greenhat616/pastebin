@@ -31,6 +31,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# edgeone (generated at build time with secret cron payload; never commit)
+edgeone.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

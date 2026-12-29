@@ -7,24 +7,50 @@ import { fail, success } from '@/utils/response'
 import crypto from 'node:crypto'
 import { NextRequest } from 'next/server'
 
-function isAuthorizedCronRequest(req: NextRequest): boolean {
-  const expectedToken = env.CRON_TASK_TOKEN
-  const authHeader = req.headers.get('Authorization')
-  if (!expectedToken || !authHeader) return false
-
-  const expectedHeader = `Bearer ${expectedToken}`
-  const providedBuf = Buffer.from(authHeader)
-  const expectedBuf = Buffer.from(expectedHeader)
+function timingSafeStringEqual(provided: string, expected: string): boolean {
+  const providedBuf = Buffer.from(provided)
+  const expectedBuf = Buffer.from(expected)
   if (providedBuf.length !== expectedBuf.length) return false
 
   return crypto.timingSafeEqual(providedBuf, expectedBuf)
 }
 
-export async function GET(req: NextRequest) {
-  if (!isAuthorizedCronRequest(req)) {
-    return fail(ResponseCode.NotAuthorized, { status: 401 })
+function hasValidBearerToken(req: NextRequest, expectedToken: string): boolean {
+  const authHeader = req.headers.get('Authorization')
+  if (!authHeader) return false
+
+  return timingSafeStringEqual(authHeader, `Bearer ${expectedToken}`)
+}
+
+async function isAuthorizedPostRequest(
+  req: NextRequest,
+  expectedToken: string
+): Promise<boolean> {
+  if (hasValidBearerToken(req, expectedToken)) {
+    return true
   }
 
+  try {
+    const body: unknown = await req.json()
+    if (
+      typeof body !== 'object' ||
+      body === null ||
+      !('cron_secret' in body) ||
+      typeof (body as { cron_secret: unknown }).cron_secret !== 'string'
+    ) {
+      return false
+    }
+
+    return timingSafeStringEqual(
+      (body as { cron_secret: string }).cron_secret,
+      expectedToken
+    )
+  } catch {
+    return false
+  }
+}
+
+async function executeScheduledTask() {
   try {
     // 1. Check if the first user is admin, if not, grant admin role to it.
     const firstUser = await client.user.findFirst({
@@ -89,4 +115,22 @@ export async function GET(req: NextRequest) {
     console.error(error)
     return fail(ResponseCode.InternalError, { status: 500 })
   }
+}
+
+export async function GET(req: NextRequest) {
+  const expectedToken = env.CRON_TASK_TOKEN
+  if (!expectedToken || !hasValidBearerToken(req, expectedToken)) {
+    return fail(ResponseCode.NotAuthorized, { status: 401 })
+  }
+
+  return executeScheduledTask()
+}
+
+export async function POST(req: NextRequest) {
+  const expectedToken = env.CRON_TASK_TOKEN
+  if (!expectedToken || !(await isAuthorizedPostRequest(req, expectedToken))) {
+    return fail(ResponseCode.NotAuthorized, { status: 401 })
+  }
+
+  return executeScheduledTask()
 }
