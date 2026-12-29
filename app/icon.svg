@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="pesto-leaf" x2=".9" y2="1">
+      <stop stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <path fill="#0D8078" d="M8 28H24V46Q24 60 10 60Q8 60 8 58Z"/>
+  <path fill="url(#pesto-leaf)" fill-rule="evenodd" d="M8 28C8 14 18 4 32 4H52Q56 4 56 8V20C56 34 46 44 32 44H24C14 44 8 47 8 54ZM24 32H28C37 32 42 26 42 16H38C29 16 24 22 24 32Z"/>
+</svg>
