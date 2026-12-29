@@ -75,9 +75,7 @@ describe('AboutView component', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Pesto' })
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('像罗勒青酱一样，把代码新鲜现拌、随手分享。')
-    ).toBeInTheDocument()
+    expect(screen.getByText('片纸留青，代码随手寄远。')).toBeInTheDocument()
 
     const blogLink = screen.getByRole('link', { name: '访问博客' })
     expect(blogLink).toHaveAttribute('href', DEFAULT_BLOG_URL)
