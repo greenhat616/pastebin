@@ -1,4 +1,4 @@
-import { needsSetup } from '@/libs/dal/installation'
+import { needsSetup } from '@/libs/installation-status'
 import {
   LOCALE_COOKIE_MAX_AGE,
   LOCALE_COOKIE_NAME,

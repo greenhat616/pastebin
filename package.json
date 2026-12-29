@@ -74,6 +74,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
+    "@edgeone/opennextjs-pages": "0.2.12",
     "@next/bundle-analyzer": "16.5.3",
     "@pastebin/prisma-scripts": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
