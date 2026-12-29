@@ -144,11 +144,20 @@ function FileCard({
         </Box>
       </Box>
       {commentable && file.filename && (
-        <Box borderTopWidth="1px" p="1" textAlign="end">
+        <Box
+          borderTopWidth="1px"
+          borderColor="border"
+          bg="bg.subtle/40"
+          px="3"
+          py="1.5"
+          textAlign="end"
+        >
           <Button
             size="xs"
-            colorPalette="teal"
+            colorPalette="gray"
             variant="ghost"
+            color="fg.muted"
+            _hover={{ color: 'teal.fg', bg: 'teal.subtle' }}
             onClick={() => {
               const section = document.getElementById('discussion')
               section?.dispatchEvent(

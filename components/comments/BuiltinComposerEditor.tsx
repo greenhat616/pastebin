@@ -362,13 +362,27 @@ export default function BuiltinComposerEditor({
         })
       }}
     >
-      <Flex gap="1" wrap="wrap" align="center">
+      <Flex
+        gap="0.5"
+        wrap="wrap"
+        align="center"
+        w="fit-content"
+        p="0.5"
+        rounded="lg"
+        bg="bg.subtle"
+        borderWidth="1px"
+        borderColor="border"
+      >
         {[false, true].map((mode) => (
           <Button
             key={String(mode)}
             size="xs"
+            rounded="md"
             aria-pressed={source === mode}
+            colorPalette={source === mode ? 'teal' : 'gray'}
             variant={source === mode ? 'subtle' : 'ghost'}
+            color={source === mode ? 'teal.fg' : 'fg.muted'}
+            _hover={source === mode ? undefined : { color: 'fg' }}
             onClick={() => switchMode(mode)}
           >
             {t(mode ? 'source' : 'rich')}
@@ -381,16 +395,25 @@ export default function BuiltinComposerEditor({
         </Text>
       )}
       <Box
+        bg="bg"
         borderWidth="1px"
+        borderColor="border.emphasized"
         rounded="lg"
         minW="0"
-        _focusWithin={{ borderColor: 'teal.focusRing' }}
+        transition="border-color 120ms ease, box-shadow 120ms ease"
+        _focusWithin={{
+          borderColor: 'teal.focusRing',
+          boxShadow: '0 0 0 1px var(--chakra-colors-teal-focus-ring)'
+        }}
       >
         <Flex
           gap="1"
           wrap="wrap"
-          p="1"
+          px="2"
+          py="1.5"
           bg="bg.subtle"
+          borderBottomWidth="1px"
+          borderColor="border"
           borderTopRadius="lg"
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -400,6 +423,9 @@ export default function BuiltinComposerEditor({
                 key={label}
                 size="xs"
                 variant="ghost"
+                colorPalette="gray"
+                color="fg.muted"
+                _hover={{ color: 'fg', bg: 'bg' }}
                 title={t(label)}
                 aria-label={t(label)}
                 onClick={run}
@@ -409,7 +435,10 @@ export default function BuiltinComposerEditor({
             ))}
           <IconButton
             size="xs"
-            variant="ghost"
+            variant={showEmoji ? 'subtle' : 'ghost'}
+            colorPalette={showEmoji ? 'teal' : 'gray'}
+            color={showEmoji ? 'teal.fg' : 'fg.muted'}
+            _hover={showEmoji ? undefined : { color: 'fg', bg: 'bg' }}
             title={t('emoji')}
             aria-label={t('emoji')}
             aria-expanded={showEmoji}
@@ -423,6 +452,9 @@ export default function BuiltinComposerEditor({
           <IconButton
             size="xs"
             variant="ghost"
+            colorPalette="gray"
+            color="fg.muted"
+            _hover={{ color: 'fg', bg: 'bg' }}
             aria-label={t('mention')}
             title={t('mention')}
             onClick={() => insert('@')}
@@ -434,13 +466,18 @@ export default function BuiltinComposerEditor({
           <Flex
             wrap="wrap"
             gap="1"
-            p="2"
+            px="2"
+            py="1.5"
+            bg="bg.subtle/50"
+            borderBottomWidth="1px"
+            borderColor="border"
             onMouseDown={(e) => e.preventDefault()}
           >
             {Object.entries(emoji).map(([name, value]) => (
               <Button
                 size="xs"
                 variant="ghost"
+                colorPalette="gray"
                 key={name}
                 title={name}
                 onClick={() => insert(value)}
@@ -458,8 +495,12 @@ export default function BuiltinComposerEditor({
             aria-controls={expanded ? listId : undefined}
             aria-activedescendant={active}
             border="none"
+            bg="transparent"
+            _focusVisible={{ outline: 'none' }}
             minH="9rem"
             fontFamily="mono"
+            fontSize="sm"
+            p="3"
             value={content}
             placeholder={t('placeholder')}
             onChange={(e) => {
@@ -480,7 +521,10 @@ export default function BuiltinComposerEditor({
             role="listbox"
             aria-label={t('mention')}
             p="2"
+            bg="bg.panel"
             borderTopWidth="1px"
+            borderColor="border"
+            borderBottomRadius="lg"
           >
             {options.map((o, i) => (
               <Button
@@ -488,6 +532,7 @@ export default function BuiltinComposerEditor({
                 id={listId + '-' + i}
                 role="option"
                 aria-selected={i === selected}
+                colorPalette={i === selected ? 'teal' : 'gray'}
                 variant={i === selected ? 'subtle' : 'ghost'}
                 size="sm"
                 justifyContent="start"
@@ -495,10 +540,10 @@ export default function BuiltinComposerEditor({
                 onClick={() => choose(o)}
               >
                 <Text truncate>{o.displayName}</Text>
-                <Text fontFamily="mono" fontSize="xs">
+                <Text fontFamily="mono" fontSize="xs" color="fg.muted">
                   #{o.shortPublicId}
                 </Text>
-                <Text fontSize="xs" color="fg.muted">
+                <Text fontSize="xs" color="fg.muted" ms="auto">
                   {t(o.roleTag)}
                 </Text>
               </Button>
@@ -515,6 +560,8 @@ export default function BuiltinComposerEditor({
         </Text>
         <Button
           size="sm"
+          colorPalette="teal"
+          variant="solid"
           onClick={submit}
           loading={pending}
           disabled={!content.trim() || content.length > MAX_COMMENT_LENGTH}

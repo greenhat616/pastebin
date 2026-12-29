@@ -122,12 +122,14 @@ export default function Discussion({
     const current = findAnchorFile(c, files, revision)
     const snapshot = { name: c.targetFilename, revision: c.targetRevision ?? 1 }
     return (
-      <Text
-        as="span"
-        color="teal.fg"
+      <Badge
+        variant="subtle"
+        colorPalette="teal"
         fontFamily="mono"
-        fontSize="xs"
-        overflowWrap="anywhere"
+        size="sm"
+        maxW="100%"
+        whiteSpace="normal"
+        wordBreak="break-word"
       >
         {current
           ? current.filename +
@@ -135,7 +137,7 @@ export default function Discussion({
               ? ' ' + t('renamed', snapshot)
               : '')
           : t('historical', snapshot)}
-      </Text>
+      </Badge>
     )
   }
   function card(c: CommentItem) {
@@ -160,30 +162,40 @@ export default function Discussion({
       >
         <Stack
           gap="3"
-          p={{ base: '3', md: '4' }}
+          p={{ base: '3.5', md: '4' }}
           rounded="xl"
           borderWidth="1px"
+          borderColor={active ? 'teal.solid' : 'border'}
           bg={active ? 'teal.subtle' : 'bg.panel'}
           minW="0"
           overflowWrap="anywhere"
         >
-          <Flex gap="2" align="center" wrap="wrap">
-            <Avatar size="xs" name={c.name} src={c.avatarUrl ?? undefined} />
-            <Text fontWeight="semibold" fontSize="sm">
-              {c.name}
-            </Text>
-            {c.author && <Badge colorPalette="teal">{t('author')}</Badge>}
-            <Text fontSize="xs" color="fg.muted">
-              {fmt.dateTime(new Date(c.createdAt), {
-                dateStyle: 'medium',
-                timeStyle: 'short'
-              })}
-              {c.edited ? ' · ' + t('edited') : ''}
-            </Text>
+          <Flex gap="2" align="start" justify="space-between">
+            <Flex gap="2" align="center" wrap="wrap" minW="0" flex="1">
+              <Avatar size="xs" name={c.name} src={c.avatarUrl ?? undefined} />
+              <Text fontWeight="semibold" fontSize="sm">
+                {c.name}
+              </Text>
+              {c.author && (
+                <Badge size="sm" variant="subtle" colorPalette="teal">
+                  {t('author')}
+                </Badge>
+              )}
+              <Text fontSize="xs" color="fg.muted">
+                {fmt.dateTime(new Date(c.createdAt), {
+                  dateStyle: 'medium',
+                  timeStyle: 'short'
+                })}
+                {c.edited ? ' · ' + t('edited') : ''}
+              </Text>
+            </Flex>
             <IconButton
-              ms="auto"
+              flexShrink={0}
               size="xs"
               variant="ghost"
+              colorPalette="gray"
+              color="fg.muted"
+              _hover={{ color: 'fg', bg: 'bg.subtle' }}
               aria-label={t('copy')}
               title={t('copy')}
               onClick={async () => {
@@ -215,10 +227,13 @@ export default function Discussion({
             dangerouslySetInnerHTML={{ __html: c.html }}
           />
           {signedIn && (
-            <Flex gap="1" wrap="wrap">
+            <Flex gap="1" wrap="wrap" pt="0.5">
               <Button
                 size="xs"
                 variant="ghost"
+                colorPalette="gray"
+                color="fg.muted"
+                _hover={{ color: 'fg', bg: 'bg.subtle' }}
                 onClick={() => compose('reply', c)}
               >
                 {t('reply')}
@@ -226,6 +241,9 @@ export default function Discussion({
               <Button
                 size="xs"
                 variant="ghost"
+                colorPalette="gray"
+                color="fg.muted"
+                _hover={{ color: 'fg', bg: 'bg.subtle' }}
                 onClick={() => compose('quote', c)}
               >
                 {t('quote')}
@@ -235,6 +253,9 @@ export default function Discussion({
                   <Button
                     size="xs"
                     variant="ghost"
+                    colorPalette="gray"
+                    color="fg.muted"
+                    _hover={{ color: 'fg', bg: 'bg.subtle' }}
                     onClick={() => compose('edit', c)}
                   >
                     {t('edit')}
@@ -252,6 +273,9 @@ export default function Discussion({
                       <Button
                         size="xs"
                         variant="ghost"
+                        colorPalette="gray"
+                        color="fg.muted"
+                        _hover={{ color: 'fg', bg: 'bg.subtle' }}
                         onClick={() => setConfirm(undefined)}
                       >
                         {t('cancel')}
@@ -321,19 +345,38 @@ export default function Discussion({
       scrollMarginTop="20"
       gap="4"
       mt="8"
-      colorPalette="teal"
       minW="0"
     >
-      <Flex align="center" justify="space-between" wrap="wrap" gap="3">
+      <Flex
+        align="center"
+        justify="space-between"
+        wrap="wrap"
+        gap="3"
+        pb="3"
+        borderBottomWidth="1px"
+        borderColor="border"
+      >
         <Flex gap="2" align="center">
-          <HiOutlineChatBubbleLeftRight />
+          <Box color="teal.fg" display="inline-flex">
+            <HiOutlineChatBubbleLeftRight />
+          </Box>
           <Heading size="md">{t('heading')}</Heading>
-          <Badge rounded="full">{items.length}</Badge>
+          <Badge colorPalette="teal" variant="subtle" rounded="full">
+            {items.length}
+          </Badge>
         </Flex>
         {!!files.length && selector(filter, setFilter, t('filter'), t('all'))}
       </Flex>
       {!threads.size && (
-        <Text p="5" rounded="xl" bg="bg.subtle" color="fg.muted" fontSize="sm">
+        <Text
+          p="5"
+          rounded="xl"
+          borderWidth="1px"
+          borderColor="border"
+          bg="bg.panel"
+          color="fg.muted"
+          fontSize="sm"
+        >
           {t('empty')}
         </Text>
       )}
@@ -342,18 +385,28 @@ export default function Discussion({
           {root ? (
             card(root)
           ) : (
-            <Text fontSize="sm" color="fg.muted">
-              {t('deleted')}
-            </Text>
+            <Box
+              px={{ base: '3.5', md: '4' }}
+              py="3"
+              rounded="xl"
+              borderWidth="1px"
+              borderStyle="dashed"
+              borderColor="border"
+              bg="bg.subtle/50"
+            >
+              <Text fontSize="sm" fontStyle="italic" color="fg.muted">
+                {t('deleted')}
+              </Text>
+            </Box>
           )}
           {!!replies.length && (
             <Stack
               gap="3"
               minW="0"
               borderInlineStartWidth="2px"
-              borderColor="teal.muted"
-              ms={{ base: '1', md: '5' }}
-              ps={{ base: '2', md: '4' }}
+              borderColor="border.emphasized"
+              ms={{ base: '2', md: '5' }}
+              ps={{ base: '3', md: '4' }}
             >
               {replies.map(card)}
             </Stack>
@@ -364,13 +417,15 @@ export default function Discussion({
         id="composer"
         scrollMarginTop="20"
         borderWidth="1px"
+        borderColor="border"
+        bg="bg.panel"
         rounded="xl"
-        p={{ base: '3', md: '4' }}
+        p={{ base: '3.5', md: '4' }}
         gap="3"
         minW="0"
       >
         {!signedIn ? (
-          <Button asChild variant="surface">
+          <Button asChild colorPalette="teal" variant="surface">
             <Link
               href={
                 '/auth/signin?callbackUrl=' +
@@ -397,12 +452,19 @@ export default function Discussion({
                   : t('write')}
               </Heading>
               {current ? (
-                <>
+                <Flex gap="2" align="center" wrap="wrap">
                   {anchor(current)}
-                  <Button size="xs" variant="ghost" onClick={reset}>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    colorPalette="gray"
+                    color="fg.muted"
+                    _hover={{ color: 'fg', bg: 'bg.subtle' }}
+                    onClick={reset}
+                  >
                     {t('cancel')}
                   </Button>
-                </>
+                </Flex>
               ) : (
                 !!files.length &&
                 selector(file, setFile, t('target'), t('global'))

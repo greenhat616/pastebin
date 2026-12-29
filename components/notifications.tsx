@@ -79,9 +79,12 @@ export function NotificationBell({ unread }: { unread: number }) {
         <IconButton
           ref={trigger}
           variant="ghost"
+          colorPalette="gray"
           size="sm"
           rounded="lg"
           color="fg.muted"
+          _hover={{ bg: 'bg.subtle', color: 'fg' }}
+          _expanded={{ bg: 'teal.subtle', color: 'teal.fg' }}
           position="relative"
           aria-label={count ? t('bell', { count }) : t('heading')}
         >
@@ -95,6 +98,8 @@ export function NotificationBell({ unread }: { unread: number }) {
               size="xs"
               colorPalette="teal"
               variant="solid"
+              borderWidth="2px"
+              borderColor="bg"
             >
               {count > 99 ? '99+' : count}
             </Badge>
@@ -105,22 +110,47 @@ export function NotificationBell({ unread }: { unread: number }) {
         <Popover.Positioner>
           <Popover.Content
             width="min(390px, calc(100vw - 24px))"
-            maxH="min(75dvh, 640px)"
+            maxH="min(80dvh, 640px)"
             rounded="xl"
-            overflowY="auto"
-            colorPalette="teal"
+            bg="bg.panel"
+            borderWidth="1px"
+            borderColor="border"
+            shadow="lg"
+            display="flex"
+            flexDirection="column"
+            overflow="hidden"
           >
-            <Stack p="3" gap="3">
+            <Flex
+              align="center"
+              justify="space-between"
+              gap="2"
+              px="3"
+              py="2.5"
+              borderBottomWidth="1px"
+              borderColor="border"
+              bg="bg.subtle/40"
+              flexShrink={0}
+            >
               <Popover.Title asChild>
-                <Heading size="md">{t('heading')}</Heading>
+                <Heading size="sm">{t('heading')}</Heading>
               </Popover.Title>
-              <Flex gap="1">
+              <Flex
+                gap="0.5"
+                p="0.5"
+                rounded="lg"
+                bg="bg.subtle"
+                borderWidth="1px"
+                borderColor="border"
+              >
                 {(['all', 'unread'] as const).map((key) => (
                   <Button
                     key={key}
                     size="xs"
+                    rounded="md"
                     aria-pressed={filter === key}
+                    colorPalette={filter === key ? 'teal' : 'gray'}
                     variant={filter === key ? 'subtle' : 'ghost'}
+                    color={filter === key ? 'teal.fg' : 'fg.muted'}
                     disabled={loading}
                     onClick={() => load(key)}
                   >
@@ -129,6 +159,8 @@ export function NotificationBell({ unread }: { unread: number }) {
                   </Button>
                 ))}
               </Flex>
+            </Flex>
+            <Box flex="1" minH="0" overflowY="auto" p="3">
               {data ? (
                 <InboxList
                   inbox={data}
@@ -137,16 +169,35 @@ export function NotificationBell({ unread }: { unread: number }) {
                   close={() => setOpen(false)}
                 />
               ) : loading ? (
-                <Spinner />
+                <Flex py="6" justify="center">
+                  <Spinner size="sm" color="teal.solid" />
+                </Flex>
               ) : (
-                <Text>{t('failed')}</Text>
+                <Text fontSize="sm" color="fg.muted">
+                  {t('failed')}
+                </Text>
               )}
-              <Button asChild size="sm" variant="surface">
+            </Box>
+            <Box
+              px="3"
+              py="2.5"
+              borderTopWidth="1px"
+              borderColor="border"
+              bg="bg.subtle/40"
+              flexShrink={0}
+            >
+              <Button
+                asChild
+                w="full"
+                size="sm"
+                colorPalette="teal"
+                variant="subtle"
+              >
                 <Link href={base} onClick={() => setOpen(false)}>
                   {t('view_all')}
                 </Link>
               </Button>
-            </Stack>
+            </Box>
           </Popover.Content>
         </Popover.Positioner>
       </Portal>
@@ -200,14 +251,19 @@ export function InboxList({
     })
   }
   return (
-    <Stack gap="3" minW="0" colorPalette="teal">
+    <Stack gap={reload ? '2' : '3'} minW="0">
       <Flex gap="1" wrap="wrap" align="center">
         {!reload &&
           filters.map((key) => (
             <Button
               key={key}
               size="sm"
+              colorPalette={key === filter ? 'teal' : 'gray'}
               variant={key === filter ? 'subtle' : 'ghost'}
+              color={key === filter ? 'teal.fg' : 'fg.muted'}
+              _hover={
+                key === filter ? undefined : { color: 'fg', bg: 'bg.subtle' }
+              }
               asChild
             >
               <Link
@@ -220,6 +276,7 @@ export function InboxList({
           ))}
         <Button
           ms="auto"
+          colorPalette="gray"
           variant="outline"
           size="xs"
           disabled={pending}
@@ -243,9 +300,22 @@ export function InboxList({
             gap="2"
             align="start"
             borderWidth="1px"
-            rounded="lg"
-            bg={item.read ? 'bg.panel' : 'teal.subtle'}
-            p={reload ? '2' : '3'}
+            borderColor={
+              item.read
+                ? 'border'
+                : { _light: 'teal.200', _dark: 'teal.800/80' }
+            }
+            rounded="xl"
+            bg={
+              item.read
+                ? 'bg.panel'
+                : { _light: 'teal.50/55', _dark: 'teal.950/35' }
+            }
+            _hover={{
+              borderColor: item.read ? 'border.emphasized' : 'teal.solid'
+            }}
+            transition="border-color 120ms ease"
+            p={reload ? '2.5' : '3.5'}
           >
             <Box asChild flex="1" minW="0" overflowWrap="anywhere" rounded="md">
               <Link
@@ -260,6 +330,15 @@ export function InboxList({
                 }}
               >
                 <Flex gap="2" align="center" wrap="wrap">
+                  {!item.read && (
+                    <Box
+                      boxSize="2"
+                      rounded="full"
+                      bg="teal.solid"
+                      flexShrink={0}
+                      aria-hidden="true"
+                    />
+                  )}
                   <Avatar
                     size="2xs"
                     name={item.name}
@@ -276,10 +355,10 @@ export function InboxList({
                   {item.title || item.pasteId}
                   {item.targetFilename ? ' / ' + item.targetFilename : ''}
                 </Text>
-                <Text my="1" fontSize="sm" lineClamp={2} color="fg.muted">
+                <Text my="1" fontSize="xs" lineClamp={2} color="fg.muted">
                   {item.excerpt}
                 </Text>
-                <Text fontSize="xs" color="fg.muted">
+                <Text fontSize="xs" color="fg.subtle">
                   {fmt.dateTime(new Date(item.createdAt), {
                     dateStyle: 'medium',
                     timeStyle: 'short'
@@ -291,7 +370,11 @@ export function InboxList({
               aria-label={t(item.read ? 'mark_unread' : 'mark_read')}
               title={t(item.read ? 'mark_unread' : 'mark_read')}
               variant="ghost"
+              colorPalette="gray"
+              color="fg.muted"
+              _hover={{ color: 'teal.fg', bg: 'teal.subtle' }}
               size="xs"
+              flexShrink={0}
               disabled={pending}
               onClick={() => mark(item)}
             >
@@ -303,14 +386,14 @@ export function InboxList({
       {!reload && (
         <Flex gap="2">
           {page > 1 && (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild colorPalette="gray" variant="outline" size="sm">
               <Link href={base + '?filter=' + filter + '&page=' + (page - 1)}>
                 {t('previous')}
               </Link>
             </Button>
           )}
           {inbox.more && (
-            <Button asChild variant="outline" size="sm">
+            <Button asChild colorPalette="gray" variant="outline" size="sm">
               <Link href={base + '?filter=' + filter + '&page=' + (page + 1)}>
                 {t('next')}
               </Link>
