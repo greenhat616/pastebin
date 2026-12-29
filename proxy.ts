@@ -1,4 +1,4 @@
-import { routing } from '@/libs/navigation'
+import { routing } from '@/libs/routing'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { getSessionCookie } from 'better-auth/cookies'
 import createMiddleware from 'next-intl/middleware'

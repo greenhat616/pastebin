@@ -1,3 +1,7 @@
+const withRspack =
+  process.env.NEXT_RSPACK === 'true' || process.env.TURBOPACK === 'auto'
+    ? require('next-rspack')
+    : (config) => config
 const withBundleAnalyzer =
   process.env.ANALYZE === 'true'
     ? require('@next/bundle-analyzer')({
@@ -30,4 +34,4 @@ const nextConfig = {
   }
 }
 
-module.exports = withBundleAnalyzer(withNextIntl(nextConfig))
+module.exports = withRspack(withBundleAnalyzer(withNextIntl(nextConfig)))
