@@ -26,6 +26,7 @@ export async function listAdminPastes(params: Search) {
         id: true,
         type: true,
         currentVersion: true,
+        updatedAt: true,
         userId: true,
         adminRemovedAt: true,
         expiredAt: true,

@@ -2,7 +2,7 @@
 import { adminActionClient, authActionClient } from '@/libs/safe-action'
 import { getAdminDetail, detailSchema } from '@/libs/dal/admin/detail'
 import { accessFields, changeUserAccess } from '@/libs/services/admin/audit'
-import { refresh, targetSchema } from '@/libs/services/admin/governance'
+import { targetSchema } from '@/libs/services/admin/governance'
 import { moderatePaste } from '@/libs/services/admin/pastes'
 import { commentSchema, moderateComment } from '@/libs/services/admin/comments'
 import {
@@ -28,15 +28,21 @@ export const setUserRole = adminActionClient
     })
   )
   .action(async ({ parsedInput }) => {
-    await changeUserAccess({ ...parsedInput, action: 'user.role' })
-    return refresh('users')
+    const { pending } = await changeUserAccess({
+      ...parsedInput,
+      action: 'user.role'
+    })
+    return { pending }
   })
 export const setSuspended = adminActionClient
   .metadata({ actionName: 'setSuspended' })
   .inputSchema(z.strictObject({ ...accessFields, isSuspend: z.boolean() }))
   .action(async ({ parsedInput }) => {
-    await changeUserAccess({ ...parsedInput, action: 'user.suspend' })
-    return refresh('users')
+    const { pending } = await changeUserAccess({
+      ...parsedInput,
+      action: 'user.suspend'
+    })
+    return { pending }
   })
 export const removePaste = adminActionClient
   .metadata({ actionName: 'removePaste' })

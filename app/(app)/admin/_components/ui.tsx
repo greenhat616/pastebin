@@ -18,6 +18,7 @@ import { IntlClientProvider } from '@/components/server-provider'
 import { writesEnabled } from '@/libs/dal/admin/console'
 import { getMessages } from 'next-intl/server'
 import { RecordEditor } from './editor'
+import { BatchScope } from './batch'
 
 type Section = keyof typeof messages.metadata.admin
 export type ListProps = { searchParams: Promise<Search> }
@@ -91,9 +92,7 @@ export async function Page({
           >
             {meta(`${section}.title`)}
           </Heading>
-          {(section === 'overview' ||
-            section === 'system' ||
-            !writesEnabled(section)) && (
+          {(section === 'overview' || !writesEnabled(section)) && (
             <Badge colorPalette="teal" variant="subtle" rounded="full" px="2">
               <LuEye />
               {t('readonly')}
@@ -148,7 +147,11 @@ export async function Records({
     <IntlClientProvider
       locale={locale}
       messages={{
-        admin: { edit: messages.admin.edit, status: messages.admin.status }
+        admin: {
+          edit: messages.admin.edit,
+          status: messages.admin.status,
+          ops: messages.admin.ops
+        }
       }}
     >
       <Page section={section} asOf={page.asOf}>
@@ -176,71 +179,76 @@ export async function Records({
             </Button>
           ))}
         </Flex>
-        <Box {...panel} overflow="hidden">
-          {rows.length === 0 ? (
-            <Text py="12" textAlign="center" color="fg.muted">
-              {t('empty')}
-            </Text>
-          ) : (
-            <Table.Root
-              native
-              unstyled
-              className="block w-full text-sm xl:table xl:table-fixed"
-            >
-              <thead className="hidden bg-muted/60 text-muted-foreground xl:table-header-group">
-                <tr>
-                  {headers.map((col) => (
-                    <th
-                      className="px-4 py-3 text-start text-xs font-medium"
-                      scope="col"
-                      key={col}
-                    >
-                      {t(`columns.${col}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="block divide-y divide-border xl:table-row-group">
-                {rows.map((cells, i) => (
-                  <tr
-                    key={String(page.items[i].id)}
-                    className="block space-y-2 p-4 xl:table-row xl:space-y-0 xl:p-0"
-                  >
-                    {headers.map((column, j) => (
-                      <td
-                        key={column}
-                        className="flex items-center justify-between gap-4 break-all xl:table-cell xl:px-4 xl:py-4"
+        <BatchScope
+          enabled={section === 'pastes' && editable}
+          key={page.filter + page.asOf.toISOString()}
+        >
+          <Box {...panel} overflow="hidden">
+            {rows.length === 0 ? (
+              <Text py="12" textAlign="center" color="fg.muted">
+                {t('empty')}
+              </Text>
+            ) : (
+              <Table.Root
+                native
+                unstyled
+                className="block w-full text-sm xl:table xl:table-fixed"
+              >
+                <thead className="hidden bg-muted/60 text-muted-foreground xl:table-header-group">
+                  <tr>
+                    {headers.map((col) => (
+                      <th
+                        className="px-4 py-3 text-start text-xs font-medium"
+                        scope="col"
+                        key={col}
                       >
-                        <span
-                          aria-hidden
-                          className="shrink-0 text-xs text-muted-foreground xl:hidden"
-                        >
-                          {t(`columns.${column}`)}
-                        </span>
-                        <div className="text-right xl:text-left">
-                          {column === 'actions' ? (
-                            (section === 'users' ||
-                              section === 'announcements') &&
-                            page.items[i].deletedAt ? (
-                              '—'
-                            ) : (
-                              <RecordEditor
-                                area={section}
-                                id={String(page.items[i].id)}
-                              />
-                            )
-                          ) : (
-                            cells[j]
-                          )}
-                        </div>
-                      </td>
+                        {t(`columns.${col}`)}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </Table.Root>
-          )}
-        </Box>
+                </thead>
+                <tbody className="block divide-y divide-border xl:table-row-group">
+                  {rows.map((cells, i) => (
+                    <tr
+                      key={String(page.items[i].id)}
+                      className="block space-y-2 p-4 xl:table-row xl:space-y-0 xl:p-0"
+                    >
+                      {headers.map((column, j) => (
+                        <td
+                          key={column}
+                          className="flex items-center justify-between gap-4 [overflow-wrap:anywhere] xl:table-cell xl:px-4 xl:py-4"
+                        >
+                          <span
+                            aria-hidden
+                            className="shrink-0 text-xs text-muted-foreground xl:hidden"
+                          >
+                            {t(`columns.${column}`)}
+                          </span>
+                          <div className="text-right xl:text-left">
+                            {column === 'actions' ? (
+                              (section === 'users' ||
+                                section === 'announcements') &&
+                              page.items[i].deletedAt ? (
+                                '—'
+                              ) : (
+                                <RecordEditor
+                                  area={section}
+                                  id={String(page.items[i].id)}
+                                />
+                              )
+                            ) : (
+                              cells[j]
+                            )}
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </Table.Root>
+            )}
+          </Box>
+        </BatchScope>
         <Flex justify="space-between">
           {page.hasCursor && (
             <Button asChild size="sm" variant="outline">

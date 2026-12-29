@@ -27,7 +27,13 @@ function connectionConfig() {
 
 // Raw queries must honor the same custom schema as the Prisma adapter.
 export function appTable(
-  name: 'pastes' | 'users' | 'sessions' | 'comments' | 'announcements'
+  name:
+    | 'pastes'
+    | 'users'
+    | 'sessions'
+    | 'comments'
+    | 'announcements'
+    | 'admin_audit_logs'
 ) {
   return Prisma.raw(
     `"${connectionConfig().schema.replaceAll('"', '""')}"."${name}"`
