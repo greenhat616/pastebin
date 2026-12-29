@@ -54,7 +54,7 @@ export default function AsideNav({ items }: { items: SidebarNavItem[] }) {
               rounded="full"
               flexShrink={0}
               gap="1.5"
-              px="3.5"
+              px={{ base: '2', sm: '3.5' }}
               fontWeight={active ? 'semibold' : 'medium'}
               variant="ghost"
               colorPalette={active ? 'teal' : 'gray'}

@@ -9,6 +9,7 @@ import { invalidatePasteCache, searchExtraFilenames } from '@/libs/dal/paste'
 import { matchMultiFilePairs, type RevisionDiffTokensMap } from '@/libs/diff'
 import {
   computeExcerpt,
+  languageStats,
   normalizeDescription,
   normalizeTitle
 } from '@/libs/paste-helpers'
@@ -129,6 +130,7 @@ export const submitPasteNormalAction = publicActionClient
           excerpt,
           syntax: parsedInput.syntax,
           type: PasteType.Normal,
+          languageStats: languageStats(content, parsedInput.syntax),
           currentVersion: 1,
           content,
           poster: parsedInput.poster,
@@ -147,11 +149,11 @@ export const submitPasteNormalAction = publicActionClient
       ? await withActiveWriter(writer.session, create)
       : await create(client)
 
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/snippets')
     if (parsedInput.redirect) {
       redirect(`/v/${newPaste.id}`)
     }
-
-    revalidatePath('/dashboard/snippets')
     return { id: newPaste.id }
   })
 
@@ -181,6 +183,7 @@ export const createGistAction = authActionClient
           excerpt,
           syntax: content[0].syntax,
           type: PasteType.Gist,
+          languageStats: languageStats(content, content[0].syntax),
           currentVersion: 1,
           content,
           poster,
@@ -215,11 +218,11 @@ export const createGistAction = authActionClient
       return created
     })
 
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/snippets')
     if (parsedInput.redirect) {
       redirect(`/v/${newPaste.id}`)
     }
-
-    revalidatePath('/dashboard/snippets')
     return { id: newPaste.id }
   })
 
@@ -326,6 +329,7 @@ export const commitPasteRevisionAction = authActionClient
           excerpt,
           syntax: content[0].syntax,
           type: PasteType.Gist,
+          languageStats: languageStats(content, content[0].syntax),
           currentVersion: nextVersion,
           content
         }
@@ -349,6 +353,7 @@ export const commitPasteRevisionAction = authActionClient
     })
 
     invalidatePasteCache(existing.id)
+    revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
     revalidatePath(`/v/${existing.id}`)
     return result
@@ -430,6 +435,7 @@ export const revertPasteRevisionAction = authActionClient
           excerpt,
           syntax: target.syntax,
           type: PasteType.Gist,
+          languageStats: languageStats(nextContent, target.syntax),
           currentVersion: nextVersion,
           content: nextContent
         }
@@ -453,6 +459,7 @@ export const revertPasteRevisionAction = authActionClient
     })
 
     invalidatePasteCache(existing.id)
+    revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
     revalidatePath(`/v/${existing.id}`)
     return result
@@ -534,6 +541,7 @@ export const upgradePasteToGistAction = authActionClient
           title,
           description,
           excerpt,
+          languageStats: languageStats(updatedContent, existing.syntax),
           currentVersion: version,
           content: updatedContent
         }
@@ -570,6 +578,7 @@ export const upgradePasteToGistAction = authActionClient
     })
 
     invalidatePasteCache(existing.id)
+    revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
     revalidatePath(`/v/${existing.id}`)
     return result
@@ -611,6 +620,7 @@ export const deletePasteAction = authActionClient
     }
     invalidatePasteCache(parsedInput.id)
     invalidatePasteCommentsCache(parsedInput.id)
+    revalidatePath('/dashboard')
     revalidatePath('/dashboard/snippets')
     revalidatePath('/admin/pastes')
     revalidatePath('/dashboard/notifications')

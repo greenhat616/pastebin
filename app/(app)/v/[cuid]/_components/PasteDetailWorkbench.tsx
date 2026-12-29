@@ -33,6 +33,7 @@ import { formatRelativeTime } from '@/utils/formatter'
 import { classNames } from '@/utils/helper'
 import { Box, Card, Flex, Input, SimpleGrid, Text } from '@chakra-ui/react'
 import { m } from 'motion/react'
+import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -112,7 +113,10 @@ export default function PasteDetailWorkbench({
     revisions.length > 0
   const showTabs = isGistOrVersioned || isOwner
 
-  const [activeTab, setActiveTab] = useState<DetailTab>('code')
+  const params = useSearchParams()
+  const [activeTab, setActiveTab] = useState<DetailTab>(
+    isOwner && params?.get('tab') === 'edit' ? 'edit' : 'code'
+  )
   const [selectedRevIdx, setSelectedRevIdx] = useState(0)
   const [viewingVersion, setViewingVersion] = useState<number | null>(null)
   const jump = useLineReview()?.target

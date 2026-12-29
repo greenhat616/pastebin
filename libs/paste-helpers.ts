@@ -32,3 +32,16 @@ export function normalizeDescription(
   const trimmed = (description ?? '').trim()
   return trimmed.length > 0 ? trimmed : null
 }
+
+/** One vote per file in the current snapshot, including repeated languages. */
+export function languageStats(
+  files: readonly { syntax: string }[],
+  fallback: string
+) {
+  const stats = new Map<string, number>()
+  for (const file of files) {
+    const lang = file.syntax?.trim() || fallback.trim() || 'text'
+    stats.set(lang, (stats.get(lang) ?? 0) + 1)
+  }
+  return Object.fromEntries(stats)
+}

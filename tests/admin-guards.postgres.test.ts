@@ -9,6 +9,7 @@ import { getSafeUserProfileDTO, getUserPasskeys } from '@/libs/dal/user'
 import { withActiveWriter } from '@/libs/dal/write-session'
 import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
+import { checkDashboard } from './dashboard-postgres'
 import { checkGovernance } from './admin-governance'
 import { checkOperations } from './admin-operations'
 import {
@@ -124,6 +125,11 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
       })
       expect(await run(member, () => getSafeUserProfileDTO(alice))).toBeNull()
       expect(await run(member, () => getUserPasskeys(alice))).toEqual([])
+      await checkDashboard(
+        userId,
+        (fn) => run(member, fn),
+        (fn) => run(other, fn)
+      )
       await checkOperations(
         (fn) => run(admin, fn),
         (fn) => run(member, fn),
