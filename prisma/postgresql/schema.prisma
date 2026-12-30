@@ -155,7 +155,13 @@ model Paste {
   poster         String
   description    String?
   excerpt        String?
-  content        Json
+  content        Json?
+  backend        String?   @map("inline_backend")
+  codec          String?   @map("inline_codec")
+  dictId         String?   @map("inline_dict_id")
+  rawBytes       Int?      @map("inline_raw_bytes")
+  sha256         Bytes?    @map("inline_sha256")
+  payload        Bytes?    @map("inline_payload")
   type           Int       @default(1)
   syntax         String    @default("text")
   filenames      String[]  @default([])
@@ -171,6 +177,7 @@ model Paste {
   comment       Comment[]
   notifications Notification[]
   revisions     PasteRevision[]
+  blobs         ContentBlob[]
   user          User?           @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt(sort: Desc)], map: "pastes_user_id_created_at_idx")
@@ -190,7 +197,8 @@ model PasteRevision {
   title       String   @default("")
   description String?
   syntax      String   @default("text")
-  content     Json
+  content     Json?
+  files       PasteRevisionFile[]
   authorId    String?  @map("author_id")
   createdAt   DateTime @default(now()) @map("created_at")
 
@@ -199,6 +207,41 @@ model PasteRevision {
   @@unique([pasteId, version], map: "paste_revisions_paste_id_version_key")
   @@index([pasteId, version(sort: Desc)], map: "paste_revisions_paste_ver_idx")
   @@map("paste_revisions")
+}
+
+model ContentBlob {
+  pasteId   String   @map("paste_id")
+  sha256    Bytes
+  backend   String
+  codec     String
+  dictId    String?  @map("dict_id")
+  rawBytes  Int      @map("raw_bytes")
+  payload   Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+
+  paste Paste               @relation(fields: [pasteId], references: [id], onDelete: Cascade)
+  files PasteRevisionFile[]
+
+  @@id([pasteId, sha256])
+  @@map("content_blobs")
+}
+
+model PasteRevisionFile {
+  pasteId  String @map("paste_id")
+  version  Int
+  ordinal  Int    @db.SmallInt
+  fileId   String? @map("file_id")
+  filename String
+  syntax   String
+  type     Int    @db.SmallInt
+  sha256   Bytes
+
+  revision PasteRevision @relation(fields: [pasteId, version], references: [pasteId, version], onDelete: Cascade)
+  blob     ContentBlob   @relation(fields: [pasteId, sha256], references: [pasteId, sha256], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([pasteId, version, ordinal])
+  @@index([pasteId, sha256], map: "revision_files_blob_idx")
+  @@map("paste_revision_files")
 }
 
 enum NotificationType {

@@ -1,5 +1,9 @@
 'use server'
 
+import {
+  headFields,
+  pasteContentStore
+} from '@/libs/storage/paste-content-store'
 import { PasteType } from '@/enums/paste'
 import { optionalPasteWriter } from '@/libs/dal/paste-writer'
 import { withActiveWriter, withPublisher } from '@/libs/dal/write-session'
@@ -122,6 +126,7 @@ export const submitPasteNormalAction = publicActionClient
     const description = normalizeDescription(parsedInput.description)
     const excerpt = computeExcerpt(parsedInput.content)
 
+    const stored = await pasteContentStore.normal(content[0])
     const create = (tx: Prisma.TransactionClient) =>
       tx.paste.create({
         data: {
@@ -132,7 +137,7 @@ export const submitPasteNormalAction = publicActionClient
           type: PasteType.Normal,
           languageStats: languageStats(content, parsedInput.syntax),
           currentVersion: 1,
-          content,
+          ...stored,
           poster: parsedInput.poster,
           userId,
           expiredAt:
@@ -168,6 +173,7 @@ export const createGistAction = authActionClient
     const title = normalizeTitle(parsedInput.title)
     const description = normalizeDescription(parsedInput.description)
     const content = gistFiles(parsedInput)
+    const snapshot = await pasteContentStore.prepare(content)
     const excerpt = computeExcerpt(content[0].content)
     const poster =
       parsedInput.poster?.trim() || ctx.user.name?.trim() || 'Anonymous'
@@ -192,7 +198,7 @@ export const createGistAction = authActionClient
             type: PasteType.Gist,
             languageStats: languageStats(content, content[0].syntax),
             currentVersion: 1,
-            content,
+            ...snapshot.head,
             poster,
             userId: ctx.user.id,
             expiredAt
@@ -208,18 +214,15 @@ export const createGistAction = authActionClient
           content: JSON.stringify(content)
         })
 
-        await tx.pasteRevision.create({
-          data: {
-            pasteId: created.id,
-            version: 1,
-            shortHash,
-            message: commitMessage,
-            title,
-            description,
-            syntax: content[0].syntax,
-            content,
-            authorId: ctx.user.id
-          }
+        await snapshot.append(tx, {
+          pasteId: created.id,
+          version: 1,
+          shortHash,
+          message: commitMessage,
+          title,
+          description,
+          syntax: content[0].syntax,
+          authorId: ctx.user.id
         })
 
         return created
@@ -251,13 +254,10 @@ export const commitPasteRevisionAction = authActionClient
         ...visiblePasteWhere()
       },
       select: {
-        id: true,
+        ...headFields,
         userId: true,
         title: true,
-        description: true,
-        syntax: true,
-        content: true,
-        currentVersion: true
+        description: true
       }
     })
 
@@ -269,9 +269,14 @@ export const commitPasteRevisionAction = authActionClient
 
     const title = normalizeTitle(parsedInput.title)
     const description = normalizeDescription(parsedInput.description)
-    const content = gistFiles(
-      parsedInput,
-      (existing.content ?? []) as Content[]
+    const previous = await pasteContentStore.head(client, existing)
+    if (!previous.length) throw new ActionError('NOT_FOUND', 'errors.not_found')
+    const content = gistFiles(parsedInput, previous)
+    const snapshot = await pasteContentStore.prepare(
+      content,
+      existing.type === PasteType.Gist && existing.content === null
+        ? previous
+        : undefined
     )
     const excerpt = computeExcerpt(content[0].content)
     const result = await withPublisher(
@@ -290,7 +295,8 @@ export const commitPasteRevisionAction = authActionClient
 
         // Ensure baseline v1 snapshot exists before committing v2 when editing a Normal paste
         if (existingRevisions.length === 0) {
-          const prevFirstContent = ((existing.content as Content[]) ?? [])[0]
+          const baseline = await pasteContentStore.prepare(previous)
+          const prevFirstContent = previous[0]
           const prevText = prevFirstContent?.content ?? ''
           const baseHash = generateShortHash({
             pasteId: existing.id,
@@ -299,18 +305,15 @@ export const commitPasteRevisionAction = authActionClient
             syntax: existing.syntax,
             content: prevText
           })
-          await tx.pasteRevision.create({
-            data: {
-              pasteId: existing.id,
-              version: 1,
-              shortHash: baseHash,
-              message: 'Initial commit',
-              title: existing.title ?? '',
-              description: existing.description,
-              syntax: existing.syntax,
-              content: (existing.content ?? []) as Content[],
-              authorId: ctx.user.id
-            }
+          await baseline.append(tx, {
+            pasteId: existing.id,
+            version: 1,
+            shortHash: baseHash,
+            message: 'Initial commit',
+            title: existing.title ?? '',
+            description: existing.description,
+            syntax: existing.syntax,
+            authorId: ctx.user.id
           })
           baseVersion = 1
         } else {
@@ -343,22 +346,19 @@ export const commitPasteRevisionAction = authActionClient
             type: PasteType.Gist,
             languageStats: languageStats(content, content[0].syntax),
             currentVersion: nextVersion,
-            content
+            ...snapshot.head
           }
         })
 
-        await tx.pasteRevision.create({
-          data: {
-            pasteId: existing.id,
-            version: nextVersion,
-            shortHash,
-            message: commitMessage,
-            title,
-            description,
-            syntax: content[0].syntax,
-            content,
-            authorId: ctx.user.id
-          }
+        await snapshot.append(tx, {
+          pasteId: existing.id,
+          version: nextVersion,
+          shortHash,
+          message: commitMessage,
+          title,
+          description,
+          syntax: content[0].syntax,
+          authorId: ctx.user.id
         })
 
         return { id: existing.id, version: nextVersion, shortHash }
@@ -404,7 +404,8 @@ export const revertPasteRevisionAction = authActionClient
     const target = await client.pasteRevision.findFirst({
       where: {
         pasteId: existing.id,
-        version: parsedInput.targetVersion
+        version: parsedInput.targetVersion,
+        paste: visiblePasteWhere()
       }
     })
 
@@ -414,10 +415,18 @@ export const revertPasteRevisionAction = authActionClient
       })
     }
 
-    const targetFirst = ((target.content as Content[]) ?? [])[0]
+    const [nextContent] = await pasteContentStore.revisions(
+      client,
+      existing.id,
+      [target]
+    )
+    const snapshot = await pasteContentStore.prepare(
+      nextContent,
+      target.content === null ? nextContent : undefined
+    )
+    const targetFirst = nextContent[0]
     const targetText = targetFirst?.content ?? ''
     const excerpt = computeExcerpt(targetText)
-    const nextContent = target.content as Content[]
     const result = await withPublisher(
       ctx,
       {
@@ -458,22 +467,19 @@ export const revertPasteRevisionAction = authActionClient
             type: PasteType.Gist,
             languageStats: languageStats(nextContent, target.syntax),
             currentVersion: nextVersion,
-            content: nextContent
+            ...snapshot.head
           }
         })
 
-        await tx.pasteRevision.create({
-          data: {
-            pasteId: existing.id,
-            version: nextVersion,
-            shortHash,
-            message,
-            title: target.title,
-            description: target.description,
-            syntax: target.syntax,
-            content: nextContent,
-            authorId: ctx.user.id
-          }
+        await snapshot.append(tx, {
+          pasteId: existing.id,
+          version: nextVersion,
+          shortHash,
+          message,
+          title: target.title,
+          description: target.description,
+          syntax: target.syntax,
+          authorId: ctx.user.id
         })
 
         return { id: existing.id, version: nextVersion, shortHash }
@@ -504,13 +510,10 @@ export const upgradePasteToGistAction = authActionClient
         ...visiblePasteWhere()
       },
       select: {
-        id: true,
+        ...headFields,
         userId: true,
         title: true,
-        description: true,
-        syntax: true,
-        content: true,
-        currentVersion: true
+        description: true
       }
     })
 
@@ -528,17 +531,17 @@ export const upgradePasteToGistAction = authActionClient
       parsedInput.description !== undefined
         ? normalizeDescription(parsedInput.description)
         : existing.description
-    const firstContent = ((existing.content as Content[]) ?? [])[0]
+    const previous = await pasteContentStore.head(client, existing)
+    const firstContent = previous[0]
     const rawText = firstContent?.content ?? ''
     const excerpt = computeExcerpt(rawText)
-    const updatedContent = ((existing.content ?? []) as Content[]).map(
-      (file, i) => ({
-        ...file,
-        type: PasteType.Gist,
-        id: file.id ?? crypto.randomBytes(12).toString('hex'),
-        filename: file.filename || defaultFilename(file.syntax, i + 1)
-      })
-    )
+    const updatedContent: Content[] = previous.map((file, i) => ({
+      ...file,
+      type: PasteType.Gist,
+      id: file.id ?? crypto.randomBytes(12).toString('hex'),
+      filename: file.filename || defaultFilename(file.syntax, i + 1)
+    }))
+    const snapshot = await pasteContentStore.prepare(updatedContent)
     const result = await withPublisher(
       ctx,
       { kind: 'upgrade', pasteId: existing.id },
@@ -569,7 +572,7 @@ export const upgradePasteToGistAction = authActionClient
             excerpt,
             languageStats: languageStats(updatedContent, existing.syntax),
             currentVersion: version,
-            content: updatedContent
+            ...(!existingRev && snapshot.head)
           }
         })
 
@@ -581,18 +584,15 @@ export const upgradePasteToGistAction = authActionClient
             syntax: existing.syntax,
             content: rawText
           })
-          await tx.pasteRevision.create({
-            data: {
-              pasteId: existing.id,
-              version: 1,
-              shortHash,
-              message: 'Initial commit',
-              title,
-              description,
-              syntax: existing.syntax,
-              content: updatedContent,
-              authorId: ctx.user.id
-            }
+          await snapshot.append(tx, {
+            pasteId: existing.id,
+            version,
+            shortHash,
+            message: 'Initial commit',
+            title,
+            description,
+            syntax: existing.syntax,
+            authorId: ctx.user.id
           })
         }
 
@@ -698,6 +698,7 @@ export const getRevisionDiffTokensAction = publicActionClient
       take: 2,
       select: {
         version: true,
+        fileCount: true,
         content: true
       }
     })
@@ -709,9 +710,11 @@ export const getRevisionDiffTokensAction = publicActionClient
       })
     }
 
-    const previous = revisions[1]
-    const beforeFiles = (previous?.content ?? []) as Content[]
-    const afterFiles = (current.content ?? []) as Content[]
+    const [afterFiles, beforeFiles = []] = await pasteContentStore.revisions(
+      client,
+      paste.id,
+      revisions
+    )
     const pairs = matchMultiFilePairs(beforeFiles, afterFiles)
 
     const entries = await Promise.all(

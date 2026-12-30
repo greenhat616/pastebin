@@ -311,6 +311,12 @@ describe('Site-wide Motion UX system', () => {
     it('renders Dashboard Snippet card with stagger and without whileHover scale bounce', () => {
       const sampleSnippet: Paste = {
         id: 'snip_1',
+        backend: null,
+        codec: null,
+        dictId: null,
+        sha256: null,
+        rawBytes: null,
+        payload: null,
         filenames: [''],
         title: 'Hello World',
         description: 'Sample snippet',

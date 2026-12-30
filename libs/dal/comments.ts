@@ -1,6 +1,7 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import client, { appTable, pasteTable } from '@/libs/prisma/client'
+import client from '@/libs/prisma/client'
+import { pasteContentStore } from '@/libs/storage/paste-content-store'
 import { getVisiblePasteById } from '@/libs/dal/paste'
 import { mapLines } from '@/libs/comments/lines'
 import {
@@ -144,29 +145,16 @@ async function projectLineAnchors(
   if (!head || head.currentVersion !== revision) return
   const current = new Map(head.files.map((file) => [file.id, file.content]))
   const requested = Array.from(groups.values(), ([item]) => ({
-    version: item.targetRevision,
+    version: item.targetRevision!,
     fid: item.targetFileId!
   })).filter(({ fid }) => current.has(fid))
   for (let i = 0; i < requested.length; i += 16) {
-    const batch = JSON.stringify(requested.slice(i, i + 16))
-    const rows = await client.$queryRaw<
-      { version: number; fid: string; body: string }[]
-    >`
-      WITH selected AS MATERIALIZED (
-        SELECT r.version, r.content, array_agg(wanted.fid) AS ids
-        FROM jsonb_to_recordset(${batch}::jsonb) AS wanted(version int, fid text)
-        JOIN ${appTable('paste_revisions')} r
-          ON r.paste_id = ${pasteId} AND r.version = wanted.version
-        JOIN ${pasteTable()} p ON p.id = r.paste_id
-        WHERE p.deleted_at IS NULL AND (p.expired_at IS NULL OR p.expired_at > ${new Date()})
-          AND p.current_version = ${revision}
-        GROUP BY r.id
-      )
-      SELECT version, file->>'id' AS fid, file->>'content' AS body
-      FROM selected CROSS JOIN LATERAL jsonb_array_elements(
-        CASE WHEN jsonb_typeof(content) = 'array' THEN content ELSE '[]'::jsonb END
-      ) AS f(file)
-      WHERE file->>'id' = ANY(ids)`
+    const rows = await pasteContentStore.anchors(
+      client,
+      pasteId,
+      revision,
+      requested.slice(i, i + 16)
+    )
     for (const { version, fid, body } of rows) {
       if (typeof body !== 'string') continue
       const map = mapLines(body, current.get(fid)!)

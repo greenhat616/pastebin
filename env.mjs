@@ -34,6 +34,7 @@ export const env = createEnv({
     DB_ADAPTER: z
       .enum(['postgresql', 'mongodb', 'mysql'])
       .default('postgresql'),
+    PASTE_STORAGE_LEGACY_WRITES: z.enum(['true', 'false']).optional(),
     PG_URL: z.url().optional(),
     PG_DIRECT_URL: z.url().optional(),
     PG_POOL_MAX: z.coerce.number().int().positive().default(10),
@@ -118,6 +119,7 @@ export const env = createEnv({
     COMMENTS_ARTALK_SITE: process.env.COMMENTS_ARTALK_SITE,
     NODE_ENV: process.env.NODE_ENV,
     DB_ADAPTER: process.env.DB_ADAPTER,
+    PASTE_STORAGE_LEGACY_WRITES: process.env.PASTE_STORAGE_LEGACY_WRITES,
     PG_URL: process.env.PG_URL,
     PG_DIRECT_URL: process.env.PG_DIRECT_URL,
     PG_POOL_MAX: process.env.PG_POOL_MAX,

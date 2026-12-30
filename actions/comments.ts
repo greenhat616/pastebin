@@ -25,7 +25,10 @@ import {
   visiblePasteWhere
 } from '@/libs/prisma/visibility'
 import { ActionError, authActionClient } from '@/libs/safe-action'
-import type { Content } from '@/libs/validation/paste'
+import {
+  headFields,
+  pasteContentStore
+} from '@/libs/storage/paste-content-store'
 import { headers } from 'next/headers'
 
 function missing(): never {
@@ -167,9 +170,17 @@ export const createCommentAction = builtin
               ...visiblePasteWhere(),
               currentVersion: paste.currentVersion
             },
-            select: { content: true }
+            select: headFields
           })
-          const file = (row?.content as Content[] | undefined)?.find((f) =>
+          if (!row) missing()
+          const files = await pasteContentStore.head(
+            tx,
+            row,
+            targetFileId
+              ? { fileId: targetFileId }
+              : { filename: targetFilename! }
+          )
+          const file = files.find((f) =>
             targetFileId
               ? f.id === targetFileId
               : !f.id &&
