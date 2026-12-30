@@ -153,6 +153,19 @@ describe('Phase 3: Better Auth 1.7.32, Passkey Migration, Anti-lockout, Proxy & 
       })
     })
 
+    it('prefers the proxy client IP for rate limiting and session tracking', () => {
+      expect(
+        betterAuthInstance.options.advanced?.ipAddress?.ipAddressHeaders
+      ).toEqual([
+        'x-pesto-client-ip',
+        'eo-connecting-ip',
+        'cf-connecting-ip',
+        'x-vercel-forwarded-for',
+        'x-real-ip',
+        'x-forwarded-for'
+      ])
+    })
+
     it('configures Pesto brand name, allowUnlinkingAll: false, and blocks suspended/deleted users in session.create.before hook', async () => {
       expect(betterAuthInstance.options.appName).toBe('Pesto')
       expect(betterAuthInstance.options.session?.cookieCache?.enabled).toBe(

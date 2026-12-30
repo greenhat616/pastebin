@@ -16,6 +16,7 @@ import {
   getEnabledOAuthProviders
 } from '@/libs/auth/oauth'
 import client from '@/libs/prisma/client'
+import { ipAddressHeaders } from '@/libs/request/client-ip'
 import {
   hashPassword,
   hasUserSetPassword,
@@ -122,6 +123,7 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
 
   return betterAuth({
     appName: 'Pesto',
+    advanced: { ipAddress: { ipAddressHeaders } },
     secret: resolveAuthSecret(authEnv),
     baseURL: appURL.origin,
     trustedOrigins: [
