@@ -55,9 +55,7 @@ export function MailPanel(props: Props) {
     if (result?.serverError)
       return {
         error: result.serverError.message,
-        verify: ['STEP_UP_REQUIRED', 'UNAUTHORIZED'].includes(
-          result.serverError.code
-        )
+        verify: result.serverError.code === 'UNAUTHORIZED'
       }
     if (!result?.data) return { error: edit('invalid') }
     return result.data.pending
@@ -208,14 +206,11 @@ export function MailPanel(props: Props) {
             variant="outline"
             loading={busy}
             onClick={test}
-            disabled={!enabled || !ready || !verified || changed || busy}
+            disabled={!enabled || !ready || changed || busy}
           >
             {t('mailTest')}
           </Button>
         </Flex>
-      )}
-      {editable && !verified && enabled && ready && (
-        <Text color="fg.muted">{t('mailUnverified')}</Text>
       )}
       {report && (
         <Text role="status" overflowWrap="anywhere">

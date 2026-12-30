@@ -48,9 +48,7 @@ export function CaptchaPanel({
     if (result?.serverError)
       return {
         error: result.serverError.message,
-        verify: ['STEP_UP_REQUIRED', 'UNAUTHORIZED'].includes(
-          result.serverError.code
-        )
+        verify: result.serverError.code === 'UNAUTHORIZED'
       }
     if (!result?.data) return { error: edit('invalid') }
     return result.data.pending

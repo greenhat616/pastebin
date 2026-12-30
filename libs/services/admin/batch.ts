@@ -34,7 +34,7 @@ type Row = {
 }
 
 export async function moderateBatch(input: z.infer<typeof batchSchema>) {
-  const { session, user } = await requireAdmin({ fresh: true })
+  const { session, user } = await requireAdmin()
   requireWrites('pastes')
   const { requestId, reason, operation, items } = batchSchema.parse(input)
   const restore = operation === 'restore'

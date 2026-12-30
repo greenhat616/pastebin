@@ -93,9 +93,9 @@ export const authActionClient = publicActionClient.use(async ({ next }) => {
   return next({ ctx: await requireActiveSession() })
 })
 
-// Mutating admin actions require a fresh, live administrator session by default.
+// Account changes additionally check session age under the database lock.
 export const adminActionClient = publicActionClient.use(async ({ next }) => {
-  return next({ ctx: await requireAdmin({ fresh: true }) })
+  return next({ ctx: await requireAdmin() })
 })
 
 /**

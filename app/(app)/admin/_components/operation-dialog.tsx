@@ -116,7 +116,7 @@ export function OperationDialog({
             )}
             {issue.verify ? (
               <Text color="fg.error" role="alert">
-                {edit('verify')}
+                {issue.error}
               </Text>
             ) : (
               <>

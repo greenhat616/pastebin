@@ -7,6 +7,7 @@ import { requireActiveSession, requireAdmin } from '@/libs/dal/admin/auth'
 import { getCurrentActiveUser } from '@/libs/dal/auth'
 import { getSafeUserProfileDTO, getUserPasskeys } from '@/libs/dal/user'
 import { withActiveWriter } from '@/libs/dal/write-session'
+import { lockAdmin } from '@/libs/services/admin/locks'
 import { changeUserAccess } from '@/libs/services/admin/audit'
 import * as governance from '@/actions/admin/governance'
 import { checkDashboard } from './dashboard-postgres'
@@ -159,6 +160,31 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         (fn) => run(member, fn),
         (fn) => run(other, fn)
       )
+      const { session: writer } = await current(admin)
+      const sessionId = writer.session.id
+      await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL TIME ZONE 'Asia/Shanghai'`
+        const fresh = () => lockAdmin(tx, writer, { fresh: true })
+        // Session timestamps are UTC even on connections with a local time zone.
+        await fresh()
+        await tx.$executeRaw`UPDATE sessions SET created_at =
+          (clock_timestamp() AT TIME ZONE 'UTC') + interval '10 seconds'
+          WHERE id = ${sessionId}`
+        await fresh()
+        await tx.$executeRaw`UPDATE sessions SET created_at =
+          (clock_timestamp() AT TIME ZONE 'UTC') + interval '1 hour'
+          WHERE id = ${sessionId}`
+        await expect(fresh()).rejects.toMatchObject({
+          code: 'STEP_UP_REQUIRED'
+        })
+        await tx.$executeRaw`UPDATE sessions SET created_at =
+          (clock_timestamp() AT TIME ZONE 'UTC') - interval '16 minutes'
+          WHERE id = ${sessionId}`
+        await expect(fresh()).rejects.toMatchObject({
+          code: 'STEP_UP_REQUIRED'
+        })
+      })
+      // Exercise the entire routine admin suite with an older active session.
       await checkOperations(
         (fn) => run(admin, fn),
         (fn) => run(member, fn),
@@ -176,7 +202,8 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         alice,
         userId,
         post,
-        member
+        member,
+        admin
       )
       await checkCaptcha(
         (fn) => run(admin, fn),
@@ -282,6 +309,18 @@ it.skipIf(process.env.TEST_ADMIN_POSTGRES !== '1')(
         userId,
         recipientId: alice,
         rootId: comment.data!.id
+      })
+      expect(
+        (
+          await run(admin, () =>
+            governance.setSuspended({ ...suspensionInput, isSuspend: true })
+          )
+        ).serverError?.code
+      ).toBe('STEP_UP_REQUIRED')
+      expect(await sessions()).toBe(2)
+      await db.session.update({
+        where: { id: sessionId },
+        data: { createdAt: writer.session.createdAt }
       })
       const stale = {
         ...(await command(userId)),

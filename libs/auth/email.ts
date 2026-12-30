@@ -4,8 +4,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { getLocale } from 'next-intl/server'
 import { resolveLocaleFromAcceptLanguage } from '@/libs/locale'
 import { env } from '@/env.mjs'
-import { getSiteSettings } from '@/libs/dal/settings'
-import { healthCheck, providerId } from '@/libs/mail/config'
+import { getSiteSettings, readSettingFromPrimary } from '@/libs/dal/settings'
+import {
+  healthCheck,
+  providerId,
+  verificationAvailable
+} from '@/libs/mail/config'
 import { dispatchMail } from '@/libs/mail/dispatch'
 import { takeQuota, takeVerificationCooldown } from '@/libs/mail/limits'
 import client, { appTable } from '@/libs/prisma/client'
@@ -112,12 +116,9 @@ export async function markPasswordSet({ user }: { user: { id: string } }) {
     WHERE id = ${user.id}`
 }
 
-export async function reserveVerification(userId: string) {
-  const {
-    mail: { value }
-  } = await getSiteSettings()
-  if (!value.enabled || value.verification === 'off' || !healthCheck().ready)
-    return 'disabled'
+export async function reserveVerification(userId: string, role: number) {
+  const { value } = await readSettingFromPrimary('mail')
+  if (!verificationAvailable(value, role)) return 'disabled'
   const allowed = await client.$transaction(
     async (tx) =>
       (await takeVerificationCooldown(tx, userId)) &&

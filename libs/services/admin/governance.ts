@@ -41,7 +41,7 @@ export async function govern(
   command: { reason: string; requestId: string },
   mutate: (tx: Prisma.TransactionClient, actorId: string) => Promise<Mutation>
 ) {
-  const { session, user } = await requireAdmin({ fresh: true })
+  const { session, user } = await requireAdmin()
   requireWrites(area === 'settings' ? 'system' : area)
   const result = await client.$transaction(async (tx) => {
     await lockAdmin(tx, session)

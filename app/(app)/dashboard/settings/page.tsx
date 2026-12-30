@@ -5,8 +5,9 @@ import { pick } from 'lodash-es'
 import { type AbstractIntlMessages } from 'next-intl'
 import { getLocale, getMessages, getTranslations } from 'next-intl/server'
 import { Suspense } from 'react'
-import { getSiteSettings } from '@/libs/dal/settings'
-import { healthCheck } from '@/libs/mail/config'
+import { getSiteSettings, readSettingFromPrimary } from '@/libs/dal/settings'
+import { Role } from '@/enums/user'
+import { verificationAvailable } from '@/libs/mail/config'
 import { EmailVerification } from './_components/email-verification'
 import { getCurrentUserAuthRecord, getCurrentActiveUser } from '@/libs/dal/auth'
 import { getSafeUserProfileDTO } from '@/libs/dal/user'
@@ -22,11 +23,11 @@ export function generateMetadata() {
 async function EmailStatus() {
   const user = await getCurrentUserAuthRecord()
   if (!user || user.isSuspend || user.deletedAt) return null
-  const {
-    mail: { value }
-  } = await getSiteSettings()
-  const available =
-    value.enabled && value.verification !== 'off' && healthCheck().ready
+  const { value } =
+    user.role === Role.Admin
+      ? await readSettingFromPrimary('mail')
+      : (await getSiteSettings()).mail
+  const available = verificationAvailable(value, user.role)
   if (
     !user.emailVerified &&
     !available &&

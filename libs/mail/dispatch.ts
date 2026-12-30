@@ -5,7 +5,7 @@ import { Role } from '@/enums/user'
 import { readSettingFromPrimary } from '@/libs/dal/settings'
 import client from '@/libs/prisma/client'
 import { mailbox } from './address'
-import { providerId } from './config'
+import { healthCheck, providerId, verificationAvailable } from './config'
 import { provider, type MailCode } from './providers'
 import { renderMessage, type Delivery } from './templates'
 
@@ -24,12 +24,12 @@ async function deliver(
       isSuspend: false,
       deletedAt: null,
       ...(input.kind === 'test'
-        ? { role: Role.Admin, emailVerified: true }
+        ? { role: Role.Admin }
         : input.kind === 'verify'
           ? { emailVerified: false }
           : {})
     },
-    select: { id: true }
+    select: { role: true }
   })
   if (!current) return 'RECIPIENT'
   signal.throwIfAborted()
@@ -38,7 +38,8 @@ async function deliver(
   if (
     !value.enabled ||
     (input.kind === 'reset' && !value.passwordReset) ||
-    (input.kind === 'verify' && value.verification === 'off')
+    (input.kind === 'test' && !healthCheck().ready) ||
+    (input.kind === 'verify' && !verificationAvailable(value, current.role))
   )
     return 'DISABLED'
   signal.throwIfAborted()

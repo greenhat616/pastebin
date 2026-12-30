@@ -73,7 +73,7 @@ async function auditAccess(
 
 /** Internal service only. No client-writable identity or generic update payload. */
 export async function changeUserAccess(input: Change) {
-  const { session, user } = await requireAdmin({ fresh: true })
+  const { session, user } = await requireAdmin()
   requireWrites('users')
   const parsed = changeSchema.safeParse(input)
   if (!parsed.success)
@@ -87,7 +87,7 @@ export async function changeUserAccess(input: Change) {
       await lockAdminChanges(tx)
       await tx.$queryRaw`SELECT id FROM ${appTable('users')}
       WHERE id IN (${user.id}, ${command.targetId}) ORDER BY id FOR UPDATE`
-      await lockAdmin(tx, session, true)
+      await lockAdmin(tx, session, { updateUser: true, fresh: true })
       await lockRequest(tx, command.requestId)
       if (
         await tx.adminAuditLog.findFirst({

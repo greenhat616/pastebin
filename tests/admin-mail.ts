@@ -38,7 +38,7 @@ export async function checkMail(
       reason: 'Exercise mail',
       expectedVersion: original.version,
       enabled: true,
-      verification: 'optional' as const,
+      verification: 'off' as const,
       graceUntil: null,
       passwordReset: true,
       resetPerAddressHour: 3
@@ -58,12 +58,12 @@ export async function checkMail(
     ).toBe('CONFLICT')
     const send = (id = randomUUID()) =>
       admin(() => sendTestMailAction({ requestId: id }))
-    expect((await send()).serverError?.code).toBe('FORBIDDEN')
-    expect(transport).not.toHaveBeenCalled()
-    const actor = await db.user.update({
-      where: { id: adminId },
-      data: { emailVerified: true }
-    })
+    expect(
+      (await member(() => sendTestMailAction({ requestId: randomUUID() })))
+        .serverError?.code
+    ).toBe('FORBIDDEN')
+    const actor = await db.user.findUniqueOrThrow({ where: { id: adminId } })
+    expect(actor.emailVerified).toBe(false)
     const injected = { requestId: randomUUID(), to: userEmail }
     expect(
       (await admin(() => sendTestMailAction(injected))).validationErrors
@@ -76,6 +76,17 @@ export async function checkMail(
     expect(transport).toHaveBeenCalledTimes(1)
     const sent = JSON.parse(String(transport.mock.calls[0][1].body))
     expect(sent.to).toEqual([actor.email])
+    // A successful test alone must not enable mandatory verification.
+    const activate = await admin(() =>
+      saveMailSettingsAction({
+        ...command,
+        expectedVersion: original.version + 1,
+        requestId: randomUUID(),
+        verification: 'required_write',
+        inboxConfirmed: true
+      })
+    )
+    expect(activate.serverError?.code).toBe('VALIDATION_FAILED')
     const events = await db.adminAuditLog.findMany({
       where: { requestId: attempt },
       orderBy: { id: 'asc' },
@@ -151,10 +162,6 @@ export async function checkMail(
     expect(await db.session.count({ where: { userId: recipient.id } })).toBe(0)
   } finally {
     vi.unstubAllGlobals()
-    await db.user.update({
-      where: { id: adminId },
-      data: { emailVerified: false }
-    })
     await db.user.deleteMany({ where: { email: userEmail } })
     await db.siteSetting.update({
       where: { key: 'mail' },
