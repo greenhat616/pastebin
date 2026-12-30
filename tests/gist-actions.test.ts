@@ -20,6 +20,8 @@ const {
       update: vi.fn(),
       updateMany: vi.fn()
     },
+    contentBlob: { createMany: vi.fn() },
+    pasteRevisionFile: { createMany: vi.fn() },
     pasteRevision: {
       create: vi.fn(),
       findFirst: vi.fn(),
@@ -435,7 +437,10 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
     }))
     mockPrisma.paste.create.mockResolvedValue({ id: 'multi' })
     await createGistAction({ files, redirect: false })
-    expect(mockPrisma.paste.create.mock.calls[0][0].data.content).toEqual(files)
+    expect(mockPrisma.paste.create.mock.calls[0][0].data.filenames).toEqual([
+      'a.ts',
+      'b.ts'
+    ])
     const existing = {
       id: 'multi',
       userId: 'user-1',
@@ -447,7 +452,7 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
     const changed = [files[1], { ...files[0], filename: 'renamed.ts' }]
     await commitPasteRevisionAction({ pasteId: 'multi', files: changed })
     expect(mockPrisma.paste.update.mock.calls[0][0].data).toMatchObject({
-      content: changed,
+      filenames: ['b.ts', 'renamed.ts'],
       excerpt: 'code1'
     })
     mockPrisma.pasteRevision.findFirst
@@ -460,10 +465,19 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
       })
       .mockResolvedValueOnce({ version: 2 })
     await revertPasteRevisionAction({ pasteId: 'multi', targetVersion: 1 })
-    expect(mockPrisma.paste.update.mock.calls[1][0].data.content).toEqual(files)
+    expect(mockPrisma.paste.update.mock.calls[1][0].data.filenames).toEqual([
+      'a.ts',
+      'b.ts'
+    ])
     expect(
-      mockPrisma.pasteRevision.create.mock.calls.map(([x]) => x.data.content)
-    ).toEqual([files, changed, files])
+      mockPrisma.pasteRevisionFile.createMany.mock.calls.map(([x]) =>
+        x.data.map((entry: { filename: string }) => entry.filename)
+      )
+    ).toEqual([
+      ['a.ts', 'b.ts'],
+      ['b.ts', 'renamed.ts'],
+      ['a.ts', 'b.ts']
+    ])
   })
 
   it('getRevisionDiffTokensAction enforces visiblePasteWhere() and returns dual-theme per-side tokens', async () => {

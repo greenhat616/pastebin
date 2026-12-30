@@ -1,3 +1,4 @@
+import { pasteContentStore } from '@/libs/storage/paste-content-store'
 import { buildUserAvatarUrl } from '@/libs/auth/avatar'
 import { requireActiveSession } from '@/libs/dal/admin/auth'
 import client, { pasteTable } from '@/libs/prisma/client'
@@ -83,14 +84,25 @@ export const getVisiblePasteById = cache(async (cuid: string) => {
       }
     }
   })
-  if (!paste || !isPasteVisible(paste) || !Array.isArray(paste.content)) {
+  if (!paste || !isPasteVisible(paste)) {
     return null
   }
-  const { user, content, ...record } = paste
-  const files = content as Content[]
+  const { user } = paste
+  const files = await pasteContentStore.head(client, paste)
   if (!files[0]) return null
   return {
-    ...record,
+    id: paste.id,
+    title: paste.title,
+    description: paste.description,
+    excerpt: paste.excerpt,
+    poster: paste.poster,
+    type: paste.type,
+    currentVersion: paste.currentVersion,
+    userId: paste.userId,
+    createdAt: paste.createdAt,
+    updatedAt: paste.updatedAt,
+    expiredAt: paste.expiredAt,
+    deletedAt: paste.deletedAt,
     files,
     syntax: files[0].syntax || paste.syntax,
     authorAvatarUrl: buildUserAvatarUrl(user?.email, user?.avatar)
@@ -188,14 +200,23 @@ export const getPasteRevisions = cache(
 /**
  * Fetches a single visible paste for `/v/[cuid]/raw`.
  */
-export const getVisibleRawPasteById = cache(async (cuid: string) => {
-  return client.paste.findFirst({
-    where: {
-      id: cuid,
-      ...visiblePasteWhere()
-    }
-  })
-})
+export const getVisibleRawPasteById = cache(
+  async (cuid: string, filename?: string | null) => {
+    const row = await client.paste.findFirst({
+      where: {
+        id: cuid,
+        ...visiblePasteWhere()
+      }
+    })
+    if (!row) return null
+    const content = await pasteContentStore.head(
+      client,
+      row,
+      filename == null ? { ordinal: 0 } : { filename }
+    )
+    return { type: row.type, content }
+  }
+)
 
 /**
  * Lists unexpired, non-deleted snippets owned by `userId`.

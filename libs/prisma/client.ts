@@ -30,6 +30,8 @@ export function appTable(
   name:
     | 'pastes'
     | 'paste_revisions'
+    | 'paste_revision_files'
+    | 'content_blobs'
     | 'users'
     | 'weather_daily_cache'
     | 'weather_monthly_usage'

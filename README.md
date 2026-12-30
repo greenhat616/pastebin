@@ -184,6 +184,27 @@ Challenges expire in five minutes. Each token gets one attempt. Timeouts
 after 2.5 seconds, provider errors and mismatched responses reject the attempt.
 The expiry job removes old challenges and rate counters.
 
+### Compact paste storage
+
+Deploy the Prisma migrations first. New single snippets store their UTF-8
+bytes directly in the paste row. Gist revisions keep ordered file metadata
+and reference SHA-256 blobs scoped to that paste. Files under 128 bytes or
+without a size benefit use identity encoding. Others use gzip level 3.
+Hard deletion cascades through the manifest and blobs. Soft removal keeps
+the full history. Existing JSONB rows remain readable without a rewrite.
+
+For rolling deployments, set `PASTE_STORAGE_LEGACY_WRITES=true` until every
+instance can read both formats. Then unset it to enable compact writes. To
+stop compact writes, turn it back on and drain instances using the old setting.
+
+Before reverting to an application that only reads JSONB, back up the database
+and reserve space for restored snapshots and WAL. With legacy writes enabled
+everywhere, use Node 24 and the direct database connection for that schema.
+Run `node scripts/restore-paste-json.mjs` to count remaining compact rows.
+Add `--apply` to restore one row per transaction, revisions first. Rerun after
+interruptions. Verify both counts are zero before deploying the older reader.
+Leave the additive schema and original revision blobs in place.
+
 ### Revision timeline and expiry cleanup
 
 Run `pnpm db:migrate:deploy` before rolling out the new readers. The file

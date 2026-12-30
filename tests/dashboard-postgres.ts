@@ -1,3 +1,4 @@
+import { env } from '@/env.mjs'
 import { readFileSync } from 'node:fs'
 import { expect, vi } from 'vitest'
 import { revalidatePath, revalidateTag } from 'next/cache'
@@ -32,12 +33,21 @@ export async function checkDashboard(userId: string, owner: Run, other: Run) {
     content: 'example',
     filename: 'file' + i
   }))
-  const simple = await owner(() => submitPasteNormalAction(base))
-  const gist = await owner(() =>
-    createGistAction({ files, expiration: -1, redirect: false })
-  )
-  const id = simple.data!.id
-  const pasteId = gist.data!.id
+  // The historical language_stats migration only ran against JSONB rows.
+  // Simulate the rolling deployment, then edit and revert with compact writes.
+  const previous = env.PASTE_STORAGE_LEGACY_WRITES
+  const [id, pasteId] = await (async () => {
+    Object.assign(env, { PASTE_STORAGE_LEGACY_WRITES: 'true' })
+    try {
+      const simple = await owner(() => submitPasteNormalAction(base))
+      const gist = await owner(() =>
+        createGistAction({ files, expiration: -1, redirect: false })
+      )
+      return [simple.data!.id, gist.data!.id]
+    } finally {
+      Object.assign(env, { PASTE_STORAGE_LEGACY_WRITES: previous })
+    }
+  })()
   const row = (key: string) =>
     db.paste.findUniqueOrThrow({ where: { id: key } })
   const stats = { typescript: 2, json: 1 }
