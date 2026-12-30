@@ -8,7 +8,6 @@ import { Suspense } from 'react'
 import { getSiteSettings, readSettingFromPrimary } from '@/libs/dal/settings'
 import { Role } from '@/enums/user'
 import { verificationAvailable } from '@/libs/mail/config'
-import { EmailVerification } from './_components/email-verification'
 import { getCurrentUserAuthRecord, getCurrentActiveUser } from '@/libs/dal/auth'
 import { getSafeUserProfileDTO } from '@/libs/dal/user'
 import { weatherConfig } from '@/libs/weather/config'
@@ -20,27 +19,20 @@ export function generateMetadata() {
   return pageMetadata('settings')
 }
 
-async function EmailStatus() {
+async function Profile() {
   const user = await getCurrentUserAuthRecord()
   if (!user || user.isSuspend || user.deletedAt) return null
+  if (user.emailVerified) return <ProfileSection verification="verified" />
   const { value } =
     user.role === Role.Admin
       ? await readSettingFromPrimary('mail')
       : (await getSiteSettings()).mail
-  const available = verificationAvailable(value, user.role)
-  if (
-    !user.emailVerified &&
-    !available &&
-    value.verification !== 'required_write'
-  )
-    return null
-  return (
-    <EmailVerification
-      email={user.email}
-      verified={user.emailVerified}
-      available={available}
-    />
-  )
+  const verification = verificationAvailable(value, user.role)
+    ? 'available'
+    : value.verification === 'required_write'
+      ? 'unavailable'
+      : undefined
+  return <ProfileSection verification={verification} />
 }
 async function Preferences() {
   const user = await getCurrentActiveUser()
@@ -73,10 +65,7 @@ export default async function SettingsPage() {
     >
       <Grid gap={6}>
         <Suspense fallback={<ProfilesLoading />}>
-          <ProfileSection />
-        </Suspense>
-        <Suspense>
-          <EmailStatus />
+          <Profile />
         </Suspense>
         <Card.Root
           variant="outline"

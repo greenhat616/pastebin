@@ -15,7 +15,9 @@ export default async function Announcements({ searchParams }: ListProps) {
       page={page}
       columns={['title', 'state', 'start', 'end', 'created']}
       rows={page.items.map((a) => [
-        a.title,
+        <div key={String(a.id)} className="whitespace-normal xl:w-72">
+          {a.title}
+        </div>,
         <div key={String(a.id)} className="flex flex-wrap gap-1">
           {status(
             a.deletedAt

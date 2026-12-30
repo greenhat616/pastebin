@@ -74,6 +74,7 @@ export function RetryPanel({
   const t = useTranslations('admin.ops')
   const edit = useTranslations('admin.edit')
   const router = useRouter()
+  const [manual, setManual] = useState(false)
   const [id, setId] = useState('')
   const [pending, start] = useTransition()
   function retry() {
@@ -97,6 +98,7 @@ export function RetryPanel({
               : t('unavailable')
         })
         setId('')
+        setManual(false)
         router.refresh()
       } catch {
         toaster.create({ type: 'error', title: edit('failed') })
@@ -105,60 +107,78 @@ export function RetryPanel({
   }
   return (
     <Stack gap="3" p="5" bg="bg.panel" borderWidth="1px" rounded="xl">
-      <Heading as="h2" size="md">
-        {t('refresh')}
-      </Heading>
-      <Text fontSize="sm" color="fg.muted">
-        {t('retryHint')}
-      </Text>
-      {requests === null ? (
-        <Text color="fg.warning" fontSize="sm">
-          {t('scanFailed')}
-        </Text>
-      ) : requests.length ? (
-        <Box maxH="28" overflowY="auto">
-          {requests.map(({ requestId, overdue }) => (
+      <Flex gap="3" wrap="wrap" align="center">
+        <Heading as="h2" size="md">
+          {t('refresh')}
+        </Heading>
+        {requests?.length === 0 && (
+          <>
+            <Text fontSize="sm" color="fg.muted">
+              {t('empty')}
+            </Text>
             <Button
-              key={requestId}
-              size="xs"
+              size="sm"
+              ml="auto"
               variant="ghost"
-              colorPalette={overdue ? 'orange' : 'teal'}
-              whiteSpace="normal"
-              overflowWrap="anywhere"
-              height="auto"
-              py="2"
-              onClick={() => setId(requestId)}
+              aria-expanded={manual}
+              onClick={() => setManual(!manual)}
             >
-              {overdue && t('overdue')} {requestId}
+              {t('retryManual')}
             </Button>
-          ))}
-        </Box>
-      ) : (
-        <Text fontSize="xs" color="fg.muted">
-          {t('empty')}
-        </Text>
-      )}
-      <Flex wrap="wrap" gap="2">
-        <Input
-          flex="1"
-          minW="44"
-          aria-label={t('request')}
-          placeholder={t('request')}
-          value={id}
-          maxLength={36}
-          onChange={(e) => setId(e.target.value)}
-        />
-        <Button
-          colorPalette="teal"
-          variant="outline"
-          disabled={id.trim().length !== 36}
-          loading={pending}
-          onClick={retry}
-        >
-          <LuRefreshCw />
-          {t('retry')}
-        </Button>
+          </>
+        )}
       </Flex>
+      {(manual || requests?.length !== 0) && (
+        <>
+          <Text fontSize="sm" color="fg.muted">
+            {t('retryHint')}
+          </Text>
+          {requests === null ? (
+            <Text color="fg.warning" fontSize="sm">
+              {t('scanFailed')}
+            </Text>
+          ) : requests.length ? (
+            <Box maxH="28" overflowY="auto">
+              {requests.map(({ requestId, overdue }) => (
+                <Button
+                  key={requestId}
+                  size="xs"
+                  variant="ghost"
+                  colorPalette={overdue ? 'orange' : 'teal'}
+                  whiteSpace="normal"
+                  overflowWrap="anywhere"
+                  height="auto"
+                  py="2"
+                  onClick={() => setId(requestId)}
+                >
+                  {overdue && t('overdue')} {requestId}
+                </Button>
+              ))}
+            </Box>
+          ) : null}
+          <Flex wrap="wrap" gap="2">
+            <Input
+              flex="1"
+              minW="44"
+              aria-label={t('request')}
+              placeholder={t('request')}
+              value={id}
+              maxLength={36}
+              onChange={(e) => setId(e.target.value)}
+            />
+            <Button
+              colorPalette="teal"
+              variant="outline"
+              disabled={id.trim().length !== 36}
+              loading={pending}
+              onClick={retry}
+            >
+              <LuRefreshCw />
+              {t('retry')}
+            </Button>
+          </Flex>
+        </>
+      )}
     </Stack>
   )
 }

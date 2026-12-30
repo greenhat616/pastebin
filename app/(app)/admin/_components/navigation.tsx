@@ -36,7 +36,9 @@ export function AdminNavigation({
     >
       {(Object.keys(items) as (keyof typeof items)[]).map((key) => {
         const href = key === 'overview' ? '/admin' : '/admin/' + key
-        const active = pathname === href
+        const active =
+          pathname === href ||
+          (key === 'system' && pathname.startsWith(href + '/'))
         const Icon = items[key]
         return (
           <Button

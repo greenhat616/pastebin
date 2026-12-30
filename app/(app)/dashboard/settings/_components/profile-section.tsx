@@ -7,8 +7,11 @@ import {
   getUserPasskeys
 } from '@/libs/dal/user'
 import Profiles from './profiles'
+import type { ProfileFormProps } from './form'
 
-export default async function ProfileSection() {
+export default async function ProfileSection({
+  verification
+}: Pick<ProfileFormProps, 'verification'> = {}) {
   const viewer = await getCurrentActiveUser()
   if (!viewer) return null
 
@@ -38,5 +41,12 @@ export default async function ProfileSection() {
         linkedAccountId
       }
     })
-  return <Profiles user={user} ssos={ssos} passkeysPromise={passkeysPromise} />
+  return (
+    <Profiles
+      verification={verification}
+      user={user}
+      ssos={ssos}
+      passkeysPromise={passkeysPromise}
+    />
+  )
 }

@@ -5,25 +5,44 @@ import { listAdminUsers } from '@/libs/dal/admin/users'
 import { listAdminPastes } from '@/libs/dal/admin/pastes'
 import { listAdminComments } from '@/libs/dal/admin/comments'
 import { listAdminAnnouncements } from '@/libs/dal/admin/announcements'
-import { getSystemStatus } from '@/libs/dal/admin/tasks'
+import {
+  getDisplaySettings,
+  getSystemStatus,
+  getMailSettings,
+  getCaptchaSettings
+} from '@/libs/dal/admin/tasks'
 
-const { guard, env } = vi.hoisted(() => ({
+const { guard, env, read, pending } = vi.hoisted(() => ({
   guard: vi.fn(),
+  read: vi.fn(),
+  pending: vi.fn(),
   env: { ADMIN_CONSOLE_ENABLED: 'true' }
 }))
 vi.mock('server-only', () => ({}))
-vi.mock('@/libs/prisma/client', () => ({ default: {} }))
+vi.mock('@/libs/prisma/client', () => ({
+  default: {
+    $queryRaw: async () => [],
+    adminAuditLog: { findFirst: async () => null }
+  }
+}))
+vi.mock('@/libs/dal/settings', () => ({ readSettingFromPrimary: read }))
+vi.mock('@/libs/services/tasks/refresh', () => ({
+  listPendingRequests: pending
+}))
 vi.mock('@/libs/dal/admin/auth', () => ({ requireAdmin: guard }))
 vi.mock('@/env.mjs', () => ({ env }))
 
-it('guards all six reads before database access, including when disabled', async () => {
+it('guards all console reads before database access, including when disabled', async () => {
   for (const query of [
     getAdminOverview,
     listAdminUsers,
     listAdminPastes,
     listAdminComments,
     listAdminAnnouncements,
-    getSystemStatus
+    getSystemStatus,
+    getDisplaySettings,
+    getMailSettings,
+    getCaptchaSettings
   ]) {
     guard.mockRejectedValueOnce(new Error('denied'))
     await expect(query({})).rejects.toThrow('denied')
@@ -31,7 +50,7 @@ it('guards all six reads before database access, including when disabled', async
     await expect(query({})).rejects.toMatchObject({ code: 'FORBIDDEN' })
     env.ADMIN_CONSOLE_ENABLED = 'true'
   }
-  expect(guard).toHaveBeenCalledTimes(12)
+  expect(guard).toHaveBeenCalledTimes(18)
 })
 
 it('keysets by time and id without depending on the cursor row', () => {
@@ -64,4 +83,20 @@ it('keysets by time and id without depending on the cursor row', () => {
     ).toString('base64url')
     expect(listRequest('comments', filters, { cursor }).hasCursor).toBe(false)
   }
+})
+
+it('keeps system tasks and primary setting reads separate', async () => {
+  guard.mockResolvedValue({ user: { emailVerified: false } })
+  pending.mockResolvedValue([])
+  read.mockResolvedValue({
+    version: 1,
+    value: { limits: { resetPerAddressHour: 5 } }
+  })
+  await getSystemStatus()
+  expect(read).not.toHaveBeenCalled()
+  await getMailSettings()
+  await getDisplaySettings()
+  await getCaptchaSettings()
+  expect(read.mock.calls).toEqual([['mail'], ['display'], ['captcha']])
+  expect(pending).toHaveBeenCalledOnce()
 })
