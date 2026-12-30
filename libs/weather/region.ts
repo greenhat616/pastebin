@@ -1,3 +1,4 @@
+import { geoHeaders } from '@/libs/request/client-ip'
 import { cities, normalize, type City } from './cities'
 
 export type RegionResolver = (headers: Headers) => City | undefined
@@ -54,14 +55,9 @@ function edge(
 }
 
 const providers = [
-  edge(
-    'x-vercel-ip-latitude',
-    'x-vercel-ip-longitude',
-    'x-vercel-ip-city',
-    'x-vercel-ip-country'
-  ),
-  edge('x-eo-geo-lat', 'x-eo-geo-lon', 'x-eo-geo-city', 'x-eo-geo-country'),
-  edge('cf-iplatitude', 'cf-iplongitude', 'cf-ipcity', 'cf-ipcountry')
+  edge(...geoHeaders.vercel),
+  edge(...geoHeaders.edgeOne),
+  edge(...geoHeaders.cloudflare)
 ]
 
 export function resolveRegion(

@@ -222,6 +222,19 @@ Successful empty scheduled sweeps leave no audit entries. The cleanup status
 therefore shows the last recorded run. Scheduled deletions record IDs by
 batch and manual deletions retain individual audit entries.
 
+### Client IP and reverse proxies
+
+Keep the origin accessible only through your trusted ingress. On a self-hosted
+deployment, strip client-supplied forwarding headers and set one verified
+address. Pesto checks `EO-Connecting-IP`, `CF-Connecting-IP`,
+`X-Vercel-Forwarded-For`, `X-Real-IP` and `X-Forwarded-For` in that order.
+For an appended `X-Forwarded-For` chain only the rightmost hop is used.
+With multiple proxies, have the last trusted proxy resolve the client and
+replace the header. Address validation alone cannot establish who sent it.
+
+The proxy replaces `X-Pesto-Client-IP` for Better Auth. EdgeOne location
+metadata is used for local weather region matching without IP geolocation.
+
 ### EdgeOne deployment
 
 Run `node scripts/check-standalone.mjs` after building with

@@ -4,6 +4,7 @@ import {
   matchLegacyLocalePrefix,
   type AppLocale
 } from '@/libs/locale'
+import { clientRequestHeaders } from '@/libs/request/client-ip'
 import { sanitizeCallbackUrl } from '@/utils/url'
 import { getSessionCookie } from 'better-auth/cookies'
 import { NextRequest, NextResponse } from 'next/server'
@@ -33,6 +34,12 @@ function withLegacyLocaleCookie(
  */
 export function proxy(req: NextRequest) {
   const { pathname, search, origin } = req.nextUrl
+  const headers = clientRequestHeaders(req)
+  headers.delete('x-pesto-admin-view')
+  headers.delete('x-pesto-callback')
+  if (pathname === '/api' || pathname.startsWith('/api/')) {
+    return NextResponse.next({ request: { headers } })
+  }
   const legacyPrefix = matchLegacyLocalePrefix(pathname)
   const normalizedPath = legacyPrefix ? legacyPrefix.strippedPathname : pathname
   const legacyLocale = legacyPrefix ? legacyPrefix.locale : null
@@ -61,25 +68,18 @@ export function proxy(req: NextRequest) {
   // A revoked cookie must not bounce the login page back to the dashboard.
   // Only the server layout can decide whether to use this callback.
   if (hasSessionCookie && normalizedPath === '/auth/signin') {
-    const headers = new Headers(req.headers)
     headers.set(
       'x-pesto-callback',
       sanitizeCallbackUrl(req.nextUrl.searchParams.get('callbackUrl'), origin)
     )
-    return NextResponse.next({ request: { headers } })
   }
   // Presentation hint only. The console still authenticates every read.
   const admin =
     normalizedPath === '/admin' || normalizedPath.startsWith('/admin/')
-  if (admin || req.headers.has('x-pesto-admin-view')) {
-    const headers = new Headers(req.headers)
-    if (admin) headers.set('x-pesto-admin-view', '1')
-    else headers.delete('x-pesto-admin-view')
-    return NextResponse.next({ request: { headers } })
-  }
-  return NextResponse.next()
+  if (admin) headers.set('x-pesto-admin-view', '1')
+  return NextResponse.next({ request: { headers } })
 }
 
 export const config = {
-  matcher: ['/((?!api|_next|_vercel|.*\\..*).*)']
+  matcher: ['/api/:path*', '/((?!_next|_vercel|.*\\..*).*)']
 }
