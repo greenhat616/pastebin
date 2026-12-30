@@ -196,7 +196,7 @@ describe('generateEdgeOneConfig', () => {
       schedules: [
         {
           name: 'cleanup-expired-pastes',
-          cron: '0 * * * *',
+          cron: '5 0 * * *',
           path: '/api/task',
           method: 'POST',
           payload: {
