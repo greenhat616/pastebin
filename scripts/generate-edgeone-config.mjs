@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SCHEDULE_NAME = 'cleanup-expired-pastes'
-const DEFAULT_CRON_SCHEDULE = '0 * * * *'
+const DEFAULT_CRON_SCHEDULE = '5 0 * * *'
 
 function resolveCronSchedule(raw) {
   const value = typeof raw === 'string' ? raw.trim() : ''
