@@ -41,8 +41,8 @@
       "mail": "Email",
       "mailUnavailable": "Email unavailable",
       "mailRequired": "Turn off required verification first.",
-      "mailUnverified": "Verify your email first.",
-      "mailEnabled": "Send email",
+      "mailUnverified": "Unverified admin email ({email})",
+      "mailEnabled": "Enable email delivery",
       "mailReset": "Password reset",
       "mailLimit": "Reset emails per address per hour",
       "mailTest": "Send test email",
@@ -50,7 +50,7 @@
       "mailFailed": "Test failed",
       "saveMail": "Save changes",
       "mailOff": "Sending disabled",
-      "mailSetup": "Sender unavailable",
+      "mailSetup": "Check the provider, sender address and credentials, then redeploy.",
       "display": "Site display",
       "displayUnavailable": "Display settings unavailable",
       "blogUrl": "Blog link",
@@ -103,7 +103,31 @@
       "partialLabel": "Partial",
       "snapshot": "Scheduled snapshot",
       "live": "Live counts",
-      "sample": "Limited sample"
+      "sample": "Limited sample",
+      "retryManual": "Retry by request ID",
+      "ready": "Ready",
+      "unconfigured": "Not configured",
+      "captchaReady": "Turnstile · Ready · {count} of {total} enabled",
+      "captchaSetup": "Check the provider, site key, secret key and allowed hosts, then redeploy. Use live keys in production.",
+      "accountActions": "Account and guest actions",
+      "contentActions": "Content actions for signed-in users",
+      "sceneCount": "{count} actions",
+      "exemptCount": "{count} actions · Exemptions available",
+      "locked": "Locked by environment",
+      "loginTestFirst": "Pass the test before requiring a check for password sign-in.",
+      "verifyAdmin": "Send verification email",
+      "personalSettings": "Personal settings",
+      "mailEnableFirst": "Enable email delivery and save first.",
+      "mailSaveFirst": "Save changes before sending a test email.",
+      "mailPaused": "Email delivery is paused in this environment.",
+      "verifyStep": "Verify your admin email",
+      "testStep": "Send a test email",
+      "providers": {
+        "aliyun": "Alibaba Cloud",
+        "ses": "Amazon SES",
+        "resend": "Resend",
+        "mailgun": "Mailgun"
+      }
     },
     "edit": {
       "now": "Immediately",
@@ -295,7 +319,16 @@
       "none": "Disabled",
       "custom": "Custom",
       "giscus": "Giscus",
-      "artalk": "Artalk"
+      "artalk": "Artalk",
+      "mail": "Email service",
+      "captcha": "Human verification",
+      "configure": "Configure"
+    },
+    "tabs": {
+      "status": "Status",
+      "display": "Display",
+      "mail": "Email",
+      "captcha": "CAPTCHA"
     }
   },
   "metadata": {
@@ -321,8 +354,8 @@
         "description": "Review drafts, publication windows and pinned notices."
       },
       "system": {
-        "title": "System Status",
-        "description": "Review service configuration and the latest recorded cleanup."
+        "title": "System",
+        "description": "Service status, display, email and human verification."
       }
     },
     "home": {
@@ -589,7 +622,6 @@
       "verifyFailed": "Verification email unavailable. Try again later.",
       "verifyLimited": "Too many requests. Try again later.",
       "verifySent": "Check your inbox for the verification link.",
-      "sendVerification": "Send verification email",
       "resendVerification": "Resend",
       "heading": "Settings",
       "subtitle": "Profile, security, and preferences",
@@ -692,7 +724,8 @@
         },
         "save": "Save",
         "saved": "Preferences saved"
-      }
+      },
+      "verifyEmail": "Verify email"
     }
   },
   "errors": {

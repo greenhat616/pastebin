@@ -41,8 +41,8 @@
       "mail": "邮件",
       "mailUnavailable": "邮件暂不可用",
       "mailRequired": "请先关闭强制邮箱验证",
-      "mailUnverified": "请先验证邮箱",
-      "mailEnabled": "发送邮件",
+      "mailUnverified": "管理员邮箱未验证（{email}）",
+      "mailEnabled": "启用邮件发送",
       "mailReset": "密码重置",
       "mailLimit": "每个邮箱每小时重置上限",
       "mailTest": "发送测试邮件",
@@ -50,7 +50,7 @@
       "mailFailed": "测试失败",
       "saveMail": "保存修改",
       "mailOff": "已停发",
-      "mailSetup": "发信服务未就绪",
+      "mailSetup": "请检查发信服务商、发件地址和访问凭据，更新后重新部署。",
       "display": "站点展示",
       "displayUnavailable": "展示设置暂不可用",
       "blogUrl": "博客链接",
@@ -103,7 +103,31 @@
       "partialLabel": "部分完成",
       "snapshot": "定时全量快照",
       "live": "实时统计",
-      "sample": "限量采样"
+      "sample": "限量采样",
+      "retryManual": "按请求 ID 补发",
+      "ready": "已就绪",
+      "unconfigured": "未配置",
+      "captchaReady": "Turnstile · 已就绪 · {count} / {total} 项启用",
+      "captchaSetup": "请检查验证服务商、站点密钥、服务端密钥和允许的域名，更新后重新部署。生产环境需使用正式密钥。",
+      "accountActions": "账号与匿名操作",
+      "contentActions": "登录用户内容操作",
+      "sceneCount": "{count} 项",
+      "exemptCount": "{count} 项 · 支持免验",
+      "locked": "环境锁定",
+      "loginTestFirst": "开启密码登录验证前，请先通过测试。",
+      "verifyAdmin": "发送验证邮件",
+      "personalSettings": "个人设置",
+      "mailEnableFirst": "请先启用邮件发送并保存。",
+      "mailSaveFirst": "保存修改后可发送测试邮件。",
+      "mailPaused": "部署环境已暂停发信。",
+      "verifyStep": "验证管理员邮箱",
+      "testStep": "发送测试邮件",
+      "providers": {
+        "aliyun": "阿里云",
+        "ses": "Amazon SES",
+        "resend": "Resend",
+        "mailgun": "Mailgun"
+      }
     },
     "edit": {
       "now": "立即生效",
@@ -194,7 +218,7 @@
       "pastes": "片段管理",
       "comments": "评论管理",
       "announcements": "站点公告",
-      "system": "系统状态"
+      "system": "系统"
     },
     "readonly": "只读",
     "asOf": "更新于 {time} · 北京时间",
@@ -295,7 +319,16 @@
       "none": "未启用",
       "custom": "自定义",
       "giscus": "Giscus",
-      "artalk": "Artalk"
+      "artalk": "Artalk",
+      "mail": "发信服务",
+      "captcha": "人机验证",
+      "configure": "配置"
+    },
+    "tabs": {
+      "status": "状态",
+      "display": "展示",
+      "mail": "邮件",
+      "captcha": "人机验证"
     }
   },
   "metadata": {
@@ -321,8 +354,8 @@
         "description": "查看草稿、发布时段与置顶状态。"
       },
       "system": {
-        "title": "系统状态",
-        "description": "查看服务配置和最近一次清理记录。"
+        "title": "系统",
+        "description": "运行状态、站点展示、邮件与人机验证。"
       }
     },
     "home": {
@@ -589,7 +622,6 @@
       "verifyFailed": "验证邮件暂时无法发送",
       "verifyLimited": "发送过于频繁，请稍后再试",
       "verifySent": "验证邮件已发送，请查收",
-      "sendVerification": "发送验证邮件",
       "resendVerification": "重新发送",
       "heading": "设置",
       "subtitle": "账号资料、安全与偏好",
@@ -692,7 +724,8 @@
         },
         "save": "保存",
         "saved": "已保存偏好"
-      }
+      },
+      "verifyEmail": "验证邮箱"
     }
   },
   "errors": {

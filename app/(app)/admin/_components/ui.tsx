@@ -99,11 +99,13 @@ export async function Page({
             </Badge>
           )}
         </Flex>
-        <Text color="fg.muted" fontSize="sm">
-          {section === 'overview'
-            ? t('asOf', { time: date(asOf) })
-            : meta(`${section}.description`)}
-        </Text>
+        {section !== 'system' && (
+          <Text color="fg.muted" fontSize="sm">
+            {section === 'overview'
+              ? t('asOf', { time: date(asOf) })
+              : meta(`${section}.description`)}
+          </Text>
+        )}
       </Box>
       {children}
       {section !== 'overview' && (
@@ -183,7 +185,7 @@ export async function Records({
           enabled={section === 'pastes' && editable}
           key={page.filter + page.asOf.toISOString()}
         >
-          <Box {...panel} overflow="hidden">
+          <Box {...panel} overflowX="auto">
             {rows.length === 0 ? (
               <Text py="12" textAlign="center" color="fg.muted">
                 {t('empty')}
@@ -192,7 +194,7 @@ export async function Records({
               <Table.Root
                 native
                 unstyled
-                className="block w-full text-sm xl:table xl:table-fixed"
+                className="block w-full text-sm xl:table xl:table-auto xl:min-w-max xl:whitespace-nowrap"
               >
                 <thead className="hidden bg-muted/60 text-muted-foreground xl:table-header-group">
                   <tr>
@@ -224,7 +226,7 @@ export async function Records({
                           >
                             {t(`columns.${column}`)}
                           </span>
-                          <div className="text-right xl:text-left">
+                          <div className="min-w-0 text-right xl:text-left">
                             {column === 'actions' ? (
                               (section === 'users' ||
                                 section === 'announcements') &&

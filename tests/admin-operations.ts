@@ -14,7 +14,7 @@ import {
   getSiteSettings,
   clearLocalSiteSettingsCache
 } from '@/libs/dal/settings'
-import { getSystemStatus } from '@/libs/dal/admin/tasks'
+import { getDisplaySettings, getSystemStatus } from '@/libs/dal/admin/tasks'
 import { pendingRefreshes, retryRefreshes } from '@/libs/services/tasks/refresh'
 import db from '@/libs/prisma/client'
 
@@ -313,7 +313,7 @@ async function checkDisplaySettings(admin: Run, member: Run) {
     })
     expect(revalidateTag).toHaveBeenCalledWith('site-settings', { expire: 0 })
     expect((await getSiteSettings()).display.value).toEqual(command.display)
-    expect((await admin(getSystemStatus)).display?.version).toBe(
+    expect((await admin(getDisplaySettings))?.version).toBe(
       original.version + 1
     )
     expect((await save()).serverError?.code).toBe('CONFLICT')

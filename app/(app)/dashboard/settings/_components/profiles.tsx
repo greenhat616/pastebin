@@ -23,12 +23,12 @@ import {
   HiOutlineLockClosed
 } from 'react-icons/hi2'
 import { SSOButton, type SSO } from './button'
-import { ProfileForm } from './form'
+import { ProfileForm, type ProfileFormProps } from './form'
 import { ChangePasswordModal, ManagePasskeysModal } from './modal'
 
 export type SafeUserProfile = SafeUserProfileDTO
 
-type ProfilesProps = {
+type ProfilesProps = Pick<ProfileFormProps, 'verification'> & {
   user: SafeUserProfile
   ssos: SSO[]
   passkeysPromise: Promise<SafePasskeyDTO[]>
@@ -36,6 +36,7 @@ type ProfilesProps = {
 
 export default function Profiles({
   user,
+  verification,
   ssos,
   passkeysPromise
 }: ProfilesProps) {
@@ -99,6 +100,7 @@ export default function Profiles({
             alignItems="start"
           >
             <ProfileForm
+              verification={verification}
               defaultValues={{
                 name: user.name || '',
                 email: user.email,

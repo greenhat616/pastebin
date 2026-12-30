@@ -92,7 +92,7 @@ directly without the flag also leaves mail disabled. Later migrations do not
 resynchronize these settings from the environment.
 
 With admin writes enabled, edit the HTTPS blog link and footer quote visibility
-in `/admin/system`. Clear the link to use the existing environment fallback.
+in `/admin/system/display`. Clear the link to use the existing environment fallback.
 An empty `HITOKOTO_API_URL` disables quotes even when visibility is enabled.
 Display reads fall back to the environment if settings cannot be loaded.
 Admin edits invalidate the settings tag and local snapshot. Other instances
@@ -115,8 +115,8 @@ to block all outgoing mail on a deployment, including tests.
 | `log`     | Local simulation only. No message content, address or link is logged. Production refuses this driver.                                                                             |
 
 Use HTTPS for the production authentication and app origins. Disable link
-rewriting and tracking on the sender account. In `/admin/system`, enable
-sending, save, then send a test to your account email. An accepted
+rewriting and tracking on the sender account. In `/admin/system/mail`, enable
+sending, save, verify your email, then send a test. An accepted
 request still needs an inbox check. Password reset has a separate switch and
 a per-address hourly limit. Requests use a common response delay that covers
 the synchronous 2.5-second delivery budget. Reset links expire after 15 minutes.

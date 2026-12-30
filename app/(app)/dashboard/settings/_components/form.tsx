@@ -1,18 +1,20 @@
 'use client'
 
 import { modifyProfileAction } from '@/actions/user'
+import { EmailVerification } from '@/components/email-verification'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { toaster } from '@/components/ui/toaster'
 import { getFieldError } from '@/libs/validation/messages'
 import { UserProfileFormSchema } from '@/libs/validation/user'
-import { Box, Flex, Input, Text, Textarea } from '@chakra-ui/react'
+import { Badge, Box, Flex, Input, Text, Textarea } from '@chakra-ui/react'
 import { useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import { HiOutlineLockClosed } from 'react-icons/hi2'
 
 export type ProfileFormProps = {
+  verification?: 'verified' | 'available' | 'unavailable'
   defaultValues: {
     name: string
     email: string
@@ -23,7 +25,7 @@ export type ProfileFormProps = {
 
 const MAX_BIO_LENGTH = 500
 
-export function ProfileForm({ defaultValues }: ProfileFormProps) {
+export function ProfileForm({ defaultValues, verification }: ProfileFormProps) {
   const t = useTranslations()
 
   const { executeAsync, isPending, result } = useAction(modifyProfileAction, {
@@ -111,33 +113,60 @@ export function ProfileForm({ defaultValues }: ProfileFormProps) {
       </form.Field>
 
       <Field
-        label={t('dashboard.settings.profiles.fields.email.label')}
-        helperText={t('dashboard.settings.profiles.fields.email.helper')}
+        label={
+          <>
+            {t('dashboard.settings.profiles.fields.email.label')}
+            {verification && (
+              <Badge
+                colorPalette={verification === 'verified' ? 'teal' : 'orange'}
+              >
+                {t(
+                  verification === 'verified'
+                    ? 'dashboard.settings.verified'
+                    : 'dashboard.settings.unverified'
+                )}
+              </Badge>
+            )}
+          </>
+        }
+        helperText={t(
+          verification === 'unavailable'
+            ? 'dashboard.settings.verifyFailed'
+            : 'dashboard.settings.profiles.fields.email.helper'
+        )}
       >
-        <Box position="relative" w="full">
-          <Input
-            type="email"
-            disabled
-            h="10"
-            pr="9"
-            fontFamily="mono"
-            bg="bg.subtle"
-            borderColor="border"
-            rounded="lg"
-            value={defaultValues.email}
-          />
-          <Flex
-            position="absolute"
-            right="3"
-            top="50%"
-            transform="translateY(-50%)"
-            color="fg.muted"
-            pointerEvents="none"
-            aria-hidden="true"
-          >
-            <HiOutlineLockClosed className="h-4 w-4" />
-          </Flex>
-        </Box>
+        <Flex w="full" align="center" gap="2" wrap="wrap">
+          <Box position="relative" flex="1" minW="36">
+            <Input
+              type="email"
+              disabled
+              h="10"
+              pr="9"
+              fontFamily="mono"
+              bg="bg.subtle"
+              borderColor="border"
+              rounded="lg"
+              value={defaultValues.email}
+            />
+            <Flex
+              position="absolute"
+              right="3"
+              top="50%"
+              transform="translateY(-50%)"
+              color="fg.muted"
+              pointerEvents="none"
+              aria-hidden="true"
+            >
+              <HiOutlineLockClosed className="h-4 w-4" />
+            </Flex>
+          </Box>
+          {verification === 'available' && (
+            <EmailVerification
+              email={defaultValues.email}
+              label={t('dashboard.settings.verifyEmail')}
+            />
+          )}
+        </Flex>
       </Field>
 
       <form.Field name="website">

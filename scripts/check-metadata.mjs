@@ -169,7 +169,10 @@ async function checkConsole(origin) {
     ['/pastes', 'Snippet Management', '片段管理'],
     ['/comments', 'Comment Management', '评论管理'],
     ['/announcements', 'Announcements', '站点公告'],
-    ['/system', 'System Status', '系统状态']
+    ['/system', 'System', '系统'],
+    ['/system/mail', 'System', '系统'],
+    ['/system/display', 'System', '系统'],
+    ['/system/captcha', 'System', '系统']
   ]) {
     for (const [lang, title] of [
       ['en', en],
@@ -193,7 +196,7 @@ async function checkConsole(origin) {
   await setRole(100, true)
   await deny()
   console.log(
-    'Six admin pages, both locales, headers, guest, member, unknown role, demotion and suspension passed'
+    'Admin pages, both locales, headers, guest, member, unknown role, demotion and suspension passed'
   )
 }
 

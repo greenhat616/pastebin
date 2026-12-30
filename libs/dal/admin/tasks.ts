@@ -10,43 +10,25 @@ import { healthCheck } from '@/libs/mail/config'
 import { requireConsoleAdmin } from './console'
 
 export async function getSystemStatus() {
-  const { user } = await requireConsoleAdmin()
+  await requireConsoleAdmin()
   const healthy = await client.$queryRaw`SELECT 1`.then(
     () => true,
     () => false
   )
-  const [latest, jobs, display, mail, captcha] = healthy
+  const [latest, jobs] = healthy
     ? await Promise.all([
         client.adminAuditLog.findFirst({
           where: taskKey,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           select: { action: true, afterState: true, createdAt: true }
         }),
-        listPendingRequests().catch(() => null),
-        readSettingFromPrimary('display').catch(() => null),
-        readSettingFromPrimary('mail').catch(() => null),
-        readSettingFromPrimary('captcha').catch(() => null)
+        listPendingRequests().catch(() => null)
       ])
-    : [null, [], null, null, null]
+    : [null, []]
   return {
     healthy,
-    captcha: captcha && {
-      version: captcha.version,
-      value: captcha.value,
-      ready: !!turnstileConfig(),
-      forced: forcedActions()
-    },
-    mail: mail && {
-      ...healthCheck(),
-      verified: user.emailVerified,
-      verification: mail.value.verification,
-      graceUntil: mail.value.graceUntil,
-      version: mail.version,
-      enabled: mail.value.enabled,
-      passwordReset: mail.value.passwordReset,
-      resetPerAddressHour: mail.value.limits.resetPerAddressHour
-    },
-    display: display && { version: display.version, value: display.value },
+    mail: healthCheck(),
+    captchaReady: !!turnstileConfig(),
     oauth: getEnabledOAuthProviders(),
     comments: env.COMMENTS_PROVIDER ?? 'builtin',
     cleanup: latest ? { ...readCleanup(latest), at: latest.createdAt } : null,
@@ -54,4 +36,41 @@ export async function getSystemStatus() {
       ? [...new Map(jobs.map((j) => [j.requestId, j])).values()]
       : null
   }
+}
+
+export async function getDisplaySettings() {
+  await requireConsoleAdmin()
+  const display = await readSettingFromPrimary('display').catch(() => null)
+  return display && { version: display.version, value: display.value }
+}
+
+export async function getMailSettings() {
+  const { user } = await requireConsoleAdmin()
+  const mail = await readSettingFromPrimary('mail').catch(() => null)
+  return (
+    mail && {
+      ...healthCheck(),
+      email: user.email,
+      verified: user.emailVerified,
+      verification: mail.value.verification,
+      graceUntil: mail.value.graceUntil,
+      version: mail.version,
+      enabled: mail.value.enabled,
+      passwordReset: mail.value.passwordReset,
+      resetPerAddressHour: mail.value.limits.resetPerAddressHour
+    }
+  )
+}
+
+export async function getCaptchaSettings() {
+  await requireConsoleAdmin()
+  const captcha = await readSettingFromPrimary('captcha').catch(() => null)
+  return (
+    captcha && {
+      version: captcha.version,
+      value: captcha.value,
+      ready: !!turnstileConfig(),
+      forced: forcedActions()
+    }
+  )
 }

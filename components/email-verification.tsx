@@ -1,27 +1,32 @@
 'use client'
 import { useAuthCaptcha } from '@/components/captcha/useAuthCaptcha'
 import { proofHeaders } from '@/libs/captcha/proof'
-import { Button, Flex, Stack, Text } from '@chakra-ui/react'
+import { Button, Box, Text } from '@chakra-ui/react'
 import { useTranslations } from 'next-intl'
-import { useState, useTransition } from 'react'
+import { useState, useTransition, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { authClient } from '@/libs/auth/client'
 
 export function EmailVerification({
   email,
-  verified,
-  available
+  label
 }: {
   email: string
-  verified: boolean
-  available: boolean
+  label: string
 }) {
   const t = useTranslations('dashboard.settings')
-  const captcha = useAuthCaptcha(
-    !verified && available ? 'verify_resend' : null
-  )
+  const router = useRouter()
+  const captcha = useAuthCaptcha('verify_resend')
   const [busy, start] = useTransition()
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
+  useEffect(() => {
+    if (!sent) return
+    const update = () => router.refresh()
+    window.addEventListener('focus', update)
+    return () => window.removeEventListener('focus', update)
+  }, [sent, router])
+
   function send() {
     start(async () => {
       try {
@@ -47,27 +52,27 @@ export function EmailVerification({
     })
   }
   return (
-    <Stack borderWidth="1px" rounded="xl" bg="bg.panel" p="6">
-      <Flex gap="3" align="center" wrap="wrap" justify="space-between">
-        <Text overflowWrap="anywhere">
-          {email} · {verified ? t('verified') : t('unverified')}
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        loading={busy}
+        disabled={busy || !captcha.ready}
+        onClick={send}
+      >
+        {sent ? t('resendVerification') : label}
+      </Button>
+      {(captcha.required || !captcha.ready) && (
+        <Box w="full" overflowX="auto">
+          {captcha.widget}
+        </Box>
+      )}
+      {message && (
+        <Text w="full" role="status" fontSize="sm" color="fg.muted">
+          {message}
         </Text>
-        {!verified && available && (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={busy}
-            disabled={!captcha.ready}
-            onClick={send}
-          >
-            {sent ? t('resendVerification') : t('sendVerification')}
-          </Button>
-        )}
-      </Flex>
-      {captcha.widget}
-      <Text role="status" fontSize="sm" color="fg.muted">
-        {!verified && !available ? t('verifyFailed') : message}
-      </Text>
-    </Stack>
+      )}
+    </>
   )
 }

@@ -360,6 +360,29 @@ describe('Dashboard UX, User Dropdown, Code Preview Header & PageTransition', ()
       bio: 'Builder'
     }
 
+    it('keeps verification next to the locked email without submitting profile changes', async () => {
+      renderWithProviders(
+        <Profiles
+          user={sampleUser}
+          ssos={[]}
+          passkeysPromise={Promise.resolve([])}
+          verification="available"
+        />
+      )
+      const field = screen
+        .getByDisplayValue(sampleUser.email)
+        .closest('[data-part="root"]')!
+      const button = screen.getByRole('button', {
+        name: enMessages.dashboard.settings.verifyEmail
+      })
+      expect(field).toContainElement(button)
+      expect(field).toContainElement(
+        screen.getByText(enMessages.dashboard.settings.unverified)
+      )
+      expect(button).toHaveAttribute('type', 'button')
+      await waitFor(() => expect(button).toBeEnabled())
+    })
+
     const sampleSsos = [
       {
         id: 'github' as const,
