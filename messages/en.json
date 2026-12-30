@@ -950,6 +950,8 @@
       "rollback": "Rollback"
     },
     "revisions": {
+      "loading": "Loading revision…",
+      "retry": "Retry loading revision",
       "latest_tag": "Latest",
       "view_snapshot": "View snapshot",
       "rollback": "Rollback",

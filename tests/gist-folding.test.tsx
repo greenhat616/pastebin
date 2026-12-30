@@ -141,7 +141,7 @@ describe('Gist GitHub-style 3-layer folding (L1 File Cards, L2 Code Blocks, L3 L
     })
 
     const view = renderWithProviders(
-      <LineReview pasteId="p1" files={files} revision={1} history={[]}>
+      <LineReview pasteId="p1" files={files} revision={1}>
         <ReviewHarness items={[comment]} />
         <CodePreview files={files} pasteId="p1" commentable />
       </LineReview>
@@ -211,7 +211,7 @@ describe('Gist GitHub-style 3-layer folding (L1 File Cards, L2 Code Blocks, L3 L
     })
 
     const view = renderWithProviders(
-      <LineReview pasteId="p2" files={[file]} revision={1} history={[]}>
+      <LineReview pasteId="p2" files={[file]} revision={1}>
         <ReviewHarness items={[comment]} />
         <CodePreview files={[file]} pasteId="p2" commentable />
       </LineReview>
@@ -349,7 +349,7 @@ describe('Gist GitHub-style 3-layer folding (L1 File Cards, L2 Code Blocks, L3 L
 
     let triggerJump: ((item: CommentItem) => void) | undefined
     const view = renderWithProviders(
-      <LineReview pasteId="p4" files={files} revision={1} history={[]}>
+      <LineReview pasteId="p4" files={files} revision={1}>
         <ReviewHarness
           items={[deepComment]}
           onReady={(fn) => {

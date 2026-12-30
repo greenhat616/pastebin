@@ -410,6 +410,9 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
       expect.any(Date),
       'test_%.ts'
     )
+    expect(mockPrisma.$queryRaw.mock.calls[0][0].join('?')).not.toMatch(
+      /content/i
+    )
     expect(mockPrisma.$queryRaw.mock.calls[0][0].join('?')).toContain(
       'idx>3 AND strpos'
     )
@@ -418,9 +421,9 @@ describe('Gist & Snippet Metadata Server Actions and DAL', () => {
     mockPrisma.$queryRaw.mockResolvedValueOnce([])
     await getUserVisibleSnippets('user-1')
     const sql = mockPrisma.$queryRaw.mock.calls[0][0].join('?')
-    expect(sql).toContain('jsonb_array_length(content)')
-    expect(sql).toContain("content->2->>'filename'")
-    expect(sql).not.toMatch(/SELECT \*|,\s*content\s*,|->>'content'/i)
+    expect(sql).toContain('cardinality(filenames)')
+    expect(sql).toContain('filenames[1:3]')
+    expect(sql).not.toMatch(/SELECT \*|content/i)
   })
   it('persists all files on create, commit and revert, with identical revision snapshots', async () => {
     const files = ['a.ts', 'b.ts'].map((filename, i) => ({

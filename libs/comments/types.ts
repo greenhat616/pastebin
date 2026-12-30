@@ -56,6 +56,7 @@ export interface CommentAnchor extends FileAnchor {
   anchorSnippet: string | null
 }
 export interface CommentItem extends CommentAnchor {
+  mappedLine?: LineRange & { revision: number }
   snippetHtml?: string
   resolved: boolean
   canResolve: boolean

@@ -33,20 +33,18 @@ export default function LineReview({
   pasteId,
   files,
   revision,
-  history,
   children
 }: {
   pasteId: string
   files: DiffFile[]
   revision: number
-  history: { version: number; files: DiffFile[] }[]
   children: ReactNode
 }) {
   const [data, publish] = useState<DiscussionData>()
   const [target, setTarget] = useState<Jump>()
   const threads = useMemo(
-    () => lineThreads(data?.items ?? [], files, revision, history),
-    [data, files, revision, history]
+    () => lineThreads(data?.items ?? [], files, revision),
+    [data, files, revision]
   )
   const jump = useCallback((item: CommentItem) => {
     setTarget({ threadId: item.parentId ?? item.id, commentId: item.id })

@@ -29,6 +29,7 @@ function connectionConfig() {
 export function appTable(
   name:
     | 'pastes'
+    | 'paste_revisions'
     | 'users'
     | 'weather_daily_cache'
     | 'weather_monthly_usage'

@@ -184,6 +184,23 @@ Challenges expire in five minutes. Each token gets one attempt. Timeouts
 after 2.5 seconds, provider errors and mismatched responses reject the attempt.
 The expiry job removes old challenges and rate counters.
 
+### Revision timeline and expiry cleanup
+
+Run `pnpm db:migrate:deploy` before rolling out the new readers. The file
+projection migration adds the current filename array and revision file counts.
+It installs triggers for old and new writers, releases the schema locks, then
+backfills existing rows. Allow space for updated rows and WAL. To roll back
+the application, leave the projections in place. The original JSON snapshots
+and timestamps are unchanged.
+
+The timeline loads version headers first. Opening a comparison fetches the
+selected revision and its predecessor. Inline comments project only the
+historical lines they need, independently of the timeline.
+
+Successful empty scheduled sweeps leave no audit entries. The cleanup status
+therefore shows the last recorded run. Scheduled deletions record IDs by
+batch and manual deletions retain individual audit entries.
+
 ### EdgeOne deployment
 
 Run `node scripts/check-standalone.mjs` after building with

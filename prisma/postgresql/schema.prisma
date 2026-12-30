@@ -158,6 +158,7 @@ model Paste {
   content        Json
   type           Int       @default(1)
   syntax         String    @default("text")
+  filenames      String[]  @default([])
   languageStats  Json?     @map("language_stats")
   currentVersion Int       @default(1) @map("current_version")
   adminRemovedAt DateTime? @map("admin_removed_at")
@@ -183,6 +184,7 @@ model PasteRevision {
   id          String   @id @default(cuid())
   pasteId     String   @map("paste_id")
   version     Int
+  fileCount   Int      @default(0) @map("file_count")
   shortHash   String   @map("short_hash")
   message     String   @default("")
   title       String   @default("")

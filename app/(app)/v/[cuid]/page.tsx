@@ -175,7 +175,6 @@ export default async function View(props: Props) {
         pasteId={data.id}
         files={data.files}
         revision={data.currentVersion}
-        history={revisions}
       >
         <CodePreviewIntlProvider>
           <PasteDetailWorkbench

@@ -44,15 +44,11 @@ export type CachedRenderedPaste = {
 
 export type PasteRevisionDTO = {
   id: string
-  pasteId: string
   version: number
   shortHash: string
   message: string
-  title: string
-  description: string | null
   syntax: string
-  files: Content[]
-  authorId: string | null
+  fileCount: number
   createdAt: string
 }
 
@@ -165,30 +161,27 @@ export async function getVisibleRenderedPaste(
 }
 
 /**
- * Fetches ordered revision snapshots (newest first) for a paste.
+ * Timeline headers only. The diff action fetches snapshots on selection.
  */
 export const getPasteRevisions = cache(
   async (pasteId: string): Promise<PasteRevisionDTO[]> => {
     const revisions = await client.pasteRevision.findMany({
       where: { pasteId, paste: visiblePasteWhere() },
-      orderBy: { version: 'desc' }
-    })
-
-    return revisions.map((rev) => {
-      return {
-        id: rev.id,
-        pasteId: rev.pasteId,
-        version: rev.version,
-        shortHash: rev.shortHash,
-        message: rev.message,
-        title: rev.title,
-        description: rev.description,
-        syntax: rev.syntax,
-        files: (rev.content ?? []) as Content[],
-        authorId: rev.authorId,
-        createdAt: rev.createdAt.toISOString()
+      orderBy: { version: 'desc' },
+      select: {
+        id: true,
+        version: true,
+        shortHash: true,
+        message: true,
+        syntax: true,
+        fileCount: true,
+        createdAt: true
       }
     })
+    return revisions.map((rev) => ({
+      ...rev,
+      createdAt: rev.createdAt.toISOString()
+    }))
   }
 )
 
@@ -215,8 +208,8 @@ export const getUserVisibleSnippets = cache(
     SELECT id, title, description, excerpt, syntax, type,
       current_version AS "currentVersion", created_at AS "createdAt",
       updated_at AS "updatedAt", expired_at AS "expiredAt",
-      jsonb_array_length(content) AS "fileCount",
-      array_remove(ARRAY[content->0->>'filename',content->1->>'filename',content->2->>'filename'], NULL) AS filenames
+      cardinality(filenames) AS "fileCount",
+      filenames[1:3] AS filenames
     FROM ${pasteTable()}
     WHERE user_id = ${userId} AND deleted_at IS NULL
       AND (expired_at IS NULL OR expired_at > ${new Date()})
@@ -232,10 +225,10 @@ export async function searchExtraFilenames(userId: string, query: string) {
  SELECT id FROM ${pasteTable()}
  WHERE user_id = ${userId} AND deleted_at IS NULL
  AND (expired_at IS NULL OR expired_at > ${new Date()})
- AND jsonb_array_length(content)>3
+ AND cardinality(filenames)>3
  AND EXISTS (
- SELECT 1 FROM jsonb_array_elements(content) WITH ORDINALITY AS f(file,idx)
- WHERE idx>3 AND strpos(lower(file->>'filename'), lower(${query}))>0
+ SELECT 1 FROM unnest(filenames) WITH ORDINALITY AS f(filename,idx)
+ WHERE idx>3 AND strpos(lower(filename), lower(${query}))>0
  )`
   return matches.map((row) => row.id)
 }

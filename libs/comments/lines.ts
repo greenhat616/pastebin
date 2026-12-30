@@ -38,11 +38,9 @@ export function mapLines(before: string, after: string) {
 export function lineThreads(
   items: CommentItem[],
   files: DiffFile[],
-  revision: number,
-  history: { version: number; files: DiffFile[] }[]
+  revision: number
 ) {
   const threads = new Map<string, LineThread>()
-  const mappings = new Map<string, ReturnType<typeof mapLines>>()
   for (const item of items) {
     const { targetRevision, targetFileId, targetFilename, lineStart, lineEnd } =
       item
@@ -66,19 +64,9 @@ export function lineThreads(
       )
       let current: LineRange | undefined
       if (file && targetRevision === revision) current = original
-      else if (file && targetFileId) {
-        const key = targetRevision + ':' + targetFileId
-        let map = mappings.get(key)
-        if (!map) {
-          const old = history
-            .find((r) => r.version === targetRevision)
-            ?.files.find((f) => f.id === targetFileId)
-          if (old) {
-            map = mapLines(old.content, file.content)
-            mappings.set(key, map)
-          }
-        }
-        current = map?.(original)
+      else if (file && targetFileId && item.mappedLine?.revision === revision) {
+        const { lineStart, lineEnd } = item.mappedLine
+        current = { lineStart, lineEnd }
       }
       thread = {
         id,
