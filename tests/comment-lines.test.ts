@@ -37,8 +37,8 @@ it('groups replies at renamed files, retaining original positions and snapshots 
     anchorSnippet: 'second'
   } as CommentItem
   const reply = { ...item, id: '2', parentId: '1' }
-  const history = [{ version: 1, files: [old] }]
-  const threads = lineThreads([item, reply], [head], 2, history)
+  item.mappedLine = { revision: 2, lineStart: 3, lineEnd: 3 }
+  const threads = lineThreads([item, reply], [head], 2)
   expect(threads.size).toBe(1)
   expect(threads.get('1')).toMatchObject({
     current: { lineStart: 3, lineEnd: 3 },
@@ -47,13 +47,10 @@ it('groups replies at renamed files, retaining original positions and snapshots 
     replies: [reply],
     original: { lineStart: 2, lineEnd: 2 }
   })
-  expect(lineThreads([item], [head], 2, []).get('1')?.current).toBeUndefined()
-  const orphan = lineThreads(
-    [reply],
-    [{ ...old, id: 'replacement' }],
-    2,
-    history
-  ).get('1')
+  expect(lineThreads([item], [head], 3).get('1')?.current).toBeUndefined()
+  const orphan = lineThreads([reply], [{ ...old, id: 'replacement' }], 2).get(
+    '1'
+  )
   expect(orphan?.file).toBeUndefined()
   expect(orphan?.snippet).toBe('second')
   expect(orphan?.replies).toEqual([reply])

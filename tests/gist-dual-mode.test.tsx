@@ -142,7 +142,7 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       tokens: null
     }
     const view = renderWithProviders(
-      <LineReview pasteId="p" files={[file]} revision={1} history={[]}>
+      <LineReview pasteId="p" files={[file]} revision={1}>
         <CodePreview commentable pasteId="p" files={[file]} />
       </LineReview>
     )
@@ -581,48 +581,33 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       authorAvatarUrl: 'https://example.com/a.png'
     }
 
-    const sampleRevisions: PasteRevisionDTO[] = [
-      {
-        id: 'rev_2',
-        pasteId: 'gist_1',
-        version: 2,
-        shortHash: 'b2c3d4',
-        message: 'feat: export default',
-        title: 'Cache Guard',
-        description: 'TTL checker',
-        syntax: 'typescript',
-        files: [
-          {
-            type: PasteType.Gist,
-            filename: '',
-            syntax: 'typescript',
-            content: 'const v = 2\nexport default v'
+    const sampleRevisions: PasteRevisionDTO[] = [2, 1].map((version) => ({
+      id: 'rev_' + version,
+      version,
+      shortHash: version === 2 ? 'b2c3d4' : 'a1b2c3',
+      message: version === 2 ? 'feat: export default' : 'Initial commit',
+      syntax: 'typescript',
+      fileCount: 1,
+      createdAt: new Date().toISOString()
+    }))
+    const initial = [{ ...samplePaste.files[0], content: 'const v = 1' }]
+    function pair(version: number) {
+      return {
+        data: {
+          version,
+          files: {},
+          snapshots: {
+            before: version === 2 ? initial : [],
+            after: version === 2 ? samplePaste.files : initial
           }
-        ],
-        authorId: 'user-1',
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: 'rev_1',
-        pasteId: 'gist_1',
-        version: 1,
-        shortHash: 'a1b2c3',
-        message: 'Initial commit',
-        title: 'Cache Guard',
-        description: 'TTL checker',
-        syntax: 'typescript',
-        files: [
-          {
-            type: PasteType.Gist,
-            filename: '',
-            syntax: 'typescript',
-            content: 'const v = 1'
-          }
-        ],
-        authorId: 'user-1',
-        createdAt: new Date(Date.now() - 60_000).toISOString()
+        }
       }
-    ]
+    }
+    beforeEach(() => {
+      mockGetRevisionDiffTokensAction.mockImplementation(async ({ version }) =>
+        pair(version)
+      )
+    })
 
     it('separates file Raw links, clipboard content, snapshot and Diff controls', async () => {
       const files = [
@@ -805,41 +790,6 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
     })
 
     it('fetches Shiki diff tokens on demand and caches them per revision in PasteDetailWorkbench', async () => {
-      mockGetRevisionDiffTokensAction.mockResolvedValue({
-        data: {
-          version: 2,
-          files: {
-            'name:': {
-              oldLines: [
-                [
-                  {
-                    content: 'const v = 1',
-                    lightColor: '#D32F2F',
-                    darkColor: '#81A1C1'
-                  }
-                ]
-              ],
-              newLines: [
-                [
-                  {
-                    content: 'const v = 2',
-                    lightColor: '#D32F2F',
-                    darkColor: '#81A1C1'
-                  }
-                ],
-                [
-                  {
-                    content: 'export default v',
-                    lightColor: '#D32F2F',
-                    darkColor: '#81A1C1'
-                  }
-                ]
-              ]
-            }
-          }
-        }
-      })
-
       renderWithProviders(
         <PasteDetailWorkbench
           paste={samplePaste}
@@ -860,25 +810,57 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
         expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledTimes(1)
         expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledWith({
           pasteId: 'gist_1',
+          includeSnapshots: true,
           version: 2
         })
       })
 
+      await screen.findByTestId('unified-diff-panel')
       // Switch to v1 -> fetches v1 once
       fireEvent.click(screen.getByTestId('revision-item-v1'))
       await waitFor(() => {
         expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledTimes(2)
         expect(mockGetRevisionDiffTokensAction).toHaveBeenLastCalledWith({
           pasteId: 'gist_1',
+          includeSnapshots: true,
           version: 1
         })
       })
 
+      await screen.findByTestId('unified-diff-panel')
       // Switch back to v2 -> cache hit, no extra fetch!
       fireEvent.click(screen.getByTestId('revision-item-v2'))
       await new Promise((r) => setTimeout(r, 30))
       expect(mockGetRevisionDiffTokensAction).toHaveBeenCalledTimes(2)
     })
+    it('ignores late responses, retries failure and opens the selected snapshot', async () => {
+      const late = Promise.withResolvers<ReturnType<typeof pair>>()
+      mockGetRevisionDiffTokensAction
+        .mockReturnValueOnce(late.promise)
+        .mockResolvedValueOnce({ serverError: { code: 'NOT_FOUND' } })
+      renderWithProviders(
+        <PasteDetailWorkbench
+          paste={samplePaste}
+          revisions={sampleRevisions}
+          isOwner={false}
+          locale="en"
+        >
+          <div>SSR Code</div>
+        </PasteDetailWorkbench>
+      )
+      fireEvent.click(screen.getByTestId('detail-tab-revisions'))
+      fireEvent.click(screen.getByTestId('revision-item-v1'))
+      fireEvent.click(await screen.findByText('Retry loading revision'))
+      await screen.findByTestId('unified-diff-panel')
+      late.resolve(pair(2))
+      fireEvent.click(await screen.findByText('View snapshot'))
+      expect(await screen.findByTestId('snapshot-banner')).toHaveTextContent(
+        'Snapshot v1'
+      )
+      fireEvent.click(screen.getByText('Back to latest'))
+      expect(screen.getByText('SSR Code')).toBeVisible()
+    })
+
     it('allows owner to inspect revisions diff, rollback older version, and commit new revision', async () => {
       renderWithProviders(
         <PasteDetailWorkbench
@@ -897,11 +879,13 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
 
       // Switch to Revisions tab
       fireEvent.click(screen.getByTestId('detail-tab-revisions'))
-      expect(screen.getByTestId('unified-diff-panel')).toBeInTheDocument()
+      expect(
+        await screen.findByTestId('unified-diff-panel')
+      ).toBeInTheDocument()
 
       // Select older v1 revision and trigger rollback
       fireEvent.click(screen.getByTestId('revision-item-v1'))
-      const rollbackBtn = screen.getByTestId('rollback-revision-button')
+      const rollbackBtn = await screen.findByTestId('rollback-revision-button')
       expect(rollbackBtn).not.toBeDisabled()
       fireEvent.click(rollbackBtn)
 
@@ -935,7 +919,7 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
       })
     })
 
-    it('hides Edit & Commit tab and Rollback button for non-owners', () => {
+    it('hides Edit & Commit tab and Rollback button for non-owners', async () => {
       renderWithProviders(
         <PasteDetailWorkbench
           paste={samplePaste}
@@ -949,6 +933,7 @@ describe('Pesto Dual-Mode Workbench, Draft Persistence, Diff & Dashboard Snippet
 
       expect(screen.queryByTestId('detail-tab-edit')).not.toBeInTheDocument()
       fireEvent.click(screen.getByTestId('detail-tab-revisions'))
+      await screen.findByTestId('unified-diff-panel')
       expect(
         screen.queryByTestId('rollback-revision-button')
       ).not.toBeInTheDocument()

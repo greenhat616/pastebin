@@ -29,6 +29,7 @@ import {
 import {
   MAX_COMMIT_MESSAGE_LENGTH,
   GistFilesSchema,
+  type Content,
   type CommitPasteRevisionInput,
   MAX_DESCRIPTION_LENGTH,
   MAX_TITLE_LENGTH
@@ -40,7 +41,7 @@ import { m } from 'motion/react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   HiOutlineArrowUturnLeft,
   HiOutlineClock,
@@ -54,6 +55,13 @@ import { useLineReview } from '@/components/comments/LineReview'
 import CodePreview from './CodePreview'
 
 type DetailTab = 'code' | 'revisions' | 'edit'
+
+type Snapshot = PasteRevisionDTO & { files: Content[] }
+type LoadedDiff = {
+  key: string
+  snapshots: { before: Content[]; after: Content[] }
+  tokens: RevisionDiffTokensMap
+}
 
 type Props = {
   paste: CachedRenderedPaste
@@ -123,24 +131,16 @@ export default function PasteDetailWorkbench({
     isOwner && params?.get('tab') === 'edit' ? 'edit' : 'code'
   )
   const [selectedRevIdx, setSelectedRevIdx] = useState(0)
-  const [viewingVersion, setViewingVersion] = useState<number | null>(null)
+  const [viewingRevision, setViewingRevision] = useState<Snapshot | null>(null)
   const jump = useLineReview()?.target
   useEffect(() => {
     if (!jump) return
     const frame = requestAnimationFrame(() => {
       setActiveTab('code')
-      setViewingVersion(null)
+      setViewingRevision(null)
     })
     return () => cancelAnimationFrame(frame)
   }, [jump])
-  const viewingRevision = useMemo(
-    () =>
-      viewingVersion === null
-        ? null
-        : (revisions.find((r) => r.version === viewingVersion) ?? null),
-    [revisions, viewingVersion]
-  )
-
   const { executeAsync: executeCommit, isPending: isCommitting } = useAction(
     commitPasteRevisionAction,
     {
@@ -153,7 +153,7 @@ export default function PasteDetailWorkbench({
           }),
           type: 'success'
         })
-        setViewingVersion(null)
+        setViewingRevision(null)
         setSelectedRevIdx(0)
         setActiveTab('revisions')
         router.refresh()
@@ -183,7 +183,7 @@ export default function PasteDetailWorkbench({
           }),
           type: 'success'
         })
-        setViewingVersion(null)
+        setViewingRevision(null)
         setSelectedRevIdx(0)
         setActiveTab('revisions')
         router.refresh()
@@ -224,85 +224,57 @@ export default function PasteDetailWorkbench({
     Math.max(revisions.length - 1, 0)
   )
   const selectedRevision = revisions[safeSelectedIdx] ?? null
+  const selectedKey = selectedRevision
+    ? paste.id + ':' + selectedRevision.id
+    : null
+  // Keep only the last two comparisons. A stale response must not replace a
+  // newer selection or populate a different paste after a route transition.
+  const [recent, setRecent] = useState<LoadedDiff[]>([])
+  const [failure, setFailure] = useState<string | null>(null)
+  const loaded = recent.find((entry) => entry.key === selectedKey)
   const selectedDiff = useMemo(
     () =>
-      activeTab === 'revisions' && selectedRevision
-        ? computeMultiFileDiff(
-            revisions[safeSelectedIdx + 1]?.files ?? [],
-            selectedRevision.files
-          )
+      activeTab === 'revisions' && loaded
+        ? computeMultiFileDiff(loaded.snapshots.before, loaded.snapshots.after)
         : null,
-    [activeTab, revisions, safeSelectedIdx, selectedRevision]
+    [activeTab, loaded]
   )
-
-  const diffTokensCacheRef = useRef<Map<string, RevisionDiffTokensMap>>(
-    new Map()
-  )
-  const [diffTokensByKey, setDiffTokensByKey] = useState<
-    Record<string, RevisionDiffTokensMap>
-  >({})
-  const [highlightingKey, setHighlightingKey] = useState<string | null>(null)
-
-  const selectedRevCacheKey = selectedRevision
-    ? `${paste.id}:${selectedRevision.id}`
-    : null
-
-  const hasDiffRows = Boolean(
-    selectedDiff?.entries.some(
-      (entry) => entry.status !== 'unchanged' && entry.diff.rows.length > 0
-    )
-  )
-
   useEffect(() => {
     if (
       activeTab !== 'revisions' ||
       !selectedRevision ||
-      !selectedRevCacheKey ||
-      !hasDiffRows
-    ) {
-      return
-    }
-    if (diffTokensCacheRef.current.has(selectedRevCacheKey)) {
-      return
-    }
-
-    let cancelled = false
-    const frameId = requestAnimationFrame(() => {
-      if (!cancelled) setHighlightingKey(selectedRevCacheKey)
-    })
-
-    Promise.resolve(
-      getRevisionDiffTokensAction({
-        pasteId: paste.id,
-        version: selectedRevision.version
-      })
+      !selectedKey ||
+      loaded ||
+      failure === selectedKey
     )
+      return
+    let cancelled = false
+    getRevisionDiffTokensAction({
+      pasteId: paste.id,
+      version: selectedRevision.version,
+      includeSnapshots: true
+    })
       .then((res) => {
         if (cancelled) return
-        if (res?.data?.files) {
-          diffTokensCacheRef.current.set(selectedRevCacheKey, res.data.files)
-          setDiffTokensByKey((prev) => ({
-            ...prev,
-            [selectedRevCacheKey]: res.data!.files
-          }))
+        const data = res?.data
+        if (!data?.snapshots || data.version !== selectedRevision.version) {
+          setFailure(selectedKey)
+          return
         }
+        const entry = {
+          key: selectedKey,
+          snapshots: data.snapshots,
+          tokens: data.files
+        }
+        setRecent((prev) => [entry, ...prev.slice(0, 1)])
       })
       .catch(() => {
-        // Plain-text diff remains visible as fallback.
+        if (!cancelled) setFailure(selectedKey)
       })
-      .finally(() => {
-        if (!cancelled) {
-          setHighlightingKey((prev) =>
-            prev === selectedRevCacheKey ? null : prev
-          )
-        }
-      })
-
     return () => {
       cancelled = true
-      cancelAnimationFrame(frameId)
     }
-  }, [activeTab, hasDiffRows, paste.id, selectedRevCacheKey, selectedRevision])
+  }, [activeTab, selectedRevision, selectedKey, paste.id, loaded, failure])
 
   const nextVersion = useMemo(() => {
     const highestRev = revisions[0]?.version ?? 0
@@ -437,7 +409,7 @@ export default function PasteDetailWorkbench({
                     size="xs"
                     variant="outline"
                     rounded="lg"
-                    onClick={() => setViewingVersion(null)}
+                    onClick={() => setViewingRevision(null)}
                   >
                     {t('snapshot.back_to_latest')}
                   </Button>
@@ -583,7 +555,7 @@ export default function PasteDetailWorkbench({
                           </Text>
                         </Flex>
                         <Text fontSize="xs" color="fg.muted">
-                          {t('file_count', { count: rev.files.length })}
+                          {t('file_count', { count: rev.fileCount })}
                         </Text>
                       </Flex>
 
@@ -614,7 +586,16 @@ export default function PasteDetailWorkbench({
               </div>
 
               {/* Unified Diff Panel */}
-              {selectedRevision && selectedDiff && (
+              {selectedRevision &&
+                !loaded &&
+                (failure === selectedKey ? (
+                  <Button variant="outline" onClick={() => setFailure(null)}>
+                    {t('revisions.retry')}
+                  </Button>
+                ) : (
+                  <Text role="status">{t('revisions.loading')}</Text>
+                ))}
+              {selectedRevision && loaded && selectedDiff && (
                 <Card.Root
                   variant="outline"
                   bg="bg.panel"
@@ -673,10 +654,13 @@ export default function PasteDetailWorkbench({
                         variant="outline"
                         rounded="lg"
                         onClick={() => {
-                          setViewingVersion(
+                          setViewingRevision(
                             safeSelectedIdx === 0
                               ? null
-                              : selectedRevision.version
+                              : {
+                                  ...selectedRevision,
+                                  files: loaded.snapshots.after
+                                }
                           )
                           setActiveTab('code')
                         }}
@@ -725,15 +709,7 @@ export default function PasteDetailWorkbench({
                   <FileDiffPanel
                     key={selectedRevision.id}
                     entries={selectedDiff.entries}
-                    syntaxTokens={
-                      selectedRevCacheKey
-                        ? diffTokensByKey[selectedRevCacheKey]
-                        : undefined
-                    }
-                    isHighlighting={
-                      Boolean(selectedRevCacheKey) &&
-                      highlightingKey === selectedRevCacheKey
-                    }
+                    syntaxTokens={loaded.tokens}
                   />
                 </Card.Root>
               )}

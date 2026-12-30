@@ -724,10 +724,16 @@ export const getRevisionDiffTokensAction = publicActionClient
         .map(async (pair) => {
           const [oldLines, newLines] = await Promise.all([
             pair.oldFile
-              ? tokenizeCodeLines(pair.oldFile.content, pair.oldFile.syntax)
+              ? tokenizeCodeLines(
+                  pair.oldFile.content,
+                  pair.oldFile.syntax
+                ).catch(() => null)
               : Promise.resolve(null),
             pair.newFile
-              ? tokenizeCodeLines(pair.newFile.content, pair.newFile.syntax)
+              ? tokenizeCodeLines(
+                  pair.newFile.content,
+                  pair.newFile.syntax
+                ).catch(() => null)
               : Promise.resolve(null)
           ])
           const fallback =
@@ -745,7 +751,19 @@ export const getRevisionDiffTokensAction = publicActionClient
     )
 
     const files: RevisionDiffTokensMap = Object.fromEntries(entries)
+    // Recheck after costly highlighting, including expiry while it ran.
+    if (
+      parsedInput.includeSnapshots &&
+      !(await client.paste.findFirst({
+        where: { id: paste.id, ...visiblePasteWhere() },
+        select: { id: true }
+      }))
+    )
+      throw new ActionError('NOT_FOUND', 'errors.not_found')
     return {
+      ...(parsedInput.includeSnapshots && {
+        snapshots: { before: beforeFiles, after: afterFiles }
+      }),
       version: current.version,
       files
     }

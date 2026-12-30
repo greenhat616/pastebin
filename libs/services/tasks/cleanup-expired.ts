@@ -10,52 +10,54 @@ import { completeRefresh, enqueueRefresh, type Identity } from './refresh'
 import { taskKey, readCleanup, empty, type Result } from './status'
 
 type Manual = { session: WriterSession; requestId: string; reason: string }
-async function register(identity: Identity, cutoff: Date, manual?: Manual) {
+async function registerManual(
+  identity: Identity,
+  cutoff: Date,
+  manual: Manual
+) {
   return client.$transaction(async (tx) => {
-    if (manual) {
-      await lockAdmin(tx, manual.session)
-      await lockRequest(tx, identity.requestId)
-      const previous = await tx.adminAuditLog.findFirst({
-        where: identity,
+    await lockAdmin(tx, manual.session)
+    await lockRequest(tx, identity.requestId)
+    const previous = await tx.adminAuditLog.findFirst({
+      where: identity,
+      select: { id: true }
+    })
+    if (previous) {
+      const prior = await tx.adminAuditLog.findFirst({
+        where: { ...identity, ...taskKey },
+        orderBy: { id: 'desc' },
+        select: {
+          action: true,
+          createdAt: true,
+          afterState: true,
+          reason: true
+        }
+      })
+      if (!prior || prior.reason !== manual.reason)
+        throw new ActionError('CONFLICT', 'admin.edit.stale')
+      return readCleanup(prior)
+    }
+    // Serialize the check and reservation across instances, per administrator.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(1346720598,hashtext(${identity.actorId}))`
+    if (
+      await tx.adminAuditLog.findFirst({
+        where: {
+          ...taskKey,
+          actorKind: 'admin',
+          actorId: identity.actorId,
+          action: 'cleanup.start',
+          createdAt: { gte: new Date(Date.now() - 60000) }
+        },
         select: { id: true }
       })
-      if (previous) {
-        const prior = await tx.adminAuditLog.findFirst({
-          where: { ...identity, ...taskKey },
-          orderBy: { id: 'desc' },
-          select: {
-            action: true,
-            createdAt: true,
-            afterState: true,
-            reason: true
-          }
-        })
-        if (!prior || prior.reason !== manual.reason)
-          throw new ActionError('CONFLICT', 'admin.edit.stale')
-        return readCleanup(prior)
-      }
-      // Serialize the check and reservation across instances, per administrator.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(1346720598,hashtext(${identity.actorId}))`
-      if (
-        await tx.adminAuditLog.findFirst({
-          where: {
-            ...taskKey,
-            actorKind: 'admin',
-            actorId: identity.actorId,
-            action: 'cleanup.start',
-            createdAt: { gte: new Date(Date.now() - 60000) }
-          },
-          select: { id: true }
-        })
-      )
-        throw new ActionError('CONFLICT', 'admin.ops.limited')
-    }
+    )
+      throw new ActionError('CONFLICT', 'admin.ops.limited')
     await tx.adminAuditLog.create({
       data: {
         ...identity,
         ...taskKey,
         action: 'cleanup.start',
-        reason: manual?.reason ?? 'scheduled',
+        reason: manual.reason,
         afterState: { cutoff: cutoff.toISOString() }
       },
       select: { id: true }
@@ -110,16 +112,31 @@ async function batch(
       job: null,
       auxiliary: buckets.count + challenges.count
     }
-  await tx.adminAuditLog.createMany({
-    data: ids.map((targetId) => ({
-      ...identity,
-      action: 'cleanup.delete',
-      targetType: 'paste',
-      targetId,
-      reason: 'expired',
-      afterState: { batch: index }
-    }))
-  })
+  if (manual) {
+    await tx.adminAuditLog.createMany({
+      data: ids.map((targetId) => ({
+        ...identity,
+        action: 'cleanup.delete',
+        targetType: 'paste',
+        targetId,
+        reason: 'expired',
+        afterState: { batch: index }
+      }))
+    })
+  } else {
+    // Keep deletion evidence atomic with the batch, even if the worker stops.
+    await tx.adminAuditLog.create({
+      data: {
+        ...identity,
+        action: 'cleanup.batch',
+        targetType: 'cleanupBatch',
+        targetId: String(index),
+        reason: 'expired',
+        afterState: { pasteIds: ids }
+      },
+      select: { id: true }
+    })
+  }
   const job = await enqueueRefresh(
     tx,
     identity,
@@ -146,8 +163,11 @@ export async function cleanupExpired(manual?: Manual, budgetMs = 8000) {
         requestId: manual.requestId
       }
     : { actorKind: 'cron', actorId: 'expiry', requestId: randomUUID() }
-  const existing = await register(identity, cutoff, manual)
-  if (existing) return existing
+  if (manual) {
+    const existing = await registerManual(identity, cutoff, manual)
+    if (existing) return existing
+  }
+  let auxiliary = 0
   const result: Result = { ...empty, status: 'partial', code: 'LIMIT' }
   try {
     for (let i = 1; i <= (manual ? 3 : 10); i++) {
@@ -164,6 +184,7 @@ export async function cleanupExpired(manual?: Manual, budgetMs = 8000) {
         result.code = 'BUSY'
         break
       }
+      auxiliary += part.auxiliary
       if (part.job) {
         result.deleted += part.count
         result.batches++
@@ -191,13 +212,16 @@ export async function cleanupExpired(manual?: Manual, budgetMs = 8000) {
           ? 'TIMEOUT'
           : 'DB'
   }
+  // Never suppress manual reservations/results, failures or interrupted runs.
+  if (!manual && result.status === 'finish' && !result.deleted && !auxiliary)
+    return result
   await client.adminAuditLog.create({
     data: {
       ...identity,
       ...taskKey,
       action: 'cleanup.' + result.status,
       reason: manual?.reason ?? 'scheduled',
-      afterState: result
+      afterState: { ...result, auxiliary }
     },
     select: { id: true }
   })

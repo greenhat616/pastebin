@@ -269,6 +269,7 @@ export type Content = z.infer<typeof ContentSchema>
 export type CommitPasteRevisionInput = z.input<typeof CommitPasteRevisionSchema>
 
 export const GetRevisionDiffTokensSchema = z.object({
+  includeSnapshots: z.boolean().optional(),
   pasteId: z.string().min(1),
   version: z.number().int().min(1)
 })
@@ -286,7 +287,21 @@ const FileDiffSyntaxTokensSchema = z.object({
   fallback: z.boolean().optional()
 })
 
+// Historical files can predate today's filename and language restrictions.
+// Whitelist output fields without applying current authoring rules retroactively.
+const SnapshotFileSchema = ContentSchema.extend({
+  filename: z.string().default(''),
+  syntax: z.string().default('text'),
+  content: z.string()
+})
+
 export const RevisionDiffTokensResponseSchema = z.object({
+  snapshots: z
+    .object({
+      before: z.array(SnapshotFileSchema),
+      after: z.array(SnapshotFileSchema)
+    })
+    .optional(),
   version: z.number().int().min(1),
   files: z.record(z.string(), FileDiffSyntaxTokensSchema)
 })

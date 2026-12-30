@@ -50,6 +50,19 @@ export async function checkOperations(admin: Run, member: Run, userId: string) {
         expiresAt
       }))
     })
+    const beforeSweep = await db.adminAuditLog.count()
+    expect(await cleanupExpired()).toMatchObject({
+      status: 'finish',
+      deleted: 0
+    })
+    expect(await db.adminAuditLog.count()).toBe(beforeSweep + 1)
+    expect(
+      await db.adminAuditLog.findFirstOrThrow({ orderBy: { id: 'desc' } })
+    ).toMatchObject({
+      actorKind: 'cron',
+      action: 'cleanup.finish',
+      afterState: { auxiliary: 1 }
+    })
     await db.paste.createMany({
       data: ids.map((id) => ({ ...base, id, expiredAt: future }))
     })
@@ -206,16 +219,28 @@ export async function checkOperations(admin: Run, member: Run, userId: string) {
     expect(await db.comment.count({ where: { pasteId: locked } })).toBe(0)
     const events = await db.adminAuditLog.findMany({
       where: { action: 'cleanup.delete', targetId: { startsWith: reason } },
-      select: { requestId: true, targetId: true, afterState: true }
+      select: { actorKind: true, targetId: true }
     })
-    expect(events).toHaveLength(405)
-    expect(new Set(events.map((e) => e.targetId)).size).toBe(405)
-    const groups = new Map<string, number>()
-    for (const event of events) {
-      const key = event.requestId + JSON.stringify(event.afterState)
-      groups.set(key, (groups.get(key) ?? 0) + 1)
-    }
-    expect(Math.max(...groups.values())).toBe(100)
+    expect(events.every((e) => e.actorKind === 'admin')).toBe(true)
+    const batches = await db.adminAuditLog.findMany({
+      where: { action: 'cleanup.batch', actorKind: 'cron' },
+      select: { afterState: true }
+    })
+    const cronIds = batches.flatMap(({ afterState }) => {
+      const { pasteIds } = afterState as { pasteIds: string[] }
+      expect(pasteIds.length).toBeLessThanOrEqual(100)
+      return pasteIds.filter((id) => id.startsWith(reason))
+    })
+    expect(cronIds).toContain(locked)
+    const all = [...cronIds, ...events.map((e) => e.targetId)]
+    expect(all).toHaveLength(405)
+    expect(new Set(all).size).toBe(405)
+    const beforeIdle = await db.adminAuditLog.count()
+    expect(await cleanupExpired()).toMatchObject({
+      status: 'finish',
+      deleted: 0
+    })
+    expect(await db.adminAuditLog.count()).toBe(beforeIdle)
     expect(await targets()).toEqual(live)
     expect((await admin(getSystemStatus)).cleanup).toMatchObject({
       status: 'finish',
