@@ -199,7 +199,11 @@ export function RecordEditor({ area, id }: { area: Area; id?: string }) {
         if (result?.serverError) {
           const code = result.serverError.code
           setVerify(code === 'STEP_UP_REQUIRED' || code === 'UNAUTHORIZED')
-          setError(result.serverError.message)
+          setError(
+            code === 'STEP_UP_REQUIRED'
+              ? t('verify')
+              : result.serverError.message
+          )
           return
         }
         if (!result?.data) {
@@ -368,7 +372,7 @@ export function RecordEditor({ area, id }: { area: Area; id?: string }) {
                         )}
                       {verify ? (
                         <Text role="alert" color="fg.error">
-                          {t('verify')}
+                          {error}
                         </Text>
                       ) : (
                         <>

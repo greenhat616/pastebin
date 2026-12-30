@@ -8,13 +8,19 @@ import { lockActiveWriter, type WriterSession } from '@/libs/dal/write-session'
 export async function lockAdmin(
   tx: Prisma.TransactionClient,
   session: WriterSession,
-  updateUser = false
+  {
+    updateUser = false,
+    fresh = false
+  }: { updateUser?: boolean; fresh?: boolean } = {}
 ) {
-  const actor = await lockActiveWriter(tx, session, updateUser)
-  if (actor.role !== Role.Admin)
+  const { role, sessionAgeMs } = await lockActiveWriter(tx, session, updateUser)
+  if (role !== Role.Admin)
     throw new ActionError('FORBIDDEN', 'errors.forbidden')
-  const age = Date.now() - actor.issued.getTime()
-  if (age < 0 || age > SESSION_FRESH_AGE_MS)
+  // Better Auth may issue timestamps on a host slightly ahead of PostgreSQL.
+  if (
+    fresh &&
+    !(sessionAgeMs >= -30_000 && sessionAgeMs <= SESSION_FRESH_AGE_MS)
+  )
     throw new ActionError('STEP_UP_REQUIRED', 'errors.step_up_required')
 }
 export async function lockRequest(

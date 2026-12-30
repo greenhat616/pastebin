@@ -309,7 +309,9 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
           ctx.path === '/send-verification-email'
         ) {
           // before hooks run ahead of the endpoint's session middleware.
-          const session = await getAuthoritativeSessionFromCtx(ctx)
+          const session = await getAuthoritativeSessionFromCtx<{
+            role: number
+          }>(ctx)
           if (!session)
             throw new APIError('UNAUTHORIZED', {
               code: 'UNAUTHORIZED',
@@ -330,7 +332,7 @@ export function createBetterAuth(authEnv: BetterAuthEnv = env) {
               message: 'Verification not allowed.'
             })
           }
-          const admission = await reserveVerification(user.id)
+          const admission = await reserveVerification(user.id, user.role)
           if (admission === 'limited')
             throw new APIError('TOO_MANY_REQUESTS', {
               code: 'VERIFICATION_LIMITED',

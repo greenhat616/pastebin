@@ -116,7 +116,7 @@ to block all outgoing mail on a deployment, including tests.
 
 Use HTTPS for the production authentication and app origins. Disable link
 rewriting and tracking on the sender account. In `/admin/system`, enable
-sending, save, then send a test to your own verified address. An accepted
+sending, save, then send a test to your account email. An accepted
 request still needs an inbox check. Password reset has a separate switch and
 a per-address hourly limit. Requests use a common response delay that covers
 the synchronous 2.5-second delivery budget. Reset links expire after 15 minutes.
@@ -127,8 +127,8 @@ Disabling mail blocks new sends but does not revoke links already issued.
 The migration changes the previous inactive verification default to
 `optional` without enabling delivery. With sending enabled, signed-in users
 can request a 30-minute link in **Dashboard → Settings**. The default limits
-are one request per minute and five per UTC day. Select `off` to stop new
-verification requests. Both modes preserve anonymous pastes.
+are one request per minute and five per UTC day. With `off`, only admins can
+request verification links for their own accounts. Both modes preserve anonymous pastes.
 
 Upgrade all instances before selecting `required_write` in **Admin → System**.
 First verify your own address, send a test and confirm it arrived. This mode
@@ -173,7 +173,7 @@ separate keys from the authentication secret. `CAPTCHA_REQUIRED_ACTIONS`
 can pin comma-separated action names from `libs/settings/schema.ts` except
 `login_password`, which requires an audited test.
 
-Run the test on a configured hostname with a fresh admin session. Allow
+Run the test on a configured hostname as an administrator. Allow
 `https://challenges.cloudflare.com` in the script and frame policies if using
 CSP. Use a real key pair for this check. [Cloudflare test responses](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
 omit the action and challenge binding. Production rejects dummy keys.
@@ -238,7 +238,8 @@ versions may continue accepting cached sessions. Keep revoked sessions
 deleted and retain audit records when rolling back application code.
 
 The access-change service is server-only. Role and suspension changes require
-a fresh admin session. The service revokes all sessions for the affected user
+an admin session issued within the last 15 minutes. Routine settings and
+moderation only require an active admin session. The service revokes all sessions for the affected user
 and appends the audit record in the same database transaction. The application
 database role should have INSERT and SELECT access to the audit table and
 sequence usage, with maintenance privileges reserved for the migration role.

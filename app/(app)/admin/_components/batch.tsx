@@ -67,9 +67,7 @@ export function BatchScope({
     if (result?.serverError)
       return {
         error: result.serverError.message,
-        verify: ['UNAUTHORIZED', 'STEP_UP_REQUIRED'].includes(
-          result.serverError.code
-        )
+        verify: result.serverError.code === 'UNAUTHORIZED'
       }
     if (!result?.data) return { error: edit('invalid') }
     const { ids, conflicts, pending } = result.data

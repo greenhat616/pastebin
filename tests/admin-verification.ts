@@ -24,7 +24,8 @@ export async function checkVerification(
   adminId: string,
   userId: string,
   post: (path: string, body: object, cookie?: string) => Promise<Response>,
-  cookie: string
+  cookie: string,
+  adminCookie: string
 ) {
   const original = await db.siteSetting.findUniqueOrThrow({
     where: { key: 'mail' }
@@ -104,16 +105,23 @@ export async function checkVerification(
     expect(await db.passkey.count({ where: { userId } })).toBe(1)
     expect((await change('off')).data?.id).toBe('mail')
     expect((await send()).status).toBe(403)
+    const actor = await db.user.findUniqueOrThrow({ where: { id: adminId } })
+    expect(actor.emailVerified).toBe(false)
+    expect((await send(email, adminCookie)).status).toBe(403)
+    expect((await send(actor.email, adminCookie)).status).toBe(200)
+    expect(messages).toBe(1)
+    expect((await auth.handler(new Request(link!))).status).toBe(302)
+    expect(
+      (await db.user.findUniqueOrThrow({ where: { id: adminId } }))
+        .emailVerified
+    ).toBe(true)
+    messages = 0
     expect((await change('optional')).data?.id).toBe('mail')
     const guest = await submitPasteNormalAction(write)
     ids.push(guest.data!.id)
     expect((await send(email, '')).status).toBe(401)
     expect((await send(randomUUID() + '@example.org')).status).toBe(403)
     expect(messages).toBe(0)
-    await db.user.update({
-      where: { id: adminId },
-      data: { emailVerified: true }
-    })
     expect((await change('required_write')).serverError?.code).toBe(
       'VALIDATION_FAILED'
     )

@@ -133,7 +133,7 @@ export async function sendTestMail(
   locale: string
 ) {
   const { requestId } = testCommand.parse(input)
-  const { session, user } = await requireAdmin({ fresh: true })
+  const { session, user } = await requireAdmin()
   requireWrites('system')
   const identity = { actorKind: 'admin', actorId: user.id, requestId }
   const audit = {
@@ -143,7 +143,7 @@ export async function sendTestMail(
     reason: 'test'
   }
   const reservation = await client.$transaction(async (tx) => {
-    await lockAdmin(tx, session, true)
+    await lockAdmin(tx, session, { updateUser: true })
     await lockRequest(tx, requestId)
     if (
       await tx.adminAuditLog.findFirst({
@@ -154,7 +154,7 @@ export async function sendTestMail(
       stale()
     const current = await tx.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { email: true, emailVerified: true }
+      select: { email: true }
     })
     // The actor lock serializes the rolling minute even across bucket boundaries.
     const recent = await tx.adminAuditLog.findFirst({
@@ -166,11 +166,10 @@ export async function sendTestMail(
       },
       select: { id: true }
     })
-    const denied = !current.emailVerified
-      ? 'UNVERIFIED'
-      : recent ||
-          !(await takeQuota(tx, 'test.hour', user.id, 5)) ||
-          !(await takeQuota(tx, 'test.site', 'all', 20))
+    const denied =
+      recent ||
+      !(await takeQuota(tx, 'test.hour', user.id, 5)) ||
+      !(await takeQuota(tx, 'test.site', 'all', 20))
         ? 'RATE_LIMITED'
         : null
     await tx.adminAuditLog.create({
@@ -185,8 +184,6 @@ export async function sendTestMail(
     })
     return { denied, to: current.email }
   })
-  if (reservation.denied === 'UNVERIFIED')
-    throw new ActionError('FORBIDDEN', 'admin.ops.mailUnverified')
   if (reservation.denied) throw new ActionError('CONFLICT', 'admin.ops.limited')
 
   // The committed reservation prevents replays even if the provider accepted

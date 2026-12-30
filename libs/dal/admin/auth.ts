@@ -1,11 +1,7 @@
 import 'server-only'
 import { Role } from '@/enums/user'
 import { ActionError } from '@/libs/action-error'
-import {
-  getCurrentSession,
-  getCurrentUserAuthRecord,
-  isSessionFresh
-} from '@/libs/dal/auth'
+import { getCurrentSession, getCurrentUserAuthRecord } from '@/libs/dal/auth'
 
 /** Server context only. Never serialize the session or take identity from input. */
 export async function requireActiveSession() {
@@ -38,13 +34,10 @@ export async function requireActiveSession() {
   }
 }
 
-export async function requireAdmin({ fresh = false } = {}) {
+export async function requireAdmin() {
   const ctx = await requireActiveSession()
   if (ctx.user.role !== Role.Admin) {
     throw new ActionError('FORBIDDEN', 'errors.forbidden')
-  }
-  if (fresh && !isSessionFresh(ctx.session)) {
-    throw new ActionError('STEP_UP_REQUIRED', 'errors.step_up_required')
   }
   return ctx
 }

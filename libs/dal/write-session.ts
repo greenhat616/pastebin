@@ -27,10 +27,17 @@ export async function lockActiveWriter(
     ? Prisma.sql`FOR UPDATE OF u`
     : Prisma.sql`FOR SHARE OF u`
   const [actor] = await tx.$queryRaw<
-    { role: number; issued: Date; emailVerified: boolean; createdAt: Date }[]
+    {
+      role: number
+      sessionAgeMs: number
+      emailVerified: boolean
+      createdAt: Date
+    }[]
   >`
     SELECT u.role, u.email_verified AS "emailVerified", u.created_at AS "createdAt",
-           s.created_at AS issued
+           EXTRACT(EPOCH FROM (
+             (clock_timestamp() AT TIME ZONE 'UTC') - s.created_at
+           ))::double precision * 1000 AS "sessionAgeMs"
     FROM ${appTable('users')} u JOIN ${appTable('sessions')} s ON s.user_id = u.id
     WHERE u.id = ${session.user.id} AND s.id = ${session.session.id}
       AND NOT u.is_suspend AND u.deleted_at IS NULL

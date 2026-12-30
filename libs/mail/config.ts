@@ -1,4 +1,7 @@
 import 'server-only'
+import { Role } from '@/enums/user'
+import type { z } from 'zod'
+import type { mailSchema } from '@/libs/settings/schema'
 import { env } from '@/env.mjs'
 import { parseSender } from './address'
 
@@ -108,4 +111,16 @@ export function healthCheck() {
   } catch {
     return { provider, ready: false, forcedOff: false }
   }
+}
+
+// Admins must be able to verify themselves before switching on required_write.
+export function verificationAvailable(
+  mail: z.infer<typeof mailSchema>,
+  role: number
+) {
+  return (
+    mail.enabled &&
+    (mail.verification !== 'off' || role === Role.Admin) &&
+    healthCheck().ready
+  )
 }

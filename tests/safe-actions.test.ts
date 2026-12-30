@@ -198,7 +198,7 @@ describe('Phase 2 & 3: Safe Actions, Better Auth Integration, Field Errors & T3 
       expect((await adminOnly())?.serverError?.code).toBe('UNAUTHORIZED')
     })
 
-    it('allows ordinary admin reads but requires step-up for old sessions on writes', async () => {
+    it('allows routine admin actions beyond the step-up window', async () => {
       const now = Date.now()
       const session = (age: number) =>
         ({
@@ -216,7 +216,7 @@ describe('Phase 2 & 3: Safe Actions, Better Auth Integration, Field Errors & T3 
         role: Role.Admin
       })
       expect((await requireAdmin()).user.id).toBe(ACTIVE_USER.id)
-      expect((await adminOnly())?.serverError?.code).toBe('STEP_UP_REQUIRED')
+      expect((await adminOnly())?.data).toBe(ACTIVE_USER.id)
     })
 
     it('does not run a write if the session disappeared after the initial check', async () => {
