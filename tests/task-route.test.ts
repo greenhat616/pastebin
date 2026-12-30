@@ -196,7 +196,7 @@ describe('generateEdgeOneConfig', () => {
       schedules: [
         {
           name: 'cleanup-expired-pastes',
-          cron: '5 0 * * *',
+          cron: '0 * * * *',
           path: '/api/task',
           method: 'POST',
           payload: {
@@ -212,5 +212,33 @@ describe('generateEdgeOneConfig', () => {
       .join('')
     expect(loggedOutput).toContain('cleanup-expired-pastes')
     expect(loggedOutput).not.toContain(secret)
+  })
+
+  it('supports overriding the EdgeOne cron expression via EDGEONE_CRON_SCHEDULE', () => {
+    const result = generateEdgeOneConfig({
+      env: {
+        CRON_TASK_TOKEN: 'secret-token',
+        EDGEONE_CRON_SCHEDULE: '  */30  *  *  *  *  '
+      },
+      cwd: tempDir
+    })
+
+    expect(result.written).toBe(true)
+    const parsed = JSON.parse(
+      fs.readFileSync(path.join(tempDir, 'edgeone.json'), 'utf8')
+    )
+    expect(parsed.schedules[0].cron).toBe('*/30 * * * *')
+  })
+
+  it('throws when EDGEONE_CRON_SCHEDULE is not a 5-field cron expression', () => {
+    expect(() =>
+      generateEdgeOneConfig({
+        env: {
+          CRON_TASK_TOKEN: 'secret-token',
+          EDGEONE_CRON_SCHEDULE: '0 * * *'
+        },
+        cwd: tempDir
+      })
+    ).toThrow(/EDGEONE_CRON_SCHEDULE/)
   })
 })
