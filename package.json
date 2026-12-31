@@ -93,7 +93,7 @@
     "dotenv": "18.0.10",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
-    "eslint-config-prettier": "10.2.0",
+    "eslint-config-prettier": "10.3.0",
     "husky": "9.1.7",
     "jsdom": "31.3.0",
     "lint-staged": "17.7.1",
